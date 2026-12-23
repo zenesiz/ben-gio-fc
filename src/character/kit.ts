@@ -89,8 +89,9 @@ void main() {
   if (vPart == ${PART.cloth}) {
     float hem = uTop.x, cuff = uTop.y, neck = uTop.z, sh = uTop.w;
     c = cShirt;
-    // Tay raglan: đường may kẻ thẳng ở dáng đứng, từ cổ xuống nách
-    float k0 = clamp((vS.y - uPit.y) / (neck - uPit.y), 0., 1.), seam = max(abs(vS.x) - mix(uPit.x, sh * .56, k0), ax - sh * mix(1.32, 1.02, clamp((vP.y - uPit.z) / (neck - uPit.z) * 1.6, 0., 1.)));
+    // Tay raglan: đường may kẻ thẳng từ cổ xuống nách ở dáng dang tay nửa chừng, nên buông hay giơ tay đều cong êm
+    float seam = abs(vS.x) - mix(uPit.x, sh * .56, clamp((vS.y - uPit.y) / (neck - uPit.y), 0., 1.));
+    seam /= clamp(length(vec2(dFdx(seam), dFdy(seam))) / PX, .3, 1.4);
     if (vP.y < uPit.z + .004 && ax < sh * 1.32) seam = -.1;
     float fold = mix(.8, 1., smoothstep(.55, .97, l));
     c = mix(c, cTrim, on(seam + .004)); c = mix(c, cSleeve, on(seam - .004));
@@ -141,13 +142,14 @@ const grow = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
 void main() { vec4 c = texture2D(uT, vUv); if (c.a < .5) { vec4 s = vec4(0.); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec4 q = texture2D(uT, vUv + vec2(x, y) * uPx); if (q.a > .5) s += vec4(q.rgb, 1.); } if (s.a > 0.) c = vec4(s.rgb / s.a, 1.); } gl_FragColor = c; }`,
 });
 
+const HALF = 0.85;
 const stood = new WeakMap<Piece, { pos: Float32Array; pit: THREE.Vector3 }>();
 
-/** Vị trí từng đỉnh khi đứng buông tay, để kẻ những đường cần thẳng khi nhìn vào người đang đứng. */
+/** Vị trí từng đỉnh khi dang tay nửa chừng (giữa chữ T và buông tay), để kẻ đường may vai. */
 function standing(p: Piece): { pos: Float32Array; pit: THREE.Vector3 } {
   const had = stood.get(p); if (had) return had;
   const rig = rigFromBind(p.joints, { height: 1, width: 1, belly: 0, shoulders: 1 }), pose = newPose(), m = new Float32Array(BONES * 12);
-  pose[Q.Ly] = pose[Q.Ry] = rig.ankleY; pose[Q.La] = pose[Q.Ra] = 12;
+  pose[Q.Ly] = pose[Q.Ry] = rig.ankleY; pose[Q.La] = pose[Q.Ra] = HALF;
   solve(rig, pose, m);
   const n = p.pos.length / 3, all = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) {

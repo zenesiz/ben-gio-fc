@@ -23,7 +23,7 @@ export class Cast {
     t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t;
   }
   private async part(id: string, what: 'body' | 'head'): Promise<Head> {
-    const [piece, map] = await Promise.all([loadPiece(`${this.base}${id}-${what}.bin`), this.image(`${this.base}${id}-${what}.webp`)]);
+    const [piece, map] = await Promise.all([loadPiece(`${this.base}${id}-${what}.json`), this.image(`${this.base}${id}-${what}.webp`)]);
     return { piece, map };
   }
 

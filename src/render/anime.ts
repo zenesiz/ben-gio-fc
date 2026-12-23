@@ -37,7 +37,7 @@ export function animeMaterial(u: AnimeUniforms): THREE.ShaderMaterial {
     vertexShader: /* glsl */ `
 ${SKIN}
 uniform mat4 uShadowMat, uFixedMat;
-varying vec3 vN, vV, vShadow, vFixed; varying vec2 vUv; varying vec3 vAo; flat varying int vPart;
+varying vec3 vN, vV, vR, vShadow, vFixed; varying vec2 vUv; varying vec4 vAo; flat varying int vPart;
 uniform vec3 uCrown, uSun;
 void main() {
   vec3 p = position, n = normal;
@@ -49,7 +49,9 @@ void main() {
   vShadow = (uShadowMat * vec4(w.xyz + vN * .02 + uSun * own, 1.)).xyz;
   vFixed = (uFixedMat * vec4(w.xyz + vN * .05, 1.)).xyz;
   vec3 q = position - uCrown;
-  vAo = vec3(aExt.w / 255., q.y / (length(q) + 1e-4), atan(q.x, q.z));
+  vAo = vec4(aExt.w / 255., q.y / (length(q) + 1e-4), q.x, q.z);
+  // Hướng ra ngoài của cả khối tóc (khớp đầu là khớp số 4): ánh viền tính theo khối, không theo từng lọn
+  vR = mat3(modelMatrix) * vec3(dot(uBones[12].xyz, q), dot(uBones[13].xyz, q), dot(uBones[14].xyz, q));
   vUv = uv; vPart = int(aExt.z + .5);
   vV = cameraPosition - w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -63,7 +65,7 @@ void main() {
 uniform vec3 uSunTint, uShade, uRimDir, uRim, uFog, uKey, uHairTint, uSkinTint;
 uniform vec2 uFogRange; uniform float uSelf, uFlash;
 uniform sampler2D uKit, uHead;
-varying vec3 vN, vV; varying vec2 vUv; varying vec3 vAo; flat varying int vPart;
+varying vec3 vN, vV, vR; varying vec2 vUv; varying vec4 vAo; flat varying int vPart;
 ${SHADOW}
 void main() {
   bool onBody = vPart < 2 || vPart > 6;
@@ -75,7 +77,8 @@ void main() {
   float sun = mix(1., sunlit(), uSelf), d = dot(n, uKey), rimK = 1.;
   vec3 dark = base * mix(uShade, vec3(.86, .7, .8), .45); float edge = .05, soft = .03;
   if (vPart == 1 || vPart == 2) { dark = base * vec3(.86, .66, .66); edge = vPart == 2 ? -.12 : .02; soft = .04; rimK = .7; }
-  else if (vPart == 3) { dark = base * vec3(.66, .58, .72); edge = .12; }
+  // Tóc: pha pháp tuyến từng lọn với hướng của cả khối, mảng sáng tối liền nhau thay vì vụn theo sợi
+  else if (vPart == 3) { dark = base * vec3(.66, .58, .72); edge = .1; d = dot(normalize(mix(n, normalize(vR), .58)), uKey); }
   else if (vPart >= 4 && vPart <= 6) { dark = base * vec3(.82, .76, .84); d = 1.; rimK = 0.; }
   // Chỗ khuất chìm vào bóng sớm hơn, nên cằm đổ bóng xuống cổ, gấu áo đổ bóng xuống quần
   d -= (1. - smoothstep(.25, .85, vAo.x)) * (vPart == 2 ? .55 : 1.1);
@@ -85,14 +88,15 @@ void main() {
   if (vPart == 1 || vPart == 2) c = mix(c, base * vec3(1.02, .74, .66), smoothstep(0., .5, lit) * smoothstep(1., .5, lit) * .7);
   if (vPart == 3) {
     // Vòng sáng trên tóc: đứt quãng theo từng lọn, dày mỏng khác nhau, trôi nhẹ theo góc nhìn
-    float lock = vAo.z * 5.1 + vUv.x * 3., id = floor(lock), r = fract(sin(id * 91.7) * 437.5), jag = abs(fract(lock) - .5);
+    float lock = atan(vAo.z, vAo.w) * 5.1 + vUv.x * 3., id = floor(lock), r = fract(sin(id * 91.7) * 437.5), jag = abs(fract(lock) - .5);
     float e = vAo.y - .56 - v.y * .28 + jag * .12 - r * .05, w = mix(.012, .05, r) * step(.22, r);
     float ring = smoothstep(w, w * .55, abs(e)) * smoothstep(.12, .4, dot(n, v));
     c = mix(c, base * 1.35 + vec3(.16, .1, .03), ring * mix(.2, .85, lit));
   }
-  float f = 1. - max(dot(n, v), 0.);
-  float rim = smoothstep(.62, .72, f) * smoothstep(.05, .35, dot(n, uRimDir)) * rimK;
-  c = mix(c, base * .55 + uRim * .5, rim * .6);
+  vec3 rn = vPart == 3 ? normalize(mix(n, normalize(vR), .78)) : n;
+  float f = 1. - max(dot(rn, v), 0.);
+  float rim = smoothstep(.62, .72, f) * smoothstep(.05, .35, dot(rn, uRimDir)) * rimK;
+  c = mix(c, vPart == 3 ? base * 1.2 + uRim * .16 : base * .55 + uRim * .5, rim * .6);
   c = mix(c, uFog, clamp((length(vV) - uFogRange.x) / (uFogRange.y - uFogRange.x), 0., 1.) * .85);
   gl_FragColor = vec4(mix(c, vec3(1.), uFlash), 1.);
 }`,
@@ -112,7 +116,9 @@ void main() {
   vec4 clip = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.);
   vec3 nv = mat3(viewMatrix) * mat3(modelMatrix) * n;
   vec2 d = normalize(nv.xy * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) * uRes + 1e-5);
-  float w = min(uPx, .0075 * projectionMatrix[1][1] * uRes.y * .5 / clip.w) * aExt.x / 255.;
+  float unit = projectionMatrix[1][1] * uRes.y * .5 / clip.w, w = min(uPx, .0075 * unit) * aExt.x / 255.;
+  // Tóc có rất nhiều lọn: đứng xa thì bỏ nét mực giữa các lọn cho khỏi rối
+  if (aExt.z > 2.5 && aExt.z < 3.5) w *= smoothstep(220., 520., unit);
   clip.xy += d * w * 2. / uRes * clip.w;
   clip.z += .0002 * clip.w;
   vPart = int(aExt.z + .5); vUv = uv;

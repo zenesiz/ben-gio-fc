@@ -13,9 +13,7 @@ export interface Piece {
 
 async function unzip(url: string): Promise<ArrayBuffer> {
   const r = await fetch(url); if (!r.ok) throw new Error(`Không tải được ${url} (${r.status})`);
-  const raw = await r.arrayBuffer(), b = new Uint8Array(raw);
-  // Máy chủ có thể đã tự giải nén, nên chỉ giải khi còn dấu gzip
-  if (b[0] !== 0x1f || b[1] !== 0x8b) return raw;
+  const raw = Uint8Array.from(atob(((await r.json()) as { gz: string }).gz), (c) => c.charCodeAt(0));
   return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 

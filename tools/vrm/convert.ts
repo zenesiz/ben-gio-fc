@@ -249,6 +249,28 @@ function add(b: Bag, p: Prim, r: Rect | undefined): void {
   }
 }
 
+// ---------- Lọn tóc chép gương có thể bị lật mặt: quay tam giác lại cho khớp pháp tuyến ----------
+function rewind(b: Bag): number {
+  let k = 0; const p = b.pos, q = b.nor;
+  for (let t = 0; t < b.idx.length; t += 3) {
+    const [i, j, l] = [b.idx[t]! * 3, b.idx[t + 1]! * 3, b.idx[t + 2]! * 3], e = [0, 1, 2].map((c) => p[j + c]! - p[i + c]!), f = [0, 1, 2].map((c) => p[l + c]! - p[i + c]!);
+    const g = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
+    if ([0, 1, 2].reduce((a, c) => a + g[c]! * (q[i + c]! + q[j + c]! + q[l + c]!), 0) < 0) { const x = b.idx[t + 1]!; b.idx[t + 1] = b.idx[t + 2]!; b.idx[t + 2] = x; k++; }
+  }
+  return k;
+}
+
+// ---------- Đỉnh bị tách ở đường may ảnh thì dùng chung một pháp tuyến, viền mực mới không hở ----------
+function weldNormals(b: Bag): void {
+  const by = new Map<string, number[]>();
+  for (let i = 0; i < b.pos.length / 3; i++) { if (b.ext[i * 4 + 2] === 3) continue; const k = `${b.ext[i * 4 + 2]}|${[0, 1, 2].map((c) => Math.round(b.pos[i * 3 + c]! * 5000)).join()}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push(i); }
+  for (const g of by.values()) {
+    if (g.length < 2) continue;
+    const s = [0, 1, 2].map((c) => g.reduce((a, i) => a + b.nor[i * 3 + c]!, 0)), l = Math.hypot(...s); if (l < 1e-6) continue;
+    for (const i of g) if ((s[0]! * b.nor[i * 3]! + s[1]! * b.nor[i * 3 + 1]! + s[2]! * b.nor[i * 3 + 2]!) / l > 0.45) for (let c = 0; c < 3; c++) b.nor[i * 3 + c] = s[c]! / l;
+  }
+}
+
 // ---------- Độ che khuất: chỗ bị che thì chìm vào bóng sớm hơn (cổ dưới cằm, da dưới gấu áo) ----------
 function occlusion(target: Bag, all: Bag[], reach = 0.22, rays = 96): void {
   const pos: number[] = [], idx: number[] = []; let o = 0;
@@ -343,7 +365,8 @@ function write(name: string, b: Bag, extra: Record<string, unknown>): void {
   const head = Buffer.from(JSON.stringify({ id, name, n, lo, hi, exprScale: EX, expr: live.length ? names : [], table, ...extra })), hp = (4 - (head.length % 4)) % 4;
   const len = Buffer.alloc(8); len.write('BGC1', 0, 'latin1'); len.writeUInt32LE(head.length + hp, 4);
   const all = gzipSync(Buffer.concat([len, head, Buffer.alloc(hp, 32), ...parts]), { level: 9 });
-  writeFileSync(`${out}/${name}.bin`, all);
+  // Gói trong JSON vì nhiều nơi đăng trang không chịu phục vụ tệp nhị phân lạ
+  writeFileSync(`${out}/${name}.json`, JSON.stringify({ gz: all.toString('base64') }));
   console.log(`${name}: ${n} đỉnh, gốc ${b.idx.length / 3} tam giác, các mức ${lods.map((l) => l.length / 3).join(' / ')}, ${(all.length / 1024).toFixed(0)} KB`);
 }
 function* every(a: number[], c: number): Generator<number> { for (let i = c; i < a.length; i += 3) yield a[i]!; }
@@ -356,6 +379,8 @@ const rh = await pack(head, [1024, 1024], { face: [0, 0, 640, 640], hair: [644, 
 const B = bag(), Hd = bag();
 for (const p of body) add(B, p, rb.get(p));
 for (const p of head) add(Hd, p, rh.get(p));
+console.log(`quay lại ${rewind(B)} + ${rewind(Hd)} tam giác lật mặt`);
+weldNormals(B); weldNormals(Hd);
 occlusion(B, [B, Hd]); occlusion(Hd, [B, Hd]);
 await bangs(`${out}/${id}-head.webp`, Hd, 1024);
 write(`${id}-body`, B, { joints }); write(`${id}-head`, Hd, { joints });

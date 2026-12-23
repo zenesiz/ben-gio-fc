@@ -34,7 +34,7 @@ const far = new THREE.Vector3(), ball = new THREE.Vector3();
   dress(h: Hero, look = BENGIO[0]!, size = 1024) { h.u.uKit.value = bakeKit(r, h.pieces[0]!, h.lods[0]!, h.u.uKit.value!, look, size); return h; },
   async add(id: string, x = 0, z = 0, ry = 0, body = id, head = 1) {
     await document.fonts.load('40px "Dela Gothic One"', 'BẾN GIÓ 10 HẢI');
-    const [b, h, k, f] = await Promise.all([once(`${body}-b`, () => loadPiece(`/char/${body}-body.bin`)), once(`${id}-h`, () => loadPiece(`/char/${id}-head.bin`)), once(`${body}-k`, () => tex(`/char/${body}-body.webp`)), once(`${id}-f`, () => tex(`/char/${id}-head.webp`))]) as [Piece, Piece, THREE.Texture, THREE.Texture];
+    const [b, h, k, f] = await Promise.all([once(`${body}-b`, () => loadPiece(`/char/${body}-body.json`)), once(`${id}-h`, () => loadPiece(`/char/${id}-head.json`)), once(`${body}-k`, () => tex(`/char/${body}-body.webp`)), once(`${id}-f`, () => tex(`/char/${id}-head.webp`))]) as [Piece, Piece, THREE.Texture, THREE.Texture];
     const c = new Hero(b, h, k, f, undefined, head); c.root.position.set(x, 0, z); c.root.rotation.y = ry; scene.add(c.root); heroes.push(c); return c;
   },
   pose(h: Hero, s: Partial<BodyState>, look: number[] = [0, 1.45, 50], n = 40) {
