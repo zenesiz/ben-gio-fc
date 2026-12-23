@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, clamp01, damp, lerp, smooth, wrap } from '../sim/math.ts';
 import type { KickAction } from '../sim/types.ts';
 import { FOLLOW } from '../sim/world.ts';
-import type { Character } from './character.ts';
+import type { Actor } from './actor.ts';
 import { LOB, PASS, sample, SHOT } from './clips.ts';
 import type { Expr } from './face.ts';
 import { idle, locomotion } from './locomotion.ts';
@@ -43,7 +43,7 @@ export class Animator {
 
   constructor(seed = 0) { this.t = seed * 7.3; this.blinkIn = 0.6 + ((seed * 0.37) % 1) * 3; }
 
-  update(ch: Character, s: BodyState, look: THREE.Vector3, ball: THREE.Vector3, dt: number): void {
+  update(ch: Actor, s: BodyState, look: THREE.Vector3, ball: THREE.Vector3, dt: number): void {
     this.t += dt;
     const { rig } = ch, o = this.pose, v = s.speed;
     const go = smooth(0.12, 1.1, v);
@@ -68,7 +68,7 @@ export class Animator {
     if (s.trapT < 0.24 && !s.kick) this.reach(o, s, ball, Math.sin((Math.PI * s.trapT) / 0.24) * 0.75);
     if (s.kick) this.kick(ch, o, s, s.kick, ball); else this.lock.on = false;
     if (s.cheer > 0) this.cheer(o, s.cheer, go);
-    if (s.pose > 0) this.swagger(o, s.pose);
+    if (s.pose > 0) this.swagger(o, s.pose, ch.rig.ankleY - 0.085);
     this.look(o, s, look, dt);
 
     ch.root.position.set(s.x, 0, s.z);
@@ -88,11 +88,13 @@ export class Animator {
     o[k + 3] = lerp(o[k + 3]!, -0.25, w); o[k + 4] = lerp(o[k + 4]!, 0.7, w);
   }
 
-  private kick(ch: Character, o: Pose, s: BodyState, k: KickAction, ball: THREE.Vector3): void {
+  private kick(ch: Actor, o: Pose, s: BodyState, k: KickAction, ball: THREE.Vector3): void {
     const clip = k.type === 'shot' ? SHOT : k.type === 'pass' ? PASS : LOB;
     const after = s.kickT - k.contact;
     const time = after < 0 ? (after * -clip.from) / k.contact : after;
     sample(clip, time, K);
+    // Mốc trong động tác viết cho cổ chân cao 8,5 cm; giày cao hơn thì nhấc cả hai cổ chân lên theo
+    const up = ch.rig.ankleY - 0.085; K[P.Ly]! += up; K[P.Ry]! += up;
     const right = k.foot === 'R', p = right ? mirror(K, M) : K;
     const dur = k.contact + FOLLOW[k.type];
     const w = smooth(0, 0.07, s.kickT) * (1 - smooth(dur - 0.12, dur, s.kickT));
@@ -116,18 +118,17 @@ export class Animator {
       p[kk + 2] = lerp(p[kk + 2]!, clamp(dx * n + dz * c - 0.19, 0.1, 0.6), hit);
     }
     blend(o, p, w, o);
-    void ch;
   }
 
-  private swagger(o: Pose, w: number): void {
+  private swagger(o: Pose, w: number, up: number): void {
     const br = Math.sin(this.t * 2.1), set = (i: number, x: number) => { o[i] = lerp(o[i]!, x, w); };
     set(P.hx, -0.045); set(P.hy, -0.012 + br * 0.003); set(P.hr, 5 * D); set(P.hyaw, 6 * D); set(P.hp, -2 * D); set(P.sp, -1 * D + br * 0.01); set(P.sr, -5 * D); set(P.cp, -3 * D + br * 0.014); set(P.cr, -4 * D); set(P.syaw, 2 * D); set(P.cyaw, 4 * D); set(P.nr, 5 * D);
     // Tay phải chống hông, tay trái buông thả
     set(P.Rw, -26 * D); set(P.Ra, 44 * D); set(P.Rt, -62 * D); set(P.Re, 98 * D);
     set(P.Lw, 6 * D + br * 0.02); set(P.La, 17 * D); set(P.Lt, -12 * D); set(P.Le, 24 * D);
     // Chân trái gác lên bóng
-    set(P.Lx, 0.06); set(P.Ly, 0.345); set(P.Lz, 0.33 + Math.sin(this.t * 1.3) * 0.012); set(P.Lp, -7 * D); set(P.Lo, 6 * D); set(P.Lk, 9 * D); set(P.Lb, 0);
-    set(P.Rx, 0.11); set(P.Ry, 0.085); set(P.Rz, -0.05); set(P.Rp, 0); set(P.Ro, 20 * D); set(P.Rk, 0.08); set(P.Rb, 0);
+    set(P.Lx, 0.06); set(P.Ly, 0.345 + up); set(P.Lz, 0.33 + Math.sin(this.t * 1.3) * 0.012); set(P.Lp, -7 * D); set(P.Lo, 6 * D); set(P.Lk, 9 * D); set(P.Lb, 0);
+    set(P.Rx, 0.11); set(P.Ry, 0.085 + up); set(P.Rz, -0.05); set(P.Rp, 0); set(P.Ro, 20 * D); set(P.Rk, 0.08); set(P.Rb, 0);
   }
 
   /** Ăn mừng của Hải: đang chạy thì dang tay như hải âu, đứng lại thì chèo đò. */
@@ -157,7 +158,7 @@ export class Animator {
   }
 
   /** Tóc, gấu áo, ống quần trễ theo chuyển động như có lò xo. */
-  private cloth(ch: Character, s: BodyState, dt: number): void {
+  private cloth(ch: Actor, s: BodyState, dt: number): void {
     const u = ch.u.uSway.value, h = Math.min(dt, 1 / 30);
     const acc = dt > 0 ? (s.speed - this.lastSpeed) / dt : 0; this.lastSpeed = s.speed;
     const beat = Math.sin(s.phase * Math.PI * 4 + 0.6) * Math.min(1, s.speed / 4);
@@ -170,7 +171,7 @@ export class Animator {
     u.copy(this.sway);
   }
 
-  private face(ch: Character, s: BodyState, dt: number): void {
+  private face(ch: Actor, s: BodyState, dt: number): void {
     this.blinkIn -= dt;
     if (this.blinkIn <= 0) { this.blinkFor = 0.11; this.blinkIn = 1.6 + ((this.t * 13.7) % 1) * 3.2; }
     this.blinkFor -= dt;
@@ -178,7 +179,7 @@ export class Animator {
     if (s.kick) { const a = s.kickT - s.kick.contact; if (s.kick.type === 'shot') e = a > -0.05 && s.kick.power > 0.4 ? 'shout' : 'focus'; }
     else if (s.charge > 0) e = 'focus';
     else if (e === 'neutral' && this.blinkFor > 0) e = 'blink';
-    ch.setExpr(e);
+    ch.setExpr(e); ch.tick(dt);
     void clamp01;
   }
 }

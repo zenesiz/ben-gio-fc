@@ -69,7 +69,7 @@ async function boot(): Promise<void> {
   const fit = () => game.resize(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (game.mode === 'play') open(true); game.sound.pause(true); } });
   document.addEventListener('pointerup', () => { if (game.mode === 'play') game.sound.unlock(); });
-  for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => { if (!(e.target as HTMLElement).closest?.('.card, #title button')) e.preventDefault(); }, { passive: false });
+  for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('.card, #title button')) e.preventDefault(); }, { passive: false });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 
   let shown = 0;

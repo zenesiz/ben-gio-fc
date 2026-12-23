@@ -56,7 +56,7 @@ export class CameraRig {
       // Càng gần khung thành càng xoay về phía cầu môn
       const deep = smooth(12, 44, Math.abs(i.px)) * Math.sign(i.px), c = smooth(0, 0.35, i.charging);
       this.yaw += (deep * (0.16 + 0.2 * c) - this.yaw) * damp(c > 0 ? 3.2 : 1.5, dt);
-      const dist = lerp(lerp(13.8, 12.2, c), 18.5, i.wide) * Math.sqrt(tall), h = lerp(lerp(5.7, 4.0, c), 8.4, i.wide), k = clamp(i.pz / 34, -1, 1);
+      const dist = lerp(lerp(10.4, 9.4, c), 17, i.wide) * Math.sqrt(tall), h = lerp(lerp(4.1, 3.2, c), 7.8, i.wide), k = clamp(i.pz / 34, -1, 1);
       const fx = lerp(i.px, i.bx, 0.35) + this.lead + deep * 1.6, fz = lerp(i.pz, i.bz, 0.25) - 0.6 - k * 0.8;
       L.set(fx, 1.25 + Math.min(3, Math.max(0, i.by - 1)) * 0.35, fz);
       P.set(fx - Math.sin(this.yaw) * dist, h, fz + Math.cos(this.yaw) * dist); fov = lerp(40, 37, c) * Math.sqrt(tall); rate = 5;

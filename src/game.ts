@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { Sound } from './audio/audio.ts';
 import { Animator, type BodyState } from './character/animator.ts';
-import { Character, LAYER } from './character/character.ts';
+import type { Actor } from './character/actor.ts';
+import { Cast } from './character/cast.ts';
+import { Character } from './character/character.ts';
+import { Hero } from './character/hero.ts';
 import { BENGIO, rivalLook } from './character/look.ts';
 import type { InputHub } from './input/input.ts';
 import { BallView } from './render/ballView.ts';
@@ -24,7 +27,7 @@ import { Perf, type Sample } from './ui/perf.ts';
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
 interface Snap { x: number; z: number; heading: number; speed: number; phase: number; turn: number; accel: number; actT: number; trapT: number; kick: KickAction | null }
-interface Man { ch: Character; an: Animator; prev: Snap; cur: Snap; dust: number }
+interface Man { ch: Actor; an: Animator; prev: Snap; cur: Snap; dust: number }
 type Cine = { step: 'strike' | 'flight' | 'after' | 'goal'; t: number; dx: number; dz: number } | null;
 
 const snap = (): Snap => ({ x: 0, z: 0, heading: 0, speed: 0, phase: 0, turn: 0, accel: 0, actT: 0, trapT: 9, kick: null });
@@ -43,6 +46,8 @@ export class Game {
   private readonly ring = new PlayerRing();
   private readonly ball = new BallView();
   private readonly men: Man[] = [];
+  private readonly cast: Cast;
+  private modern = false;
   private goals: GoalView[] = [];
   private training!: Training;
   private stadium!: Stadium;
@@ -80,6 +85,7 @@ export class Game {
     this.hud = hud; this.input = input;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.info.autoReset = false; this.renderer.setClearColor(0xf0b98e, 1);
+    this.cast = new Cast(this.renderer);
     input.onTap = () => { if (this.cine) this.endCine(); };
     try { this.lesson = Number(localStorage.getItem('bengio.lesson') ?? 0); } catch { /* chế độ riêng tư */ }
   }
@@ -93,6 +99,7 @@ export class Game {
     this.stadium = makeStadium(); this.scene.add(this.stadium.group); step('Căng lưới'); await rest();
     this.goals = [new GoalView(1), new GoalView(-1)]; this.scene.add(...this.goals.map((g) => g.group));
     this.training = new Training(); this.scene.add(this.training.group); step('Gọi Hải ra sân'); await rest();
+    try { await this.cast.load('hai', ['hai']); this.modern = true; } catch (e) { console.warn('Chưa có mô hình mới, dùng bản cũ', e); }
     this.addMan(0); this.scene.add(this.ball.group, this.ring.mesh, this.fx.mesh, this.fx.lines);
     light.uFixedMap.value = null; this.scene.updateMatrixWorld(true);
     this.shadows.bake(this.renderer, this.scene, STATIC_LAYER, 2048);
@@ -101,8 +108,8 @@ export class Game {
   }
 
   private addMan(i: number): void {
-    const hero = i === 0, ch = new Character(i < 11 ? BENGIO[i]! : rivalLook(i - 11), hero ? 2048 : 512, hero ? 1 : 0.62);
-    if (!hero) ch.outline.material = ch.outline.material; // viền mực giữ cho mọi người, tắt theo mức hình
+    const hero = i === 0, look = i < 11 ? BENGIO[i]! : rivalLook(i - 11);
+    const ch: Actor = this.modern ? this.cast.make(look, hero ? 2048 : 512) : new Character(look, hero ? 2048 : 512, hero ? 1 : 0.62);
     ch.root.traverse((o) => { o.matrixAutoUpdate = o === ch.root; });
     this.scene.add(ch.root); this.men.push({ ch, an: new Animator(i), prev: snap(), cur: snap(), dust: 0 });
   }
@@ -238,6 +245,7 @@ export class Game {
         const beat = Math.floor(s.phase * 2 + 0.1); if (beat !== m.dust && s.speed > 6.2 && !s.kick) this.fx.dust(s.x - Math.sin(s.heading) * 0.35, s.z - Math.cos(s.heading) * 0.35, 2, -Math.sin(s.heading), -Math.cos(s.heading), 0.8); m.dust = beat;
       } else this.look.copy(b);
       m.an.update(m.ch, s, this.look, b, dt);
+      if (m.ch instanceof Hero) m.ch.fit(this.rig.cam, this.size.h, i === 0);
     }
     this.ball.update(w.ball, b.x, b.y, b.z, this.rig.cam, dt);
     for (const g of this.goals) g.update(w.ball, b.x, b.y, b.z, dt);
@@ -336,7 +344,7 @@ export class Game {
     const wide = this.world.players.length > 1; this.shadows.render(r, this.scene, this.rig.focus, this.rig.shot === 'play' ? (wide ? 62 : 46) : 38);
     this.rig.cam.updateMatrixWorld(); r.render(this.scene, this.rig.cam);
     this.stats = { calls: r.info.render.calls, tris: r.info.render.triangles };
-    void LAYER;
+
   }
   get pixelRatio(): number { return this.renderer.getPixelRatio(); }
 }

@@ -45,6 +45,8 @@ export class Character {
     this.u.uFace.value.set((i % ATLAS.cols) / ATLAS.cols, ATLAS.shirtH + (Math.floor(i / ATLAS.cols) * (1 - ATLAS.shirtH)) / ATLAS.rows);
   }
 
+  tick(): void { /* biểu cảm bản cũ đổi ngay bằng ảnh */ }
+
   bindPose(): void {
     const b = this.u.uBones.value;
     for (let i = 0; i < BONES; i++) b.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], i * 12);

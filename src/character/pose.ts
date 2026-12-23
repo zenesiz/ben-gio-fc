@@ -79,6 +79,20 @@ export function solve(rig: Rig, p: Pose, bones: Float32Array): void {
   leg(rig, 1, B.thighL, p, P.Lx);
   leg(rig, -1, B.thighR, p, P.Rx);
 
+  const sk = rig.skin;
+  if (sk) {
+    const q = sk.pre, bd = sk.bind;
+    for (let b = 0; b < BONES; b++) {
+      const o = b * 12, r = b * 9, i = b * 3, x = bd[i]!, y = bd[i + 1]!, z = bd[i + 2]!;
+      for (let k = 0; k < 3; k++) {
+        const u = R[r + k * 3]!, v = R[r + k * 3 + 1]!, w = R[r + k * 3 + 2]!;
+        const a = u * q[r]! + v * q[r + 3]! + w * q[r + 6]!, c = u * q[r + 1]! + v * q[r + 4]! + w * q[r + 7]!, d = u * q[r + 2]! + v * q[r + 5]! + w * q[r + 8]!;
+        bones[o + k * 4] = a; bones[o + k * 4 + 1] = c; bones[o + k * 4 + 2] = d;
+        bones[o + k * 4 + 3] = J[i + k]! - (a * x + c * y + d * z);
+      }
+    }
+    return;
+  }
   for (let b = 0; b < BONES; b++) {
     const o = b * 12, r = b * 9, i = b * 3, x = rest[i]!, y = rest[i + 1]!, z = rest[i + 2]!;
     for (let k = 0; k < 3; k++) {
