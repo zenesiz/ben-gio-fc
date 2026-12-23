@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+import { clamp, damp, lerp, smooth, TAU } from '../sim/math.ts';
+
+export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal';
+
+export interface CameraInput {
+  px: number; pz: number; heading: number; speed: number; vx: number; vz: number;
+  bx: number; by: number; bz: number;
+  charging: number;
+  wide: number;
+}
+
+/** Máy quay: theo trận từ phía khán đài, và các góc điện ảnh khi sút. */
+export class CameraRig {
+  readonly cam = new THREE.PerspectiveCamera(40, 2, 0.1, 3200);
+  readonly focus = new THREE.Vector3();
+  shot: Shot = 'title';
+  private t = 0;
+  private readonly pos = new THREE.Vector3(30, 3, 12);
+  private readonly look = new THREE.Vector3();
+  private readonly wantPos = new THREE.Vector3();
+  private readonly wantLook = new THREE.Vector3();
+  private fov = 40;
+  private yaw = 0;
+  private lead = 0;
+  private shake = 0;
+  private snap = true;
+  private side = 1;
+  calm = false;
+
+  cut(shot: Shot, side = 1): void { this.shot = shot; this.t = 0; this.snap = true; this.side = side; }
+  /** Đổi góc nhưng trượt êm thay vì cắt cảnh. */
+  ease(shot: Shot): void { this.shot = shot; this.t = 0; }
+  kick(k: number): void { if (!this.calm) this.shake = Math.max(this.shake, k); }
+
+  update(i: CameraInput, dt: number, aspect: number): void {
+    this.t += dt;
+    const P = this.wantPos, L = this.wantLook; let fov = 40, rate = 5.5;
+    const tall = clamp(2.1 / aspect, 0.9, 1.35);
+    if (this.shot === 'title') {
+      const a = Math.sin(this.t * 0.16) * 0.42 - 0.42;
+      P.set(i.px + Math.sin(a + 0.35) * 4.3, 1.12 + Math.sin(this.t * 0.23) * 0.1, i.pz + Math.cos(a + 0.35) * 4.3);
+      L.set(i.px - 0.95, 1.04, i.pz); fov = 36 * tall; rate = 2.5;
+    } else if (this.shot === 'strike') {
+      // Cận cảnh thấp, chếch trước mặt người sút
+      const s = Math.sin(i.heading), c = Math.cos(i.heading), k = smooth(0, 0.6, this.t), f = lerp(2.5, 2.1, k), r = this.side * lerp(2.1, 1.7, k);
+      P.set(i.px + s * f + c * r, 0.42, i.pz + c * f - s * r); L.set(i.px + s * 0.25, 0.98, i.pz + c * 0.25); fov = 44; rate = 14;
+    } else if (this.shot === 'flight') {
+      // Bám sau bóng, nhìn về khung thành
+      const v = Math.hypot(i.vx, i.vz) || 1, ux = i.vx / v, uz = i.vz / v;
+      P.set(i.bx - ux * 3.6 - uz * 0.7, Math.max(0.7, i.by + 0.75), i.bz - uz * 3.6 + ux * 0.7); L.set(i.bx + ux * 7, i.by * 0.75 + 0.55, i.bz + uz * 7); fov = 50; rate = 16;
+    } else if (this.shot === 'goal') {
+      const a = this.t * 0.35 + 0.5; P.set(i.px + Math.sin(i.heading + a) * 4.2, 1.15, i.pz + Math.cos(i.heading + a) * 4.2); L.set(i.px, 1.15, i.pz); fov = 40; rate = 3.2;
+    } else {
+      this.lead += (Math.sin(i.heading) * i.speed * 0.42 - this.lead) * damp(1.6, dt);
+      // Càng gần khung thành càng xoay về phía cầu môn
+      const deep = smooth(12, 44, Math.abs(i.px)) * Math.sign(i.px), c = smooth(0, 0.35, i.charging);
+      this.yaw += (deep * (0.16 + 0.2 * c) - this.yaw) * damp(c > 0 ? 3.2 : 1.5, dt);
+      const dist = lerp(lerp(13.8, 12.2, c), 18.5, i.wide) * Math.sqrt(tall), h = lerp(lerp(5.7, 4.0, c), 8.4, i.wide), k = clamp(i.pz / 34, -1, 1);
+      const fx = lerp(i.px, i.bx, 0.35) + this.lead + deep * 1.6, fz = lerp(i.pz, i.bz, 0.25) - 0.6 - k * 0.8;
+      L.set(fx, 1.25 + Math.min(3, Math.max(0, i.by - 1)) * 0.35, fz);
+      P.set(fx - Math.sin(this.yaw) * dist, h, fz + Math.cos(this.yaw) * dist); fov = lerp(40, 37, c) * Math.sqrt(tall); rate = 5;
+    }
+    if (this.snap) { this.pos.copy(P); this.look.copy(L); this.fov = fov; this.snap = false; if (this.shot === 'play') { this.pos.copy(P); } }
+    const k = damp(rate, dt); this.pos.lerp(P, k); this.look.lerp(L, damp(rate * 1.4, dt)); this.fov += (fov - this.fov) * damp(6, dt);
+    this.shake = Math.max(0, this.shake - dt * 2.6);
+    const q = this.shake * this.shake * 0.3, s = this.t * 61;
+    this.cam.position.set(this.pos.x + Math.sin(s) * q, Math.max(0.25, this.pos.y + Math.sin(s * 1.3 + 1) * q), this.pos.z + Math.sin(s * 0.9 + 2) * q * 0.5);
+    this.cam.up.set(Math.sin(s * 0.7) * q * 0.12, 1, 0); this.cam.lookAt(this.look);
+    if (Math.abs(this.cam.fov - this.fov) > 0.01 || this.cam.aspect !== aspect) { this.cam.fov = this.fov; this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); }
+    this.focus.copy(this.look); void TAU;
+  }
+}

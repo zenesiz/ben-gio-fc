@@ -1,0 +1,79 @@
+import { clamp01 } from '../sim/math.ts';
+
+/** Toàn bộ âm thanh tổng hợp bằng mã, không tải tệp nào. */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private out!: GainNode;
+  private noise!: AudioBuffer;
+  private crowd!: GainNode;
+  private crowdTone!: BiquadFilterNode;
+  private gullIn = 4;
+  private _on = true;
+
+  get on(): boolean { return this._on; }
+  set on(v: boolean) { this._on = v; if (this.ctx) this.out.gain.setTargetAtTime(v ? 0.85 : 0, this.ctx.currentTime, 0.05); }
+
+  /** Phải gọi trong một cú chạm của người dùng (quy định của Safari). */
+  unlock(): void {
+    if (!this.ctx) {
+      const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!C) return;
+      const c = (this.ctx = new C()); this.out = c.createGain(); this.out.gain.value = this._on ? 0.85 : 0;
+      const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.16; this.out.connect(lim).connect(c.destination);
+      const n = (this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.ambience();
+    }
+    if (this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
+  pause(p: boolean): void { if (this.ctx) void (p ? this.ctx.suspend() : this.ctx.resume()); }
+
+  private loop(freq: number, q: number, type: BiquadFilterType, gain: number, rate = 1): { g: GainNode; f: BiquadFilterNode } {
+    const c = this.ctx!, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = rate;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = gain;
+    s.connect(f).connect(g).connect(this.out); s.start(0, Math.random()); return { g, f };
+  }
+
+  /** Nền: sóng vỗ, ve sầu mùa hè, tiếng rì rầm trên khán đài. */
+  private ambience(): void {
+    const c = this.ctx!, wave = this.loop(420, 0.4, 'lowpass', 0.05, 0.6), l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.11; lg.gain.value = 0.035; l.connect(lg).connect(wave.g.gain); l.start();
+    const cic = this.loop(5200, 9, 'bandpass', 0.012), t = c.createOscillator(), tg = c.createGain(); t.type = 'sawtooth'; t.frequency.value = 23; tg.gain.value = 0.008; t.connect(tg).connect(cic.g.gain); t.start();
+    const cr = this.loop(720, 0.8, 'bandpass', 0.028, 0.9); this.crowd = cr.g; this.crowdTone = cr.f;
+  }
+
+  private tone(f0: number, f1: number, t: number, g: number, type: OscillatorType = 'sine', at = 0): void {
+    const c = this.ctx!, o = c.createOscillator(), a = c.createGain(), s = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), s + t);
+    a.gain.setValueAtTime(0.0001, s); a.gain.exponentialRampToValueAtTime(g, s + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, s + t); o.connect(a).connect(this.out); o.start(s); o.stop(s + t + 0.02);
+  }
+
+  private hiss(f: number, q: number, t: number, g: number, type: BiquadFilterType = 'bandpass', at = 0, f1 = f): void {
+    const c = this.ctx!, s = c.createBufferSource(), b = c.createBiquadFilter(), a = c.createGain(), n = c.currentTime + at; s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, n); b.frequency.exponentialRampToValueAtTime(f1, n + t);
+    a.gain.setValueAtTime(g, n); a.gain.exponentialRampToValueAtTime(0.0001, n + t); s.connect(b).connect(a).connect(this.out); s.start(n, Math.random() * 1.5, t + 0.05);
+  }
+
+  private get ready(): boolean { return this.ctx !== null && this.ctx.state === 'running' && this._on; }
+
+  touch(k: number): void { if (!this.ready) return; this.tone(190 + k * 40, 90, 0.07, 0.10 + 0.08 * k); this.hiss(2400, 0.7, 0.035, 0.05 + 0.04 * k); }
+  kick(k: number): void { if (!this.ready) return; this.tone(210, 52, 0.2 + k * 0.1, 0.55 + 0.35 * k); this.tone(520, 120, 0.06, 0.2 * k, 'triangle'); this.hiss(1500, 0.6, 0.07, 0.35 + 0.35 * k); if (k > 0.6) this.hiss(900, 1.2, 0.5, 0.16 * k, 'bandpass', 0.03, 260); }
+  bounce(v: number): void { if (!this.ready) return; const k = clamp01(v / 12); this.tone(150, 62, 0.11, 0.12 + 0.3 * k); this.hiss(700, 0.6, 0.05, 0.05 + 0.1 * k); }
+  post(v: number): void { if (!this.ready) return; const k = clamp01(v / 26); for (const [f, g, t] of [[830, 0.3, 0.9], [1245, 0.2, 0.7], [2110, 0.12, 0.45], [415, 0.22, 0.6]] as const) this.tone(f, f * 0.995, t, g * (0.4 + 0.6 * k), 'triangle'); this.tone(240, 90, 0.1, 0.4 * k); }
+  net(v: number): void { if (!this.ready) return; const k = clamp01(v / 26); this.hiss(3600, 0.8, 0.34, 0.22 + 0.2 * k, 'bandpass', 0, 1200); this.hiss(1800, 0.6, 0.16, 0.16 * k); }
+  board(v: number): void { if (!this.ready) return; const k = clamp01(v / 18); this.tone(170, 70, 0.16, 0.25 + 0.3 * k, 'triangle'); this.hiss(420, 1, 0.12, 0.3 * k); }
+  wood(v: number): void { if (!this.ready) return; const k = clamp01(v / 26); this.tone(330, 180, 0.12, 0.5 * (0.5 + k * 0.5), 'triangle'); this.tone(620, 420, 0.07, 0.3, 'square'); this.hiss(1100, 2, 0.09, 0.4); }
+  splash(): void { if (!this.ready) return; this.hiss(900, 0.5, 0.7, 0.5, 'lowpass', 0, 220); this.hiss(3000, 0.6, 0.5, 0.2, 'bandpass', 0.05, 900); this.tone(300, 80, 0.25, 0.25); }
+  ding(i: number): void { if (!this.ready) return; const n = [659, 784, 988, 1319][Math.min(3, i)]!; this.tone(n, n, 0.35, 0.22, 'triangle'); this.tone(n * 2, n * 2, 0.22, 0.1, 'sine', 0.01); }
+  tick(): void { if (!this.ready) return; this.tone(1400, 1100, 0.03, 0.08, 'square'); }
+  whistle(n = 1): void { if (!this.ready) return; for (let i = 0; i < n; i++) { const c = this.ctx!, o = c.createOscillator(), m = c.createOscillator(), mg = c.createGain(), a = c.createGain(), s = c.currentTime + i * 0.26, t = i === n - 1 ? 0.42 : 0.16; o.type = 'square'; o.frequency.value = 2350; m.frequency.value = 34; mg.gain.value = 130; m.connect(mg).connect(o.frequency); a.gain.setValueAtTime(0, s); a.gain.linearRampToValueAtTime(0.075, s + 0.012); a.gain.setValueAtTime(0.075, s + t - 0.04); a.gain.linearRampToValueAtTime(0, s + t); o.connect(a).connect(this.out); o.start(s); m.start(s); o.stop(s + t); m.stop(s + t); } }
+  /** Trống trường nổi lên khi ghi bàn. */
+  drums(): void { if (!this.ready) return; [0, 0.18, 0.36, 0.45, 0.54, 0.78, 0.96, 1.14].forEach((t, i) => { this.tone(120, 48, 0.24, i % 3 === 0 ? 0.6 : 0.4, 'sine', t); this.hiss(260, 0.8, 0.06, 0.2, 'bandpass', t); }); }
+
+  /** Khán đài: k là mức phấn khích 0..1, về nền dần theo thời gian. */
+  roar(k: number, hold: number): void {
+    if (!this.ready) return; const t = this.ctx!.currentTime, g = this.crowd.gain, f = this.crowdTone.frequency;
+    g.cancelScheduledValues(t); g.setTargetAtTime(0.03 + 0.42 * k, t, 0.09); g.setTargetAtTime(0.028, t + hold, 0.7); f.cancelScheduledValues(t); f.setTargetAtTime(720 + 520 * k, t, 0.12); f.setTargetAtTime(720, t + hold, 0.8);
+    if (k > 0.7) for (let i = 0; i < 7; i++) { const b = 190 + Math.random() * 210; this.tone(b, b * (1.25 + Math.random() * 0.3), 0.9 + Math.random() * 0.7, 0.03, 'sawtooth', Math.random() * 0.4); }
+  }
+  groan(): void { if (!this.ready) return; for (let i = 0; i < 6; i++) { const b = 210 + Math.random() * 90; this.tone(b, b * 0.62, 0.8, 0.028, 'sawtooth', Math.random() * 0.1); } this.roar(0.32, 0.5); }
+
+  /** Hải âu kêu thỉnh thoảng. */
+  update(dt: number): void { if (!this.ready) return; this.gullIn -= dt; if (this.gullIn < 0) { this.gullIn = 9 + Math.random() * 14; for (let i = 0; i < 3; i++) this.tone(1500 + Math.random() * 200, 900, 0.22, 0.018, 'sawtooth', i * 0.3); } }
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bến Gió</title>
+<meta name="claude:search" content="Game bóng đá học đường 3D chơi trên trình duyệt, ưu tiên điện thoại cầm ngang. Bản thử 0 là sân tập: chạy, rê bóng, chuyền và sút vào khung thành có thủ môn gỗ, bên bến cảng lúc hoàng hôn. Có công cụ đo độ mượt của máy.">
+<meta name="description" content="Game bóng đá học đường 3D bên bến cảng. Bản thử 0: sân tập.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#17324d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bến Gió">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="Sân bóng 3D"></canvas>
+  <div id="zone"></div>
+
+  <div id="hud" class="hide">
+    <div class="tags">
+      <div class="tag goals"><span>BÀN</span><b id="goals">0</b></div>
+      <div class="tag marks"><span>BIA</span><b id="marks">0/4</b></div>
+    </div>
+    <div class="tools">
+      <button id="fps" type="button" aria-label="Bảng đo khung hình">60</button>
+      <button id="again" type="button" aria-label="Lấy bóng mới"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 2.2 5.1M5 18v-5h5" /></svg></button>
+      <button id="menu" type="button" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" /></svg></button>
+    </div>
+    <div id="stick"><i></i><b id="knob"></b></div>
+    <div id="pass" class="btn"><span>CHUYỀN</span></div>
+    <div id="shoot" class="btn"><span>SÚT</span></div>
+    <div id="hint" role="status"></div>
+    <pre id="meter"></pre>
+  </div>
+
+  <div id="call" aria-live="polite"></div>
+  <div id="bars"><i></i><i></i></div>
+  <div id="skip">Chạm để bỏ qua</div>
+
+  <section id="title">
+    <div class="logo"><em>Đội bóng trường</em><h1><span>BẾN</span><span>GIÓ</span></h1></div>
+    <button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button>
+    <p class="keys" id="keys"></p>
+  </section>
+
+  <section id="sheet" class="hide" role="dialog" aria-modal="true" aria-label="Tạm dừng">
+    <div class="card">
+      <header><h2>Tạm dừng</h2><button id="close" class="big" type="button">CHƠI TIẾP</button></header>
+      <div class="cols">
+        <div class="opts">
+          <label><input type="checkbox" id="oCine" checked><span>Cảnh quay khi sút đẹp</span></label>
+          <label><input type="checkbox" id="oKeep" checked><span>Thủ môn gỗ</span></label>
+          <label><input type="checkbox" id="oCrowd"><span>22 cầu thủ chạy mẫu</span></label>
+          <label><input type="checkbox" id="oSound" checked><span>Âm thanh</span></label>
+          <label><input type="checkbox" id="oShake" checked><span>Rung màn hình</span></label>
+        </div>
+        <div class="side">
+          <div class="seg" role="radiogroup" aria-label="Chất lượng hình">
+            <button data-q="auto" type="button">Tự chỉnh</button><button data-q="high" type="button">Đẹp</button><button data-q="mid" type="button">Vừa</button><button data-q="low" type="button">Nhẹ</button>
+          </div>
+          <button id="bench" class="line" type="button">Đo độ mượt (24 giây)</button>
+          <p id="home"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="report" class="hide" role="dialog" aria-modal="true" aria-label="Kết quả đo">
+    <div class="card">
+      <header><h2>Kết quả đo</h2><button id="done" class="big" type="button">XONG</button></header>
+      <div id="rows"></div>
+      <p id="verdict"></p>
+      <textarea id="raw" readonly rows="3"></textarea>
+      <button id="copy" class="line" type="button">Sao chép kết quả</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
