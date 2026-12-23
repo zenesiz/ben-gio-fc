@@ -88,14 +88,68 @@ function relaxHands(v: Vrm): void {
   }
 }
 
+// ---------- May đo: quần ngắn gọn, áo không bị quần đội lên, giày ôm chân như giày đá bóng ----------
+tailor(vrm);
+
+function tailor(v: Vrm): void {
+  const get = (k: Kind): Prim[] => v.prims.filter((p) => p.kind === k), used = (p: Prim): Set<number> => new Set(p.idx);
+  const span = (ps: Prim[]): { lo: number[]; hi: number[] } => { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const p of ps) for (const i of used(p)) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c]!, p.pos[i * 3 + c]!); hi[c] = Math.max(hi[c]!, p.pos[i * 3 + c]!); } return { lo, hi }; };
+  const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const top = span(get('top')), hem = top.lo[1]!, hipY = bind[13]![1], kneeY = bind[14]![1], ankle = bind[15]!, sh = bind[6]![0];
+  const cut = (p: Prim, drop: (x: number, y: number, z: number) => boolean): void => {
+    const keep: number[] = [];
+    for (let t = 0; t < p.idx.length; t += 3) if (![0, 1, 2].every((k) => { const i = p.idx[t + k]! * 3; return drop(p.pos[i]!, p.pos[i + 1]!, p.pos[i + 2]!); })) keep.push(p.idx[t]!, p.idx[t + 1]!, p.idx[t + 2]!);
+    p.idx = Uint32Array.from(keep);
+  };
+  // Quần: gấu cao hơn đầu gối một gang, phần nằm trong áo thu nhỏ lại rồi bỏ hẳn
+  let shorts = hipY;
+  for (const p of get('bottom')) {
+    const lo = span([p]).lo[1]!, want = kneeY + (hipY - kneeY) * 0.27, k = (hipY - want) / (hipY - lo);
+    for (const i of used(p)) {
+      const y = p.pos[i * 3 + 1]!; if (y < hipY) p.pos[i * 3 + 1] = hipY - (hipY - y) * k;
+      const s = 1 - 0.1 * smooth(hem - 0.05, hem + 0.04, p.pos[i * 3 + 1]!); p.pos[i * 3]! *= s; p.pos[i * 3 + 2] = (p.pos[i * 3 + 2]! - bind[0]![2]) * s + bind[0]![2];
+    }
+    shorts = Math.min(shorts, want); cut(p, (_, y) => y > hem + 0.07);
+  }
+  for (const p of get('top')) for (const i of used(p)) {
+    const y = p.pos[i * 3 + 1]!, x = p.pos[i * 3]!; if (Math.abs(x) > sh + 0.06 || y > hem + 0.2) continue;
+    const s = 1 + 0.07 * smooth(hem + 0.2, hem, y); p.pos[i * 3]! *= s; p.pos[i * 3 + 2] = (p.pos[i * 3 + 2]! - bind[0]![2]) * s + bind[0]![2];
+  }
+  // Vạt áo chuyển động theo phần quần nằm ngay dưới nó, nhờ vậy khi nhấc đùi quần không lòi ra ngoài áo
+  const under = get('bottom').flatMap((p) => [...used(p)].map((i) => ({ p, i })));
+  for (const p of get('top')) for (const i of used(p)) {
+    const x = p.pos[i * 3]!, y = p.pos[i * 3 + 1]!, z = p.pos[i * 3 + 2]!; if (Math.abs(x) > sh + 0.08) continue;
+    const t = smooth(hipY + 0.13, hem + 0.02, y); if (t <= 0) continue;
+    const near = under.map((u) => ({ u, d: (u.p.pos[u.i * 3]! - x) ** 2 + (u.p.pos[u.i * 3 + 1]! - y) ** 2 * 0.6 + (u.p.pos[u.i * 3 + 2]! - z) ** 2 })).sort((a, b) => a.d - b.d).slice(0, 4);
+    const acc = new Map<number, number>(); let sum = 0;
+    for (const { u, d } of near) { const w = 1 / (d + 1e-5); sum += w; for (let k = 0; k < 4; k++) { const j = u.p.joint[u.i * 4 + k]!, v2 = u.p.weight[u.i * 4 + k]! * w; if (v2) acc.set(j, (acc.get(j) ?? 0) + v2); } }
+    for (const [j, w] of acc) acc.set(j, (w / sum) * t);
+    for (let k = 0; k < 4; k++) { const w = p.weight[i * 4 + k]! * (1 - t); if (w) acc.set(p.joint[i * 4 + k]!, (acc.get(p.joint[i * 4 + k]!) ?? 0) + w); }
+    const best = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), all = best.reduce((a, b) => a + b[1], 0);
+    for (let k = 0; k < 4; k++) { p.joint[i * 4 + k] = best[k]?.[0] ?? 0; p.weight[i * 4 + k] = (best[k]?.[1] ?? 0) / all; }
+  }
+  // Khoang miệng lùi vào trong một chút để lúc ngậm miệng không lộ răng
+  for (const p of get('mouth')) for (const i of used(p)) p.pos[i * 3 + 2]! -= 0.0035;
+  // Giày: thon ngang và thấp hơn giày bóng rổ gốc
+  for (const p of get('shoe')) for (const i of used(p)) {
+    const s = Math.sign(p.pos[i * 3]!), cx = s * ankle[0], y = p.pos[i * 3 + 1]!, slim = 0.86 + 0.06 * smooth(0.07, 0.16, y);
+    p.pos[i * 3] = cx + (p.pos[i * 3]! - cx) * slim; p.pos[i * 3 + 2] = ankle[2] + (p.pos[i * 3 + 2]! - ankle[2]) * 0.93;
+  }
+  // Da: bỏ những phần không bao giờ thấy được
+  const cuff = top.hi[0]!, neck = top.hi[1]!;
+  for (const p of get('skin')) {
+    cut(p, (x, y, z) => (y > shorts + 0.09 && y < neck - 0.05 && Math.abs(x) < cuff - 0.07 && !(y > neck - 0.1 && Math.abs(x) < 0.1)) || (y < 0.12 && z > ankle[2] - 0.09) || (Math.abs(x) < sh && y > shorts + 0.09 && y < neck - 0.1));
+  }
+}
+
 // ---------- Biểu cảm: trộn sẵn từ các hình khối của VRoid ----------
 const EXPR: Record<string, Record<string, number>> = {
   focus: { Fcl_BRW_Angry: 0.85, Fcl_EYE_Angry: 0.6, Fcl_MTH_Small: 0.35 },
-  shout: { Fcl_BRW_Angry: 1, Fcl_EYE_Angry: 0.45, Fcl_MTH_A: 0.95, Fcl_MTH_Large: 0.35 },
-  happy: { Fcl_BRW_Joy: 1, Fcl_EYE_Joy: 1, Fcl_MTH_Joy: 1 },
+  shout: { Fcl_BRW_Angry: 1, Fcl_EYE_Angry: 0.4, Fcl_MTH_A: 1, Fcl_MTH_Large: 0.45, Fcl_MTH_Down: 0.25 },
+  happy: { Fcl_BRW_Joy: 0.9, Fcl_BRW_Sorrow: 0.6, Fcl_EYE_Joy: 1, Fcl_MTH_Joy: 1 },
   blink: { Fcl_EYE_Close: 1 },
   sad: { Fcl_BRW_Sorrow: 1, Fcl_EYE_Sorrow: 0.8, Fcl_MTH_Sorrow: 0.8 },
-  grin: { Fcl_BRW_Fun: 0.4, Fcl_EYE_Fun: 0.3, Fcl_MTH_Fun: 1 },
+  grin: { Fcl_BRW_Fun: 0.6, Fcl_EYE_Fun: 0.3, Fcl_MTH_Fun: 1 },
 };
 
 // ---------- Gom mảnh ----------
@@ -128,7 +182,7 @@ async function tint(kind: Kind, d: Buffer, w: number, h: number): Promise<Buffer
   if (kind === 'face') {
     // Màu da gốc là màu gặp nhiều nhất; mọi nét vẽ trên mặt giữ tỉ lệ so với nó
     const mid = [0, 1, 2].map((c) => { const a: number[] = []; for (let k = 0; k < w * h; k += 11) if (d[k * 4 + 3]! > 128) a.push(d[k * 4 + c]!); a.sort((x, y) => x - y); return a[a.length >> 1]! / 255; });
-    for (let k = 0; k < w * h; k++) for (let c = 0; c < 3; c++) d[k * 4 + c] = Math.min(255, (d[k * 4 + c]! / mid[c]!) * look.skin[c]!);
+    for (let k = 0; k < w * h; k++) for (let c = 0; c < 3; c++) { const r = d[k * 4 + c]! / 255 / (mid[c]! || 1); d[k * 4 + c] = Math.min(255, r ** (r < 1 ? 2.6 : 1) * look.skin[c]! * 255); }
   } else if (kind === 'hair' || kind === 'hairback') {
     const a = pct(0.05), b = Math.max(a + 0.05, pct(0.95));
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -138,6 +192,12 @@ async function tint(kind: Kind, d: Buffer, w: number, h: number): Promise<Buffer
   } else if (kind === 'brow') {
     const n = parseInt(look.brow.slice(1), 16), q = [n >> 16, (n >> 8) & 255, n & 255];
     for (let k = 0; k < w * h; k++) for (let c = 0; c < 3; c++) d[k * 4 + c] = q[c]!;
+  } else if (kind === 'mouth') {
+    // Khoang miệng đỏ sẫm, lưỡi hồng, răng trắng: đọc rõ cả khi mặt chỉ cao vài chục điểm ảnh
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = (y * w + x) * 4, hi = Math.max(d[k]!, d[k + 1]!, d[k + 2]!), lo = Math.min(d[k]!, d[k + 1]!, d[k + 2]!); if ((hi - lo) / hi < 0.14) continue;
+      const deep = y > h * 0.5, q = deep ? [0.4, 0.1, 0.13] : [0.82, 0.34, 0.33], m = deep ? 1 : 0.8 + 0.25 * (hi / 255); for (let c = 0; c < 3; c++) d[k + c] = Math.min(255, q[c]! * m * 255);
+    }
   } else if (kind === 'iris') {
     // Giữ độ sáng tối của tròng mắt, thay sắc
     const n = parseInt(look.iris.slice(1), 16), q = [n >> 16, (n >> 8) & 255, n & 255], hi = Math.max(0.2, pct(0.97));
@@ -161,6 +221,11 @@ function add(b: Bag, p: Prim, r: Rect | undefined): void {
   for (const i of p.idx) {
     if (remap.has(i)) { b.idx.push(remap.get(i)!); continue; }
     const P = [p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!], N = [p.nor[i * 3]!, p.nor[i * 3 + 1]!, p.nor[i * 3 + 2]!];
+    if (p.kind === 'face') {
+      // Mặt tô mảng cần bề mặt trơn: pha pháp tuyến thật với một hình trụ bầu để mũi, má không đổ bóng lốm đốm
+      const q = [P[0]!, (P[1]! - headC[1] - 0.07) * 0.45, P[2]! - headC[2] + 0.02], l = Math.hypot(...q), m = 0.72;
+      for (let c = 0; c < 3; c++) N[c] = N[c]! * (1 - m) + (q[c]! / l) * m; const n = Math.hypot(...N); for (let c = 0; c < 3; c++) N[c]! /= n;
+    }
     const u = wrap(p.uv[i * 2]!), v = wrap(p.uv[i * 2 + 1]!);
     const k = [...P.map((x) => Math.round(x * 2e4)), ...N.map((x) => Math.round(x * 12)), Math.round(u * 4096), Math.round(v * 4096)].join();
     let j = key.get(k);
@@ -222,9 +287,9 @@ function simplify(b: Bag, ratio: Partial<Record<number, number>>, err: number): 
 
 /** Tỉ lệ giữ lại theo mã phần ở ba mức: cận cảnh, trên sân, ở xa và đổ bóng. */
 const LOD: [Partial<Record<number, number>>, number][] = [
-  [{ 0: 1, 8: 1, 1: 0.62, 7: 0.9, 2: 0.9, 3: 0.62, 4: 1, 5: 1, 6: 0.3 }, 0.004],
-  [{ 0: 0.6, 8: 0.6, 1: 0.2, 7: 0.45, 2: 0.26, 3: 0.2, 4: 0.5, 5: 0.8, 6: 0 }, 0.03],
-  [{ 0: 0.24, 8: 0.3, 1: 0.07, 7: 0.16, 2: 0.07, 3: 0.07, 4: 0.12, 5: 0, 6: 0 }, 0.12],
+  [{ 0: 1, 8: 1, 1: 0.62, 7: 0.9, 2: 0.9, 3: 0.46, 4: 1, 5: 1, 6: 0.3 }, 0.006],
+  [{ 0: 0.6, 8: 0.6, 1: 0.2, 7: 0.45, 2: 0.26, 3: 0.13, 4: 0.5, 5: 0.8, 6: 0 }, 0.04],
+  [{ 0: 0.24, 8: 0.3, 1: 0.07, 7: 0.16, 2: 0.07, 3: 0.035, 4: 0.12, 5: 0, 6: 0 }, 0.15],
 ];
 
 /** Bóng tóc mái đổ lên mặt, vẽ sẵn vào kênh trong suốt của vùng da mặt. */

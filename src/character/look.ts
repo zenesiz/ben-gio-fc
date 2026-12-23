@@ -22,7 +22,7 @@ export interface Look {
   iris: string; brow: string;
   /** Độ dày lông mày và độ xếch của mắt. */
   browSize: number; eyeTilt: number; eyeSize: number;
-  boots: RGB; bootSole: RGB;
+  boots: RGB; bootSole: RGB; bootAccent?: RGB;
   socks?: readonly [RGB, RGB];
   gloves?: RGB;
   captain?: boolean;
@@ -53,7 +53,7 @@ export const KIT_GAXEP_GK: Kit = {
   sock: hex('#23303a'), sockBand: hex('#7bc67e'), number: '#23303a', numberEdge: '#ffffff', pattern: 'keeper', word: 'GA XÉP',
 };
 
-const SKIN = { light: hex('#f6cba6'), mid: hex('#ebb287'), tan: hex('#dd9a6b'), deep: hex('#b97b50') };
+const SKIN = { light: hex('#f6cba6'), mid: hex('#ebb287'), tan: hex('#e7ab7e'), deep: hex('#b97b50') };
 const HAIR = { ink: hex('#2a2430'), brown: hex('#5a3826'), sun: hex('#7a4a2a'), rust: hex('#a5552b'), ash: hex('#6f6a75') };
 const std: Build = { height: 1, width: 1, belly: 0, shoulders: 1 };
 
@@ -65,7 +65,7 @@ const base = {
 
 /** Mười một cầu thủ Bến Gió, theo bảng nhân vật trong tài liệu thiết kế. Vị trí đầu là Hải, người chơi điều khiển. */
 export const BENGIO: Look[] = [
-  { ...base, id: 'hai', name: 'Hải', number: 10, skin: SKIN.tan, hair: 'windswept', hairColor: HAIR.brown, hairTip: hex('#c07a3a'), iris: '#1b8f94', brow: '#4a2c1c', browSize: 1.15, eyeTilt: 0.06, boots: hex('#ffd23f'), bootSole: hex('#fffaf0'), captain: true, bracelet: hex('#d8432b'), sunburn: 1 },
+  { ...base, id: 'hai', name: 'Hải', number: 10, skin: SKIN.tan, hair: 'windswept', hairColor: HAIR.brown, hairTip: hex('#c07a3a'), iris: '#1b8f94', brow: '#4a2c1c', browSize: 1.15, eyeTilt: 0.06, boots: hex('#ffd23f'), bootSole: hex('#fffaf0'), bootAccent: hex('#ff5a36'), captain: true, bracelet: hex('#d8432b'), sunburn: 1 },
   { ...base, id: 'kien', name: 'Kiên', number: 1, build: { height: 1.05, width: 1.18, belly: 0.25, shoulders: 1.14 }, hair: 'buzz', kit: KIT_BENGIO_GK, gloves: hex('#e8e2d0'), browSize: 1.5, eyeSize: 0.86, skin: SKIN.tan },
   { ...base, id: 'tung', name: 'Tùng', number: 2, hair: 'crop', headband: hex('#fff1dc'), hairColor: HAIR.rust, hairTip: hex('#d98442'), iris: '#7a4a1c', eyeSize: 1.08, skin: SKIN.light },
   { ...base, id: 'son', name: 'Sơn', number: 4, build: { height: 1.13, width: 1.08, belly: 0, shoulders: 1.08 }, hair: 'bowl', eyeSize: 0.92, eyeTilt: -0.08 },

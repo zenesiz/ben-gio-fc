@@ -51,7 +51,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 #call { position: absolute; z-index: 5; left: 0; right: 0; top: 20%; text-align: center; font: 400 74px/1.15 var(--title); color: var(--cream); pointer-events: none; opacity: 0; -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; }
 #call.gold { color: var(--gold); } #call.coral { color: #ff7a55; } #call.small { font-size: 40px; -webkit-text-stroke-width: 9px; }
-#stage.cine #call { top: 14%; font-size: 56px; -webkit-text-stroke-width: 10px; } #stage.cine #call.small { font-size: 36px; }
+#stage.cine #call { top: 25%; left: calc(5% + var(--sl)); right: 45%; text-align: left; font-size: 58px; line-height: 1.02; -webkit-text-stroke-width: 11px; } #stage.cine #call.small { font-size: 36px; }
 #call.on { animation: slam 1.25s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes slam { 0% { opacity: 0; transform: scale(2.4) rotate(-9deg); } 14% { opacity: 1; transform: scale(1) rotate(-5deg); } 78% { opacity: 1; transform: scale(1.04) rotate(-5deg); } 100% { opacity: 0; transform: scale(1.1) rotate(-5deg) translateY(-10px); } }
 

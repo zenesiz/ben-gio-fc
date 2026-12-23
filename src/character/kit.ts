@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { RGB } from './loft.ts';
 import type { Kit, Look } from './look.ts';
 import { PART, type Piece } from './mesh.ts';
-import { B } from './rig.ts';
+import { newPose, P as Q, solve } from './pose.ts';
+import { B, BONES, rigFromBind } from './rig.ts';
 
 /**
  * Vẽ áo đấu thẳng lên mô hình: mỗi điểm ảnh biết mình nằm ở đâu trên người,
@@ -12,7 +13,9 @@ const c3 = (c: RGB): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
 interface Marks { hem: number; cuff: number; neck: number; shoulder: number; shorts: number; waist: number; knee: number; ankle: number; midZ: number; hand: number }
 
-function measure(p: Piece): { m: Marks; collar: Float32Array } {
+const RING = 40;
+
+function measure(p: Piece): { m: Marks; ring: THREE.Vector3[] } {
   const box = (part: number): number[] => {
     const o = [9, 9, 9, -9, -9, -9];
     for (let i = 0; i < p.n; i++) if (p.ext[i * 4 + 2] === part) for (let c = 0; c < 3; c++) { const x = p.pos[i * 3 + c]!; o[c] = Math.min(o[c]!, x); o[c + 3] = Math.max(o[c + 3]!, x); }
@@ -26,13 +29,16 @@ function measure(p: Piece): { m: Marks; collar: Float32Array } {
     if (p.ext[idx[t]! * 4 + 2] !== PART.cloth) continue;
     for (let k = 0; k < 3; k++) { const a = idx[t + k]!, b = idx[t + ((k + 1) % 3)]!, A = key(a), Q = key(b), e = A < Q ? `${A}|${Q}` : `${Q}|${A}`; edge.set(e, (edge.get(e) ?? 0) + 1); ends.set(e, [a, b]); }
   }
-  const ring: number[] = [], shoulderY = j[B.armL]![1]!;
-  for (const [e, n] of edge) if (n === 1) for (const i of ends.get(e)!) if (p.pos[i * 3 + 1]! > shoulderY - 0.04 && Math.abs(p.pos[i * 3]!) < 0.12) ring.push(i);
-  const collar = new Float32Array(p.n).fill(1);
-  if (ring.length) for (let i = 0; i < p.n; i++) if (p.ext[i * 4 + 2] === PART.cloth) {
-    let d = 1; for (const r of ring) d = Math.min(d, Math.hypot(p.pos[i * 3]! - p.pos[r * 3]!, p.pos[i * 3 + 1]! - p.pos[r * 3 + 1]!, p.pos[i * 3 + 2]! - p.pos[r * 3 + 2]!)); collar[i] = d;
+  const pts: THREE.Vector3[] = [], shoulderY = j[B.armL]![1]!;
+  for (const [e, n] of edge) if (n === 1) for (const i of ends.get(e)!) if (p.pos[i * 3 + 1]! > shoulderY - 0.02 && Math.abs(p.pos[i * 3]!) < 0.12) pts.push(new THREE.Vector3(p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!));
+  // Xếp theo góc quanh cổ rồi lấy trung bình theo cửa sổ, được một vòng tròn trơn
+  const c = pts.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(Math.max(1, pts.length)), ring: THREE.Vector3[] = [];
+  for (let k = 0; k < RING; k++) {
+    const a = (k / RING) * Math.PI * 2 - Math.PI, sum = new THREE.Vector3(); let w = 0;
+    for (const q of pts) { let d = Math.abs(Math.atan2(q.x - c.x, q.z - c.z) - a); d = Math.min(d, Math.PI * 2 - d); const g = Math.exp(-((d / 0.16) ** 2)); sum.addScaledVector(q, g); w += g; }
+    ring.push(w > 1e-6 ? sum.divideScalar(w) : new THREE.Vector3(9, 9, 9));
   }
-  return { collar, m: { hem: top[1]!, cuff: top[3]!, neck: top[4]!, shoulder: j[B.armL]![0]!, shorts: sh[1]!, waist: sh[4]!, knee: j[B.shinL]![1]!, ankle: j[B.footL]![1]!, midZ: j[B.chest]![2]!, hand: j[B.handL]![0]! } };
+  return { ring, m: { hem: top[1]!, cuff: top[3]!, neck: top[4]!, shoulder: j[B.armL]![0]!, shorts: sh[1]!, waist: sh[4]!, knee: j[B.shinL]![1]!, ankle: j[B.footL]![1]!, midZ: j[B.chest]![2]!, hand: j[B.handL]![0]! } };
 }
 
 /** Chữ và số của một cầu thủ: nửa trái là ngực, nửa phải là lưng, góc dưới là số trên quần. */
@@ -57,29 +63,36 @@ const paint = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   uniforms: {
     uBase: { value: null }, uDecal: { value: null }, uTop: { value: new THREE.Vector4() }, uLeg: { value: new THREE.Vector4() }, uMidZ: { value: 0 }, uWaist: { value: 1 },
     cShirt: { value: new THREE.Vector3() }, cSleeve: { value: new THREE.Vector3() }, cTrim: { value: new THREE.Vector3() }, cCollar: { value: new THREE.Vector3() }, cShorts: { value: new THREE.Vector3() }, cStripe: { value: new THREE.Vector3() },
-    cSock: { value: new THREE.Vector3() }, cSock2: { value: new THREE.Vector3() }, cBand: { value: new THREE.Vector3() }, cBoot: { value: new THREE.Vector3() }, cSole: { value: new THREE.Vector3() }, cSkin: { value: new THREE.Vector3() }, uPattern: { value: 0 },
+    cSock: { value: new THREE.Vector3() }, cSock2: { value: new THREE.Vector3() }, cBand: { value: new THREE.Vector3() }, cBoot: { value: new THREE.Vector3() }, cSole: { value: new THREE.Vector3() }, cSkin: { value: new THREE.Vector3() }, uPattern: { value: 0 }, uRing: { value: [] }, cAccent: { value: new THREE.Vector3() }, uPit: { value: new THREE.Vector3() },
     cArm: { value: new THREE.Vector4() }, cWrist: { value: new THREE.Vector4() }, cGlove: { value: new THREE.Vector4() }, uHand: { value: 0.5 },
   },
   vertexShader: /* glsl */ `
-attribute vec4 aExt; attribute float aCollar;
-varying vec3 vP, vN; varying vec2 vUv; varying float vCollar, vAo; flat varying int vPart;
-void main() { vP = position; vN = normal; vUv = uv; vCollar = aCollar; vAo = aExt.w / 255.; vPart = int(aExt.z + .5); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`,
+attribute vec4 aExt; attribute vec3 aStand;
+varying vec3 vP, vN, vS; varying vec2 vUv; varying float vAo; flat varying int vPart;
+void main() { vP = position; vS = aStand; vN = normal; vUv = uv; vAo = aExt.w / 255.; vPart = int(aExt.z + .5); gl_Position = vec4(uv * 2. - 1., 0., 1.); }`,
   fragmentShader: /* glsl */ `
 uniform sampler2D uBase, uDecal; uniform vec4 uTop, uLeg; uniform float uMidZ, uWaist; uniform int uPattern;
-uniform vec4 cArm, cWrist, cGlove; uniform float uHand;
+uniform vec4 cArm, cWrist, cGlove; uniform float uHand; uniform vec3 uPit;
 uniform vec3 cShirt, cSleeve, cTrim, cCollar, cShorts, cStripe, cSock, cSock2, cBand, cBoot, cSole, cSkin;
-varying vec3 vP, vN; varying vec2 vUv; varying float vCollar, vAo; flat varying int vPart;
-float on(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }
+varying vec3 vP, vN, vS; varying vec2 vUv; varying float vAo; flat varying int vPart;
+uniform vec3 uRing[${RING}]; uniform vec3 cAccent;
+float collar() { float d = 1.; for (int i = 0; i < ${RING}; i++) { vec3 a = uRing[i], b = uRing[(i + 1) % ${RING}], e = b - a, w = vP - a; d = min(d, length(w - e * clamp(dot(w, e) / max(dot(e, e), 1e-9), 0., 1.))); } return d; }
+float PX = 1.;
+/** Cạnh sắc theo mét thật, không nhòe ở chỗ hàm bị gãy. */
+float on(float d) { return clamp(d / PX + .5, 0., 1.); }
+float turn(float d) { return clamp(d / max(fwidth(d), 1e-6) + .5, 0., 1.); }
 void main() {
+  PX = max(max(length(dFdx(vP)), length(dFdy(vP))), 1e-6);
   vec4 t = texture2D(uBase, vUv);
   float l = dot(t.rgb, vec3(.3, .55, .15)), ax = abs(vP.x), a = atan(vP.x, vP.z - uMidZ);
   vec3 c = t.rgb;
   if (vPart == ${PART.cloth}) {
     float hem = uTop.x, cuff = uTop.y, neck = uTop.z, sh = uTop.w;
     c = cShirt;
-    // Tay raglan: đường may chéo từ cổ xuống nách
-    float pit = neck - .2, seam = ax - mix(sh * 1.3, sh * .62, smoothstep(pit, neck - .015, vP.y));
-    if (vP.y < pit) seam = min(seam, max(vP.y - pit, ax - sh * 1.75));
+    // Tay raglan: đường may kẻ thẳng ở dáng đứng, từ cổ xuống nách
+    float k0 = clamp((vS.y - uPit.y) / (neck - uPit.y), 0., 1.), seam = max(abs(vS.x) - mix(uPit.x, sh * .56, k0), ax - sh * mix(1.32, 1.02, clamp((vP.y - uPit.z) / (neck - uPit.z) * 1.6, 0., 1.)));
+    if (vP.y < uPit.z + .004 && ax < sh * 1.32) seam = -.1;
+    float fold = mix(.8, 1., smoothstep(.55, .97, l));
     c = mix(c, cTrim, on(seam + .004)); c = mix(c, cSleeve, on(seam - .004));
     if (uPattern == 0) {
       float w = sin(a * 7.) * .011;
@@ -88,7 +101,7 @@ void main() {
       float s = vP.x * .8 + (vP.y - hem) * .62 - .16, k = (1. - on(seam));
       c = mix(c, cSleeve, on(.045 - abs(s)) * k); c = mix(c, cTrim, on(.007 - abs(s - .062)) * k);
     } else if (uPattern == 2) c = mix(c, cTrim, on(.006 - abs(mod(vP.y - hem, .045) - .02)) * on(hem + .2 - vP.y) * (1. - on(seam)));
-    c = mix(c, cTrim, on(ax - cuff + .02)); c = mix(c, cCollar, on(.02 - vCollar));
+    c = mix(c, cTrim, on(ax - cuff + .02)); c = mix(c, cCollar, on(.021 - collar()));
     // Băng đội trưởng trên tay áo trái
     float band = abs(vP.x - cuff + .062);
     if (cArm.w > .5 && vP.x > 0.) { c = mix(c, cArm.rgb, on(.03 - band)); c = mix(c, cSleeve, on(.0045 - abs(band - .018))); }
@@ -96,12 +109,11 @@ void main() {
     float back = step(vP.z, uMidZ);
     q = back > .5 ? vec2(.75 - q.x * .5 / 1.16, q.y / 1.16 - .03) : vec2(.25 + q.x * .5, q.y - .1);
     vec4 k = ax < .15 && q.y > 0. && q.y < 1. ? texture2D(uDecal, q) : vec4(0.);
-    c = c * (1. - k.a) + k.rgb;
-    c *= mix(.8, 1., smoothstep(.55, .97, l));
+    c = (c * (1. - k.a) + k.rgb) * mix(1., fold, on(collar() - .03));
   } else if (vPart == ${PART.shorts}) {
     c = cShorts;
     float s = abs(abs(a) - 1.5708 - .06);
-    c = mix(c, cStripe, on(.09 - s) * on(s - .035)); c = mix(c, cStripe, on(uLeg.x + .012 - vP.y));
+    c = mix(c, cStripe, turn(.09 - s) * turn(s - .035)); c = mix(c, cStripe, on(uLeg.x + .012 - vP.y));
     c *= mix(.82, 1., smoothstep(.5, .95, l));
   } else if (vPart == ${PART.skin}) {
     float top = uLeg.y - .075;
@@ -113,8 +125,10 @@ void main() {
       c = mix(c, cBand, on(.009 - abs(top - vP.y - .02))); c = mix(c, cBand, on(.009 - abs(top - vP.y - .052)));
     }
   } else if (vPart == ${PART.shoe}) {
-    c = mix(cBoot * vec3(.8, .74, .78), cBoot, smoothstep(.1, .6, l));
-    c = mix(c, cSole, on(.024 - vP.y));
+    // Ảnh giày gốc có ba vùng trắng, đỏ, đen: thành màu chính, màu nhấn và dây giày
+    float red = smoothstep(.22, .45, t.r - t.g), ink = (1. - smoothstep(.12, .34, l)) * (1. - red);
+    c = cBoot * mix(.82, 1., smoothstep(.55, .92, l)); c = mix(c, cAccent, red); c = mix(c, vec3(.13, .1, .18), ink);
+    c = mix(c, cSole, on(.026 - vP.y)); c = mix(c, vec3(.16, .13, .2), on(.007 - vP.y));
   }
   gl_FragColor = vec4(c, 1.);
 }`,
@@ -127,18 +141,37 @@ const grow = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
 void main() { vec4 c = texture2D(uT, vUv); if (c.a < .5) { vec4 s = vec4(0.); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec4 q = texture2D(uT, vUv + vec2(x, y) * uPx); if (q.a > .5) s += vec4(q.rgb, 1.); } if (s.a > 0.) c = vec4(s.rgb / s.a, 1.); } gl_FragColor = c; }`,
 });
 
+const stood = new WeakMap<Piece, { pos: Float32Array; pit: THREE.Vector3 }>();
+
+/** Vị trí từng đỉnh khi đứng buông tay, để kẻ những đường cần thẳng khi nhìn vào người đang đứng. */
+function standing(p: Piece): { pos: Float32Array; pit: THREE.Vector3 } {
+  const had = stood.get(p); if (had) return had;
+  const rig = rigFromBind(p.joints, { height: 1, width: 1, belly: 0, shoulders: 1 }), pose = newPose(), m = new Float32Array(BONES * 12);
+  pose[Q.Ly] = pose[Q.Ry] = rig.ankleY; pose[Q.La] = pose[Q.Ra] = 12;
+  solve(rig, pose, m);
+  const n = p.pos.length / 3, all = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) {
+    let s = 0; for (let k = 0; k < 4; k++) { const w = p.wt[i * 4 + k]! / 255; if (!w) continue; const o = p.bone[i * 4 + k]! * 12 + r * 4; s += w * (m[o]! * p.pos[i * 3]! + m[o + 1]! * p.pos[i * 3 + 1]! + m[o + 2]! * p.pos[i * 3 + 2]! + m[o + 3]!); }
+    all[i * 3 + r] = s;
+  }
+  // Nách: điểm thấp nhất của áo ngay cạnh khớp vai ở dáng chữ T
+  const sh = p.joints[B.armL]!, pit = new THREE.Vector3(sh[0]! * 1.2, sh[1]! - 0.16, sh[1]! - 0.16); let low = 9;
+  for (let i = 0; i < n; i++) if (p.ext[i * 4 + 2] === PART.cloth && Math.abs(p.pos[i * 3]! - sh[0]! * 1.3) < 0.025 && p.pos[i * 3 + 1]! > sh[1]! - 0.22 && p.pos[i * 3 + 1]! < low) { low = p.pos[i * 3 + 1]!; pit.set(Math.abs(all[i * 3]!), all[i * 3 + 1]!, low); }
+  const out = { pos: all, pit }; stood.set(p, out); return out;
+}
+
 let P: THREE.ShaderMaterial | null = null, G: THREE.ShaderMaterial | null = null;
 const measured = new WeakMap<Piece, ReturnType<typeof measure>>();
 
 export function bakeKit(r: THREE.WebGLRenderer, body: Piece, geo: THREE.BufferGeometry, base: THREE.Texture, look: Look, size: number): THREE.Texture {
   P ??= paint(); G ??= grow();
   if (!measured.has(body)) measured.set(body, measure(body));
-  const { m, collar } = measured.get(body)!, k: Kit = look.kit, u = P.uniforms as Record<string, { value: any }>;
+  const { m, ring } = measured.get(body)!, k: Kit = look.kit, u = P.uniforms as Record<string, { value: any }>;
   const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geo.attributes)) g.setAttribute(n, a as THREE.BufferAttribute);
-  const all = new Float32Array(geo.attributes.position!.count).fill(1); all.set(collar); g.setAttribute('aCollar', new THREE.BufferAttribute(all, 1));
+  const stand = standing(body); g.setAttribute('aStand', new THREE.BufferAttribute(stand.pos, 3)); u.uPit!.value.copy(stand.pit);
   g.setIndex(new THREE.BufferAttribute(body.lod[0]!, 1));
   const dec = decals(look, Math.min(1024, size));
-  u.uBase!.value = base; u.uDecal!.value = dec; u.uTop!.value.set(m.hem, m.cuff, m.neck, m.shoulder); u.uLeg!.value.set(m.shorts, m.knee, m.ankle, 0); u.uMidZ!.value = m.midZ; u.uWaist!.value = m.waist;
+  u.uBase!.value = base; u.uDecal!.value = dec; u.uTop!.value.set(m.hem, m.cuff, m.neck, m.shoulder); u.uLeg!.value.set(m.shorts, m.knee, m.ankle, 0); u.uMidZ!.value = m.midZ; u.uRing!.value = ring; u.cAccent!.value.copy(c3(look.bootAccent ?? k.sleeve)); u.uWaist!.value = m.waist;
   u.uPattern!.value = { wave: 0, rail: 1, keeper: 2, plain: 3 }[k.pattern];
   const sock = look.socks?.[0] ?? k.sock, opt4 = (v: THREE.Vector4, c?: RGB): void => { if (c) v.set(c[0], c[1], c[2], 1); else v.set(0, 0, 0, 0); };
   opt4(u.cArm!.value, look.captain ? [1, 0.82, 0.25] : undefined); opt4(u.cWrist!.value, look.bracelet); opt4(u.cGlove!.value, look.gloves); u.uHand!.value = m.hand;

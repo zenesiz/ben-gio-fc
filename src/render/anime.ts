@@ -11,6 +11,9 @@ export interface AnimeUniforms {
   uFlash: { value: number };
   /** Tâm hộp sọ ở dáng gốc, để đặt vòng sáng trên tóc. */
   uCrown: { value: THREE.Vector3 };
+  /** Đổi màu tóc và da khi hai người dùng chung một mẫu đầu. */
+  uHairTint: { value: THREE.Vector3 };
+  uSkinTint: { value: THREE.Vector3 };
 }
 
 const SKIN = /* glsl */ `
@@ -57,7 +60,7 @@ void main() {
   }
 }`,
     fragmentShader: /* glsl */ `
-uniform vec3 uSunTint, uShade, uRimDir, uRim, uFog, uKey;
+uniform vec3 uSunTint, uShade, uRimDir, uRim, uFog, uKey, uHairTint, uSkinTint;
 uniform vec2 uFogRange; uniform float uSelf, uFlash;
 uniform sampler2D uKit, uHead;
 varying vec3 vN, vV; varying vec2 vUv; varying vec3 vAo; flat varying int vPart;
@@ -68,8 +71,9 @@ void main() {
   vec4 t = onBody ? kit : hd;
   if (t.a < .5) discard;
   vec3 base = t.rgb, n = normalize(gl_FrontFacing ? vN : -vN), v = normalize(vV);
+  if (vPart == 3 || vPart == 5) base = min(base * uHairTint, 1.); else if (vPart == 2) base = min(base * uSkinTint, 1.);
   float sun = mix(1., sunlit(), uSelf), d = dot(n, uKey), rimK = 1.;
-  vec3 dark = base * uShade; float edge = .05, soft = .03;
+  vec3 dark = base * mix(uShade, vec3(.86, .7, .8), .45); float edge = .05, soft = .03;
   if (vPart == 1 || vPart == 2) { dark = base * vec3(.86, .66, .66); edge = vPart == 2 ? -.12 : .02; soft = .04; rimK = .7; }
   else if (vPart == 3) { dark = base * vec3(.66, .58, .72); edge = .12; }
   else if (vPart >= 4 && vPart <= 6) { dark = base * vec3(.82, .76, .84); d = 1.; rimK = 0.; }
@@ -80,10 +84,11 @@ void main() {
   vec3 c = mix(dark, base * uSunTint, lit);
   if (vPart == 1 || vPart == 2) c = mix(c, base * vec3(1.02, .74, .66), smoothstep(0., .5, lit) * smoothstep(1., .5, lit) * .7);
   if (vPart == 3) {
-    // Vòng sáng trên tóc, răng cưa theo từng lọn
-    float jag = abs(fract(vAo.z * 4.2 + vUv.x * 9.) - .5) * .16 + abs(fract(vAo.z * 11. + 1.3) - .5) * .05;
-    float e = vAo.y - .5 - v.y * .3 + jag, ring = smoothstep(.075, .055, abs(e)) * smoothstep(.1, .35, dot(n, v));
-    c = mix(c, mix(base * 1.5 + .1, vec3(1., .93, .8), .35), ring * mix(.25, .8, lit));
+    // Vòng sáng trên tóc: đứt quãng theo từng lọn, dày mỏng khác nhau, trôi nhẹ theo góc nhìn
+    float lock = vAo.z * 5.1 + vUv.x * 3., id = floor(lock), r = fract(sin(id * 91.7) * 437.5), jag = abs(fract(lock) - .5);
+    float e = vAo.y - .56 - v.y * .28 + jag * .12 - r * .05, w = mix(.012, .05, r) * step(.22, r);
+    float ring = smoothstep(w, w * .55, abs(e)) * smoothstep(.12, .4, dot(n, v));
+    c = mix(c, base * 1.35 + vec3(.16, .1, .03), ring * mix(.2, .85, lit));
   }
   float f = 1. - max(dot(n, v), 0.);
   float rim = smoothstep(.62, .72, f) * smoothstep(.05, .35, dot(n, uRimDir)) * rimK;

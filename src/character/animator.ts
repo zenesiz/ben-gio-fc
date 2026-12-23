@@ -3,7 +3,7 @@ import { clamp, clamp01, damp, lerp, smooth, wrap } from '../sim/math.ts';
 import type { KickAction } from '../sim/types.ts';
 import { FOLLOW } from '../sim/world.ts';
 import type { Actor } from './actor.ts';
-import { LOB, PASS, sample, SHOT } from './clips.ts';
+import { LOB, PASS, sample, SHOT, LEAP } from './clips.ts';
 import type { Expr } from './face.ts';
 import { idle, locomotion } from './locomotion.ts';
 import { blend, mirror, newPose, P, solve, type Pose } from './pose.ts';
@@ -39,6 +39,7 @@ export class Animator {
   private lock = { on: false, x: 0, z: 0 };
   private blinkIn = 1.5;
   private blinkFor = 0;
+  private cheerT = 0;
   mood: Expr = 'neutral';
 
   constructor(seed = 0) { this.t = seed * 7.3; this.blinkIn = 0.6 + ((seed * 0.37) % 1) * 3; }
@@ -67,7 +68,7 @@ export class Animator {
     }
     if (s.trapT < 0.24 && !s.kick) this.reach(o, s, ball, Math.sin((Math.PI * s.trapT) / 0.24) * 0.75);
     if (s.kick) this.kick(ch, o, s, s.kick, ball); else this.lock.on = false;
-    if (s.cheer > 0) this.cheer(o, s.cheer, go);
+    if (s.cheer > 0) { this.cheer(ch, o, s.cheer, go); this.cheerT += dt * (1 - go); } else this.cheerT = 0;
     if (s.pose > 0) this.swagger(o, s.pose, ch.rig.ankleY - 0.085);
     this.look(o, s, look, dt);
 
@@ -132,9 +133,12 @@ export class Animator {
   }
 
   /** Ăn mừng của Hải: đang chạy thì dang tay như hải âu, đứng lại thì chèo đò. */
-  private cheer(o: Pose, w: number, go: number): void {
+  private cheer(ch: Actor, o: Pose, w: number, go: number): void {
+    // Đứng tại chỗ thì bật nhảy đấm trời một nhịp trước khi chèo đò
+    const T = this.cheerT, row = smooth(1.35, 1.75, T);
     const f = Math.sin(this.t * 7), r = Math.sin(this.t * 5.4), q = Math.cos(this.t * 5.4);
-    const g = w * go, b = w * (1 - go);
+    const g = w * go, b = w * (1 - go) * row, j = w * (1 - go) * (1 - row);
+    if (j > 0) { sample(LEAP, T, K); const up = ch.rig.ankleY - 0.085; K[P.Ly]! += up; K[P.Ry]! += up; blend(o, K, j, o); }
     const set = (i: number, x: number, k: number) => { o[i] = lerp(o[i]!, x, k); };
     set(P.La, (88 + f * 12) * D, g); set(P.Ra, (88 + f * 12) * D, g); set(P.Lw, 0.1, g); set(P.Rw, 0.1, g);
     set(P.Le, (12 - f * 10) * D, g); set(P.Re, (12 - f * 10) * D, g); set(P.Lt, 0, g); set(P.Rt, 0, g); set(P.np, -0.35, g);

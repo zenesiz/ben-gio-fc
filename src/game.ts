@@ -318,7 +318,7 @@ export class Game {
         if (e.all) { this.refill = 3.2; setTimeout(() => this.hud.call('HẠ CẢ BỐN BIA!', 'gold', true), 1400); } break;
       }
       case 'goal': {
-        this.hud.call(this.cornerT < 0.3 ? 'GÓC CHỮ A!!!' : 'VÀO!!!', 'gold'); this.cornerT = 9; s.roar(1, 2.1); s.drums(); this.crowdHeat = 1.9; this.cheerFor = 2.7; this.rig.kick(0.5);
+        this.hud.call(this.cornerT < 0.3 ? 'GÓC CHỮ\u00a0A!!!' : 'VÀO!!!', 'gold'); this.cornerT = 9; s.roar(1, 2.1); s.drums(); this.crowdHeat = 1.9; this.cheerFor = 2.7; this.rig.kick(0.5);
         this.fx.confetti(e.side * (PITCH.hl + 1), -5.4, 34, -e.side); this.fx.confetti(e.side * (PITCH.hl + 1), 5.4, 34, -e.side); this.hud.score(w.score.goals, w.targets.filter((t) => t.hit).length); break;
       }
       case 'miss': if (this.cheerFor <= 0) { this.sadFor = 1.3; if (b.y > -2) this.hud.call('TRẬT RỒI!', '', true); s.groan(); } break;

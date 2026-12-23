@@ -43,14 +43,15 @@ export class CameraRig {
       L.set(i.px - 0.95, 1.04, i.pz); fov = 36 * tall; rate = 2.5;
     } else if (this.shot === 'strike') {
       // Cận cảnh thấp, chếch trước mặt người sút
-      const s = Math.sin(i.heading), c = Math.cos(i.heading), k = smooth(0, 0.6, this.t), f = lerp(2.5, 2.1, k), r = this.side * lerp(2.1, 1.7, k);
+      const s = Math.sin(i.heading), c = Math.cos(i.heading), k = smooth(0, 0.6, this.t), f = lerp(2.8, 2.35, k), r = this.side * lerp(1.85, 1.4, k);
       P.set(i.px + s * f + c * r, 0.42, i.pz + c * f - s * r); L.set(i.px + s * 0.25, 0.98, i.pz + c * 0.25); fov = 44; rate = 14;
     } else if (this.shot === 'flight') {
       // Bám sau bóng, nhìn về khung thành
       const v = Math.hypot(i.vx, i.vz) || 1, ux = i.vx / v, uz = i.vz / v;
       P.set(i.bx - ux * 3.6 - uz * 0.7, Math.max(0.7, i.by + 0.75), i.bz - uz * 3.6 + ux * 0.7); L.set(i.bx + ux * 7, i.by * 0.75 + 0.55, i.bz + uz * 7); fov = 50; rate = 16;
     } else if (this.shot === 'goal') {
-      const a = this.t * 0.35 + 0.5; P.set(i.px + Math.sin(i.heading + a) * 4.2, 1.15, i.pz + Math.cos(i.heading + a) * 4.2); L.set(i.px, 1.15, i.pz); fov = 40; rate = 3.2;
+      // Người ghi bàn đứng một phần ba bên phải, chừa chỗ cho dòng chữ lớn bên trái
+      const a = i.heading + this.t * 0.28 + 0.45, x = Math.sin(a), z = Math.cos(a); P.set(i.px + x * 3.9, 0.7, i.pz + z * 3.9); L.set(i.px - z * 0.95, 1.28, i.pz + x * 0.95); fov = 43; rate = 3.2;
     } else {
       this.lead += (Math.sin(i.heading) * i.speed * 0.42 - this.lead) * damp(1.6, dt);
       // Càng gần khung thành càng xoay về phía cầu môn

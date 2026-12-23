@@ -32,7 +32,7 @@ export class Hero implements Actor {
     this.position = geo.attributes.position as THREE.BufferAttribute;
     this.rest = (this.position.array as Float32Array).slice();
     if (head.live.length) this.live = { at: body.n, piece: head, cur: new Float32Array(head.live.length * 3) };
-    this.u = { uBones: { value: new Float32Array(BONES * 12) }, uSway: { value: new THREE.Vector3() }, uKit: { value: kit }, uHead: { value: face }, uFlash: { value: 0 }, uCrown: { value: new THREE.Vector3(body.joints[4]![0], body.joints[4]![1]! + 0.1, body.joints[4]![2]! + 0.012) } };
+    this.u = { uBones: { value: new Float32Array(BONES * 12) }, uSway: { value: new THREE.Vector3() }, uKit: { value: kit }, uHead: { value: face }, uFlash: { value: 0 }, uCrown: { value: new THREE.Vector3(body.joints[4]![0], body.joints[4]![1]! + 0.1, body.joints[4]![2]! + 0.012) }, uHairTint: { value: new THREE.Vector3(1, 1, 1) }, uSkinTint: { value: new THREE.Vector3(1, 1, 1) } };
     this.body = new THREE.Mesh(geo, animeMaterial(this.u));
     this.outline = new THREE.Mesh(geo, animeOutline(this.u));
     this.caster = new THREE.Mesh(this.lods[2]!, animeCaster(this.u));
