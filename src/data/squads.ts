@@ -197,15 +197,15 @@ export const SQUAD_DOICHE: Squad = {
 
 /** Trường Mỏ Than: to con, ít lời, lùi sâu và va chạm; hiền khô, chỉ hay đói. */
 export const SQUAD_MOTHAN: Squad = {
-  id: 'mothan', name: 'Mỏ Than', short: 'MỎ THAN', style: { ...plain, lift: -0.35, pass: -0.1, far: 1.2, press: 2.6, slide: 2, counter: 1, spirit: 0.95 }, men: [
+  id: 'mothan', name: 'Mỏ Than', short: 'MỎ THAN', style: { ...plain, lift: -0.35, pass: -0.1, far: 1.2, press: 2.3, slide: 2.5, counter: 1, spirit: 0.95 }, men: [
     cap('thach', 'Thạch', 1, 'GK', 'that', -50, 0, [40, 28, 50, 40, 60, 91, 72], 'cualo'),
-    cap('hung', 'Hưng', 2, 'DF', 'nong', -29, 18, [70, 54, 66, 56, 85, 10, 86], 'khoithan'),
-    cap('cuongm', 'Cương', 4, 'DF', 'nong', -34, 6, [62, 44, 62, 52, 90, 10, 82], 'sapham'),
-    cap('chan', 'Chấn', 5, 'DF', 'that', -34, -6, [61, 44, 63, 52, 90, 10, 82], 'sapham'),
-    cap('ben', 'Bền', 3, 'DF', 'nhat', -29, -18, [70, 55, 67, 54, 84, 10, 88], 'denmu'),
+    cap('hung', 'Hưng', 2, 'DF', 'nong', -29, 18, [70, 58, 66, 56, 87, 10, 86], 'khoithan'),
+    cap('cuongm', 'Cương', 4, 'DF', 'nong', -34, 6, [62, 48, 62, 52, 92, 10, 82], 'sapham'),
+    cap('chan', 'Chấn', 5, 'DF', 'that', -34, -6, [61, 48, 63, 52, 92, 10, 82], 'sapham'),
+    cap('ben', 'Bền', 3, 'DF', 'nhat', -29, -18, [70, 59, 67, 54, 86, 10, 88], 'denmu'),
     cap('tien', 'Tiến', 7, 'WG', 'nong', 4, 20, [84, 81, 70, 79, 62, 10, 84], 'xegoong'),
-    cap('vung', 'Vững', 6, 'MF', 'that', -18, 5, [66, 60, 75, 66, 87, 10, 90], 'khoithan'),
-    cap('manh', 'Mạnh', 8, 'MF', 'that', -14, -7, [69, 66, 80, 74, 80, 10, 90], 'xucthan'),
+    cap('vung', 'Vững', 6, 'MF', 'that', -18, 5, [66, 64, 75, 70, 89, 10, 90], 'khoithan'),
+    cap('manh', 'Mạnh', 8, 'MF', 'that', -14, -7, [69, 70, 80, 78, 82, 10, 90], 'xucthan'),
     cap('dai', 'Đại', 10, 'FW', 'that', 5, 0, [78, 81, 78, 90, 70, 10, 86], 'xegoong', 'khoanda'),
     cap('khoi', 'Khôi', 11, 'WG', 'mo', 4, -20, [83, 82, 71, 78, 60, 10, 84], 'xegoong'),
     cap('hungm', 'Hùng', 9, 'FW', 'nong', 18, 0, [77, 77, 62, 92, 60, 10, 82], 'khoanda'),
@@ -214,7 +214,7 @@ export const SQUAD_MOTHAN: Squad = {
 
 /** Học viện Ánh Đèn: lúc nào cũng tưởng có máy quay, kỹ thuật cá nhân và nhiều chiêu nhất giải. */
 export const SQUAD_ANHDEN: Squad = {
-  id: 'anhden', name: 'Ánh Đèn', short: 'ÁNH ĐÈN', style: { ...plain, lift: 0.5, pass: -0.3, dribble: 1, far: 0.3, press: 3.4, slide: 0.8, counter: 0.3, spirit: 1.6 }, men: [
+  id: 'anhden', name: 'Ánh Đèn', short: 'ÁNH ĐÈN', style: { ...plain, lift: 0.5, pass: -0.3, dribble: 1, far: 0.3, press: 3.4, slide: 0.8, counter: 0.3, spirit: 1.3 }, men: [
     cap('quang', 'Quang', 1, 'GK', 'xao', -50, 0, [54, 40, 62, 45, 60, 82, 74], 'haman'),
     cap('vinh', 'Vinh', 2, 'DF', 'xao', -25, 21, [81, 76, 70, 58, 70, 10, 84], 'xinchuky'),
     cap('kiet', 'Kiệt', 4, 'DF', 'nong', -31, 6, [72, 64, 66, 52, 77, 10, 80], 'chuphinh'),

@@ -206,6 +206,6 @@ export function bakeKit(r: THREE.WebGLRenderer, body: Piece, geo: THREE.BufferGe
   for (let i = 0; i < 6; i++) { G.uniforms.uT!.value = a.texture; r.setRenderTarget(b); r.clear(); r.render(s2, cam); [a, b] = [b, a]; }
   G.uniforms.uT!.value = a.texture; r.setRenderTarget(out); r.clear(); r.render(s2, cam);
   r.setRenderTarget(was); r.setClearColor(col, clear);
-  a.dispose(); b.dispose(); dec.dispose(); quad.geometry.dispose();
-  return out.texture;
+  a.dispose(); b.dispose(); dec.dispose(); quad.geometry.dispose(); g.dispose();
+  out.texture.userData.target = out; return out.texture; // giữ khung vẽ đi kèm để lúc thay người trả lại đủ bộ nhớ
 }

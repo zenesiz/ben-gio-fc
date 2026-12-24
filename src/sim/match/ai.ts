@@ -159,7 +159,7 @@ export function carry(m: Match, p: Man): void {
   const face = Math.abs(p.z) / Math.max(1, PITCH.hl - p.x * s), want = (dg < 11 ? 0.95 : dg < 16 ? 0.75 : dg < 21 ? 0.42 * (1 + 0.4 * st.far) : dg < 27 ? 0.15 * (1 + 1.4 * st.far) : dg < 30.5 ? 0.12 * Math.max(0, st.far) : 0) * (p.cap.sht / 70) * (per === 'nong' ? 1.35 : 1) * (face > 1.5 ? 0.15 : 1);
   if (p.held > 0.25 && m.rng() < want) { m.wantShot = p.id + 1; return; }
   // Đội thích biểu diễn thì tự làm động tác qua người khi bị áp sát
-  if (st.dribble > 0.5 && m.human >= 0 && p.side !== m.human && m.flair <= 0 && near > 1.2 && near < 2.9 && ahead && p.cap.dri > 73 && m.rng() < 0.4 * st.dribble) { const d = m.rng() < 0.5 ? 1 : -1; m.flair = (m.level === 'hard' ? 5 : m.level === 'mid' ? 7.5 : 11) + m.rng() * 5; doTrick(m, p, Math.cos(p.heading) * d, -Math.sin(p.heading) * d); return; }
+  if (st.dribble > 0.5 && m.human >= 0 && p.side !== m.human && m.flair <= 0 && near > 1.2 && near < 2.9 && ahead && p.cap.dri > 73 && m.rng() < 0.4 * st.dribble) { const d = m.rng() < 0.5 ? 1 : -1; m.flair = (m.level === 'hard' ? 6.5 : m.level === 'mid' ? 8 : 11) + m.rng() * 5; doTrick(m, p, Math.cos(p.heading) * d, -Math.sin(p.heading) * d); return; }
   const tight = near < 3.4 && ahead ? 0.42 : near < 5 ? 0.16 : 0, love = (per === 'nhat' ? 0.16 : p.cap.dri > 74 ? -0.14 : 0) + 0.2 * st.pass - 0.16 * st.dribble;
   if (p.held > (tight > 0.3 ? 0.35 : 0.8) * (1 - 0.45 * Math.max(0, st.pass))) { const [o, k] = choosePass(m, p); if (o && k > 1.02 - tight - love - Math.min(0.3, p.held * 0.05) && m.rng() < 0.6) { doPass(m, p, o); return; } }
   // Chạy: biên thì bám dọc rồi cắt vào, trung lộ thì nhắm khung thành, né người trước mặt

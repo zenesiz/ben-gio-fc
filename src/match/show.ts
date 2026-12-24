@@ -173,8 +173,8 @@ export class MatchShow {
       case 'gain': if (e.from === 'steal' && m.men[e.id]!.side === 0 && Math.random() < 0.3) this.loa(LOA.steal, false); break;
       case 'clash': this.clash(); break;
       case 'quick': { const w = e.win === 'loose' ? null : m.men[e.win === 'a' ? e.a : e.d]!, l = e.win === 'a' ? m.men[e.d]! : m.men[e.a]!; if (e.win !== 'loose') s.touch(0.8); if (Math.random() < 0.45) this.later(0.3, () => this.say(l.id, pick(OUCH[l.gag?.id ?? 'bum'] ?? LOOSE), 1.7, 'tiny')); if (w) emotes.pop('bang', this.head(l.id), 0.7, { size: 0.36 }); break; }
-      case 'fire': { const S = m.shot!, v = S.sm, k = S.km; if (v) this.stunt(v, m.men[S.by]!, m.men[S.gk]!, null); if (k) this.stunt(k, m.men[S.gk]!, m.men[S.by]!, null); break; }
-      case 'wind': { const S = m.shot!, p = m.men[S.by]!; this.ui.quiet(); if (S.sm) { hud.call(MOVE_SAY[S.sm].call, 'gold', true); this.say(p.id, pick(MOVE_SAY[S.sm].say), 1.3, 'yell'); this.windup(S.sm, p); } break; }
+      case 'fire': { const S = m.shot; if (!S) break; const v = S.sm, k = S.km; if (v) this.stunt(v, m.men[S.by]!, m.men[S.gk]!, null); if (k) this.stunt(k, m.men[S.gk]!, m.men[S.by]!, null); break; }
+      case 'wind': { const S = m.shot; if (!S) break; const p = m.men[S.by]!; this.ui.quiet(); if (S.sm) { hud.call(MOVE_SAY[S.sm].call, 'gold', true); this.say(p.id, pick(MOVE_SAY[S.sm].say), 1.3, 'yell'); this.windup(S.sm, p); } break; }
       case 'end': this.shotEnd(e.end); break;
       case 'score': {
         const ours = e.side === 0, h = m.men[e.by]!; hud.call(ours ? 'VÀO!!!' : 'THỦNG LƯỚI!', ours ? 'gold' : 'coral'); this.later(0.5, () => this.loa(ours ? LOA.goal : LOA.lost)); if (ours) { s.roar(1, 2.4); s.drums(); this.st.heat(2); } else { s.groan(); s.sting(false); } this.st.rig.kick(0.5);
@@ -209,7 +209,7 @@ export class MatchShow {
   }
 
   private clash(): void {
-    const m = this.m, D = m.duel!, a = m.men[D.a]!, d = m.men[D.d]!, user = D.user >= 0, mine = D.user === d.side ? d : a, { sound: s, rig } = this.st;
+    const m = this.m, D = m.duel; if (!D) return; const a = m.men[D.a]!, d = m.men[D.d]!, user = D.user >= 0, mine = D.user === d.side ? d : a, { sound: s, rig } = this.st;
     const name = (c: Cmd, v: MoveId | null) => (c === 'move' ? MOVES[v!].name : CMD_NAME[c]).toUpperCase(), my = mine === a ? name(D.ac!, D.am) : name(D.dc!, D.dm), its = mine === a ? name(D.dc!, D.dm) : name(D.ac!, D.am), won = D.win === 'loose' ? 0 : (D.win === 'a') === (mine === a) ? 1 : -1;
     if (user) { this.ui.versus(my, its, won); this.ui.quiet(); s.card(); }
     if (D.am) this.stunt(D.am, a, d, D.mate >= 0 ? m.men[D.mate]! : null); if (D.dm) this.stunt(D.dm, d, a, null); if (!user) return;
@@ -251,7 +251,8 @@ export class MatchShow {
   }
 
   private shotEnd(end: string): void {
-    const m = this.m, S = m.shot!, p = m.men[S.by]!, g = m.men[S.gk]!, ours = p.side === 0, { hud, sound: s, rig, emotes } = this.st; if (end === 'goal') return; this.st.freeze(end === 'save' || end === 'block' ? 0.12 : 0.05);
+    // Bóng có thể qua vạch vôi ngay trong nhịp cú sút kết thúc; lúc đó cú sút đã khép lại, phần ăn mừng lo tiếp
+    const m = this.m, S = m.shot; if (!S || end === 'goal') return; const p = m.men[S.by]!, g = m.men[S.gk]!, ours = p.side === 0, { hud, sound: s, rig, emotes } = this.st; this.st.freeze(end === 'save' || end === 'block' ? 0.12 : 0.05);
     if (end === 'save') { hud.call(ours ? 'BỊ BẮT GỌN!' : `${g.cap.name.toUpperCase()} BẮT GỌN!`, ours ? 'coral' : 'gold', true); s.thud(); rig.kick(0.4); if (ours) s.groan(); else { s.roar(0.7, 0.9); s.sting(true); this.st.heat(1); } this.later(0.35, () => this.say(g.id, pick(S.km ? MOVE_SAY[S.km].say : SHOT_SAY.save), 2)); this.loa(ours ? LOA.saved : LOA.save, false); if (S.sm) this.later(0.9, () => this.say(p.id, 'Chiêu của tao mà…', 1.6)); }
     else if (end === 'parry') { hud.call('ĐẨY RA!', ours ? 'coral' : 'gold', true); s.board(16); rig.kick(0.5); this.later(0.4, () => this.say(g.id, pick(SHOT_SAY.parry), 1.7)); }
     else if (end === 'block') { const q = m.men[S.blocker]!; hud.call('CHẮN ĐƯỢC!', ours ? 'coral' : 'gold', true); s.bonk(); s.boing(); rig.kick(0.5); emotes.pop('star', this.head(q.id), 0.6, { size: 0.8, dy: -0.4 }); this.later(0.4, () => this.say(q.id, pick(SHOT_SAY.block), 1.9)); }

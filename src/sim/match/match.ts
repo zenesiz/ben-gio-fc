@@ -105,7 +105,7 @@ function lift(m: Match): void {
 /** Đội biết đổi sơ đồ: thua thì dồn ba hậu vệ, dẫn thì đóng năm hậu vệ, hòa thì xoay cho đối thủ rối. */
 function reform(m: Match): void {
   for (const s of [0, 1] as const) {
-    if (!m.squads[s].style.shift) continue; const wait = Math.max(18, m.halfLen * 0.26); if (m.clock - m.formAt < wait) continue;
+    if (!m.squads[s].style.shift) continue; const wait = Math.max(22, m.halfLen * 0.34); if (m.clock - m.formAt < wait) continue;
     const gap = m.tally[s] - m.tally[foe(s)], now = m.form[s], want: FormId = gap < 0 ? '343' : gap > 0 ? '541' : now === '433' ? '343' : '433'; m.formAt = m.clock; if (want === now) continue;
     m.form[s] = want; m.push[s] = want === '343' ? 0.6 : want === '541' ? -0.7 : 0; m.plan.t = 0; m.ev.push({ type: 'form', side: s, form: want });
   }

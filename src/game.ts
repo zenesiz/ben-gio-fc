@@ -257,7 +257,8 @@ export class Game {
       this.acc = Math.min(this.acc + dt, 0.12);
       while (this.acc >= DT) {
         this.acc -= DT; const M = this.match;
-        if (M) { stepMatch(M, inp, DT); this.capture(); for (const e of M.events) this.show.physics(e); this.show.react(M.ev); M.events.length = M.ev.length = 0; } else { stepWorld(w, inp, DT); this.capture(); this.react(w.events); w.events.length = 0; }
+        // Lấy sự kiện ra khỏi hàng đợi trước khi diễn: lỡ một màn diễn hỏng thì chỉ mất màn đó, trận vẫn chạy tiếp
+        if (M) { stepMatch(M, inp, DT); this.capture(); const hits = M.events.splice(0), ev = M.ev.splice(0); for (const e of hits) this.show.physics(e); this.show.react(ev); } else { stepWorld(w, inp, DT); this.capture(); this.react(w.events); w.events.length = 0; }
       }
     }
     this.present(clamp(this.acc / DT, 0, 1), dt, real);

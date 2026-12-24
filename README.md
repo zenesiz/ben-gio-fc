@@ -1,6 +1,6 @@
 # Bến Gió FC
 
-Game bóng đá học đường 3D trên trình duyệt, ưu tiên điện thoại cầm ngang. Dự án cá nhân.
+Game bóng đá học đường 3D trên trình duyệt, ưu tiên điện thoại cầm ngang. Dự án cá nhân, trường, nhân vật, lời thoại, hình và tiếng đều sáng tác riêng.
 
 ## Chạy
 
@@ -13,9 +13,23 @@ npm run build    # đóng gói vào dist/
 
 ## Trận đấu
 
-- Luật, chỉ số, tính cách, tuyệt chiêu: `src/data/squads.ts`. Lời thoại và loa phường: `src/match/lines.ts`. Sửa hai tệp này là đổi được phần lớn chất hài.
+- Đội hình sáu trường, lối đá, chỉ số, tính cách, tuyệt chiêu: `src/data/squads.ts`. Lời thoại chung và loa phường: `src/match/lines.ts`. Giọng riêng của từng trường (câu khịa, đối đáp trước, giữa và sau trận): `src/match/voices.ts`. Sửa ba tệp này là đổi được phần lớn chất hài.
 - Lõi trận (không hình): `src/sim/match`. Đạo diễn góc máy, đạo cụ, phản ứng: `src/match/show.ts`. Động tác té ngã: `src/character/gags.ts`.
 - Cân bằng: `node tools/league.ts 100` cho máy đá với máy; `node tools/league.ts 60 150 mid 0.4` có người chơi giả (độ khó, tay nghề).
+
+## Giải Mùa Hè
+
+- Luật giải, bảy bài tập, giá điểm, chiêu mở theo vòng, học lỏm, mã lưu 20 ký tự: `src/cup/cup.ts` (không dính giao diện, có bài thử). Màn hình: `src/cup/screen.ts`. Tiểu phẩm lúc tập: `src/cup/skits.ts`.
+- Trận trong giải bắt buộc phân thắng bại: hòa thì đá hiệp phụ bàn thắng vàng (`golden` trong `makeMatch`).
+- Lối đá của đối thủ là các hệ số `Style` trong `squads.ts`; chúng chỉ đổi cách máy quyết định, không cộng chỉ số ngầm. Đỉnh Tháp đổi sơ đồ giữa trận (`FORMS`, hàm `reform`).
+- Màn diễn của chiêu đội bạn: `src/match/stunts.ts`. Đạo cụ và phụ kiện đội đầu: `src/render/gagProps.ts`. Áo đấu và bảng màu từng trường: `src/character/look.ts`.
+- Cân bằng: `node tools/season.ts 14 150 mid 0.4` cho người chơi giả đá trọn giải, có thưởng điểm và tập luyện thật; `node tools/league.ts 60 150 mid 0.4 0 full mothan 3` đá với một trường, cộng sẵn 3 điểm chỉ số.
+
+### Thêm một trường mới
+
+1. Thêm đội hình (đúng thứ tự vị trí như `SQUAD_GAXEP`) và lối đá trong `squads.ts`, rồi thêm vào `RIVALS`, `LADDER`.
+2. Thêm giọng trong `voices.ts`, áo và bảng màu trong `look.ts`, huy hiệu trong `src/ui/crest.ts`, phụ kiện (nếu có) trong `GEAR_OF` của `src/game.ts`.
+3. Chiêu mới: khai báo trong `MOVES`, câu hô trong `MOVE_SAY`, màn diễn trong `stunts.ts`, kiểu té của nạn nhân trong `loserGag` của `duel.ts`. Chạy `npm test`: thiếu gì bài thử sẽ báo.
 
 ## Điều khiển
 
