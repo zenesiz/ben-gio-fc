@@ -35,7 +35,7 @@ import { Perf, type Sample } from './ui/perf.ts';
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
 interface Snap { x: number; z: number; heading: number; speed: number; phase: number; turn: number; accel: number; actT: number; trapT: number; kick: KickAction | null }
-interface Man { ch: Actor; an: Animator; prev: Snap; cur: Snap; dust: number; /** Giây còn lại của lớp muội than trên mặt. */ soot: number; tint?: { skin: THREE.Vector3; hair: THREE.Vector3 } }
+interface Man { ch: Actor; an: Animator; prev: Snap; cur: Snap; dust: number; /** Giây còn lại của lớp muội than trên mặt. */ soot: number; /** Người này đội phụ kiện chung của trường. */ gear: boolean }
 type Cine = { step: 'strike' | 'flight' | 'after' | 'goal'; t: number; dx: number; dz: number } | null;
 
 const snap = (): Snap => ({ x: 0, z: 0, heading: 0, speed: 0, phase: 0, turn: 0, accel: 0, actT: 0, trapT: 9, kick: null });
@@ -138,7 +138,7 @@ export class Game {
     const hero = i === 0, look = i < 11 ? BENGIO[i]! : rivalLook(i - 11, this.rival), old = this.men[i];
     const ch: Actor = this.modern ? this.cast.make(look, hero ? 2048 : 512) : new Character(look, hero ? 2048 : 512, hero ? 1 : 0.62);
     ch.root.traverse((o) => { o.matrixAutoUpdate = o === ch.root; }); this.scene.add(ch.root);
-    if (old) { this.scene.remove(old.ch.root); old.ch.dispose(); old.ch = ch; old.an = new Animator(i); old.soot = 0; delete old.tint; } else this.men.push({ ch, an: new Animator(i), prev: snap(), cur: snap(), dust: 0, soot: 0 });
+    if (old) { this.scene.remove(old.ch.root); old.ch.dispose(); old.ch = ch; old.an = new Animator(i); old.soot = 0; old.gear = !!look.gear; } else this.men.push({ ch, an: new Animator(i), prev: snap(), cur: snap(), dust: 0, soot: 0, gear: !!look.gear });
   }
   /** Đội khách đổi thì thay áo, thay người và phụ kiện, dựng dần từng người để không khựng. */
   private async guests(id: RivalId, step?: (k: number) => void): Promise<void> {
@@ -328,8 +328,8 @@ export class Game {
   }
   /** Gắn phụ kiện lên đầu đội khách, và phai dần muội than trên mặt. */
   private dress(dt: number): void {
-    const G = this.gear?.view; if (G) { G.begin(); for (let i = 11; i < this.men.length; i++) { const c = this.men[i]!.ch; if (c instanceof Hero && c.root.visible) G.add(c.crown(CROWN)); } G.end(); G.group.visible = this.match !== null || this.world.players.length > 1; }
-    for (const m of this.men) { if (!(m.ch instanceof Hero) || m.soot <= 0) continue; m.soot = Math.max(0, m.soot - dt); const s = m.ch.u, k = smooth(0, 1.4, m.soot), t = (m.tint ??= { skin: s.uSkinTint.value.clone(), hair: s.uHairTint.value.clone() }); s.uSkinTint.value.copy(t.skin).multiplyScalar(1 - 0.68 * k); s.uHairTint.value.copy(t.hair).multiplyScalar(1 - 0.5 * k); }
+    const G = this.gear?.view; if (G) { G.begin(); for (let i = 11; i < this.men.length; i++) { const { ch: c, gear } = this.men[i]!; if (gear && c instanceof Hero && c.root.visible) G.add(c.crown(CROWN)); } G.end(); G.group.visible = this.match !== null || this.world.players.length > 1; }
+    for (const m of this.men) { if (!(m.ch instanceof Hero) || m.soot <= 0) continue; m.soot = Math.max(0, m.soot - dt); const s = m.ch.u, k = smooth(0, 1.4, m.soot); s.uSoot.value = k; }
   }
   /** Tiểu phẩm nhỏ ở màn hình chính mỗi khi tập xong một bài. */
   act(id: SkitId, say: string): void { this.skit = { id, t: 0, say, said: false, hit: 0 }; }

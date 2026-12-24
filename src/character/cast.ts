@@ -7,7 +7,7 @@ import { bakeFringe } from './fringe.ts';
 import { Groom, Skull } from './groom.ts';
 import { COIFS } from './hairs.ts';
 import { loadPiece, type Piece } from './mesh.ts';
-import { bald, mold, openNeck, scalp, temper, widen } from './mold.ts';
+import { bald, flip, mold, openNeck, scalp, temper, widen } from './mold.ts';
 import { stick, Wear, WEARS } from './wear.ts';
 
 const LOOKS = new Map(BENGIO.map((l) => [l.id, l]));
@@ -44,8 +44,8 @@ export class Cast {
   private headOf(look: Look, base: Piece): Piece[] {
     const r = (this.raw ??= { ...bald(base), body: openNeck(this.body!.piece), skull: new Skull(base.skull!) }), g = new Groom(r.skull, [...look.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)), under = COIFS[look.coif!](g);
     let face = look.mold ? mold(r.face, look.mold) : r.face; if (look.sticker) face = stick(face, look.sticker); if (look.mood) face = temper(face, look.mood);
-    const w = new Wear(); for (const id of look.wear ?? []) WEARS[id](w, { s: r.skull, body: r.body });
-    return [r.body, face, widen(scalp(r.cap, r.skull, under), look.mold?.wide ?? 1), widen(g.piece(look.id, base.joints), look.mold?.wide ?? 1), ...(look.wear ? [w.piece(`${look.id}-wear`, base.joints)] : [])];
+    const w = new Wear(); for (const id of look.wear ?? []) WEARS[id](w, { s: r.skull, body: r.body, hair: look.hairColor, team: [look.kit.shirt, look.kit.sleeve] });
+    return [r.body, face, widen(scalp(r.cap, r.skull, under), look.mold?.wide ?? 1), widen(flip(g.piece(look.id, base.joints), look.flip), look.mold?.wide ?? 1), ...(look.wear ? [w.piece(`${look.id}-wear`, base.joints)] : [])];
   }
 
   /** Người chưa có đầu riêng thì mượn một đầu đã tải. */

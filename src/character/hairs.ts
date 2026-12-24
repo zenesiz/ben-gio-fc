@@ -1,24 +1,30 @@
 import { add, unit, type Groom, type Strand, type V } from './groom.ts';
+import { RIVAL_COIFS, type RivalCoif } from './hairsRival.ts';
 import type { Scalp } from './mold.ts';
 
-const D = Math.PI / 180;
+export const D = Math.PI / 180;
 /** Hướng nhìn từ trên xuống theo kinh độ, kèm phần rơi xuống. */
-const out = (th: number, side: number, y: number): V => [Math.sin(th * D) * side, y, Math.cos(th * D) * side];
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const cl = (x: number): number => Math.min(1, Math.max(0, x));
+export const out = (th: number, side: number, y: number): V => [Math.sin(th * D) * side, y, Math.cos(th * D) * side];
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const cl = (x: number): number => Math.min(1, Math.max(0, x));
 
 /** Nhiều hàng lọn chồng nhau như ngói: hàng dưới trước, hàng trên phủ lên. */
-function rows(g: Groom, o: { ph: number[]; from: number; to: number; per: number | number[]; dir: (th: number, ph: number, r: number) => V; len: number | ((th: number, ph: number) => number); w: number; h?: number; step?: number; jit?: number } & Partial<Omit<Strand, 'th' | 'ph' | 'to' | 'len' | 'w' | 'h'>>): void {
+export function rows(g: Groom, o: { ph: number[]; from: number; to: number; per: number | number[]; dir: (th: number, ph: number, r: number) => V; len: number | ((th: number, ph: number) => number); w: number; h?: number; step?: number; jit?: number } & Partial<Omit<Strand, 'th' | 'ph' | 'to' | 'len' | 'w' | 'h'>>): void {
   const { ph, from, to, per: n, dir, len, w, h = 0.004, step = 0.0022, jit = 1, ...rest } = o;
   ph.forEach((p, r) => { const k = Array.isArray(n) ? n[r]! : n, gap = (to - from) / k; for (let i = 0; i < k; i++) { const th = from + gap * (i + 0.5 + (r % 2 ? 0.25 : -0.25)) + g.j(gap * 0.18 * jit), pp = p + g.j(2.4 * jit), L = (typeof len === 'number' ? len : len(th, pp)) * (1 + g.j(0.13 * jit)); g.lock({ th, ph: pp, to: dir(th, pp, r), len: L, w: w * (1 + g.j(0.16 * jit)), h: [h + r * step, h + r * step + 0.006], ...rest }); } });
 }
 /** Gáy và hai bên cắt ngắn, dùng chung cho các kiểu để dài phía trên. */
-const nape = (g: Groom, o: { from?: number; ph?: number[]; per?: number[]; len?: number; w?: number; v?: [number, number]; lift?: number; side?: number } = {}): void => rows(g, { ph: o.ph ?? [-24, -10, 6], from: o.from ?? 98, to: 360 - (o.from ?? 98), per: o.per ?? [7, 9, 10], dir: (th) => out(th, o.side ?? 0.12, -1), len: o.len ?? 0.05, w: o.w ?? 0.033, t: 0.012, hug: 0.7, lift: o.lift ?? 5, h: 0.003, v: o.v ?? [0, 0.4], ao: [185, 245] });
+export const nape = (g: Groom, o: { from?: number; ph?: number[]; per?: number[]; len?: number; w?: number; v?: [number, number]; lift?: number; side?: number } = {}): void => rows(g, { ph: o.ph ?? [-24, -10, 6], from: o.from ?? 98, to: 360 - (o.from ?? 98), per: o.per ?? [7, 9, 10], dir: (th) => out(th, o.side ?? 0.12, -1), len: o.len ?? 0.05, w: o.w ?? 0.033, t: 0.012, hug: 0.7, lift: o.lift ?? 5, h: 0.003, v: o.v ?? [0, 0.4], ao: [185, 245] });
 
-export type Coif = 'buzz' | 'flame' | 'bowl' | 'tuft' | 'part' | 'tail' | 'curls' | 'burst' | 'veil' | 'knot';
+/** Mái: mỗi dòng là [kinh độ, vĩ độ lúc mọc, kinh độ, vĩ độ ở ngọn, bề ngang, độ phồng]. */
+export function fringe(g: Groom, M: readonly (readonly number[])[]): void { for (const [a, b, c, d, w, h] of M as [number, number, number, number, number, number][]) g.trail([[a, b, 0.008], [lerp(a, c, 0.3), lerp(b, d, 0.2), h], [lerp(a, c, 0.74), lerp(b, d, 0.62), h * 0.94], [c, d, h * 0.62]], { w, t: w * 0.42, n: 9, taper: 2, root: 0.55, v: [0, 0.85], ao: [205, 255] }); }
+
+export type Coif = RivalCoif | 'buzz' | 'flame' | 'bowl' | 'tuft' | 'part' | 'tail' | 'curls' | 'burst' | 'veil' | 'knot';
 
 /** Mỗi kiểu tóc dựng các lọn vào thợ `g` rồi trả về cách phủ lớp tóc sát da đầu. */
 export const COIFS: Record<Coif, (g: Groom) => Scalp> = {
+  ...RIVAL_COIFS,
+
   // Kiên: đầu đinh vuông vức, chân tóc trước trán nhọn giữa
   buzz: () => ({ h: 0.005, drop: 7, peak: 7 }),
 

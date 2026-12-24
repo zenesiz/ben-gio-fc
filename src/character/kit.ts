@@ -41,6 +41,22 @@ function measure(p: Piece): { m: Marks; ring: THREE.Vector3[] } {
   return { ring, m: { hem: top[1]!, cuff: top[3]!, neck: top[4]!, shoulder: j[B.armL]![0]!, shorts: sh[1]!, waist: sh[4]!, knee: j[B.shinL]![1]!, ankle: j[B.footL]![1]!, midZ: j[B.chest]![2]!, hand: j[B.handL]![0]! } };
 }
 
+/** Hình giữa phù hiệu trên ngực áo, tâm ở (0, 0), rộng khoảng 9. */
+const line = (g: CanvasRenderingContext2D, ...P: number[][]): void => { g.beginPath(); for (const p of P) p.forEach((_, i) => { if (i % 2 === 0) (i ? g.lineTo : g.moveTo).call(g, p[i]!, p[i + 1]!); }); g.stroke(); };
+const CREST: Record<Kit['crest'], (g: CanvasRenderingContext2D) => void> = {
+  bengio: (g) => { g.beginPath(); g.moveTo(0, -5.6); g.lineTo(0, 6); g.moveTo(-4.2, 1.2); g.quadraticCurveTo(-3.4, 6, 0, 6); g.quadraticCurveTo(3.4, 6, 4.2, 1.2); g.moveTo(-2.6, -3); g.lineTo(2.6, -3); g.stroke(); },
+  // Đường ray chạy về chân trời
+  gaxep: (g) => line(g, [-3.6, 6, -1.2, -5.6], [3.6, 6, 1.2, -5.6], [-4, 3.4, 4, 3.4], [-3, 0, 3, 0], [-2.2, -3, 2.2, -3]),
+  // Búp chè một tôm hai lá
+  doiche: (g) => { line(g, [0, 6.2, 0, -0.5]); for (const [x, y, r, a] of [[-2.6, -0.6, 3.1, 0.75], [2.6, -0.6, 3.1, -0.75], [0, -3.6, 2.7, 0]] as const) { g.beginPath(); g.ellipse(x, y, 1.35, r, -a, 0, Math.PI * 2); g.fill(); } },
+  // Cuốc chim bắt chéo xẻng
+  mothan: (g) => { line(g, [-3, 5.6, 2.6, -3.6], [3, 5.6, -2.6, -3.6]); g.beginPath(); g.moveTo(-0.6, -5.6); g.quadraticCurveTo(3.4, -5.2, 5, -1.4); g.stroke(); g.beginPath(); g.ellipse(-3, -4, 1.5, 2.1, -0.55, 0, Math.PI * 2); g.fill(); },
+  // Ngôi sao dưới đèn rọi
+  anhden: (g) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? 2.3 : 5.4; (i ? g.lineTo : g.moveTo).call(g, Math.cos(a) * r, Math.sin(a) * r + 0.4); } g.closePath(); g.fill(); },
+  // Ngọn tháp ba tầng
+  dinhthap: (g) => { line(g, [0, -6, 0, -4]); for (const [y, w] of [[-3.6, 2.2], [-0.4, 3.3], [3, 4.4]] as const) { g.beginPath(); g.moveTo(-w, y + 0.9); g.lineTo(-w * 0.5, y - 0.6); g.lineTo(w * 0.5, y - 0.6); g.lineTo(w, y + 0.9); g.closePath(); g.fill(); g.fillRect(-w * 0.55, y + 0.9, w * 1.1, 1.7); } },
+};
+
 /** Chữ và số của một cầu thủ: nửa trái là ngực, nửa phải là lưng, góc dưới là số trên quần. */
 function decals(look: Look, size: number): THREE.CanvasTexture {
   const cv = document.createElement('canvas'); cv.width = size * 2; cv.height = size;
@@ -53,7 +69,7 @@ function decals(look: Look, size: number): THREE.CanvasTexture {
   text(k.word, 50, 47, 13.5, 0.84); text(String(look.number), 33, 25, 14, 0.9);
   g.save(); g.translate(67, 24);
   g.fillStyle = k.numberEdge; g.beginPath(); g.moveTo(-7, -8.5); g.lineTo(7, -8.5); g.lineTo(7, 1.5); g.quadraticCurveTo(6, 7.5, 0, 10); g.quadraticCurveTo(-6, 7.5, -7, 1.5); g.closePath(); g.fill();
-  g.strokeStyle = k.number; g.lineWidth = 1.3; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -5.6); g.lineTo(0, 6); g.moveTo(-4.2, 1.2); g.quadraticCurveTo(-3.4, 6, 0, 6); g.quadraticCurveTo(3.4, 6, 4.2, 1.2); g.moveTo(-2.6, -3); g.lineTo(2.6, -3); g.stroke(); g.restore();
+  g.strokeStyle = g.fillStyle = k.number; g.lineWidth = 1.3; g.lineCap = g.lineJoin = 'round'; CREST[k.crest](g); g.restore();
   text(String(look.number), 150, 52, 52, 0.88, 0.13); if (look.name) text(look.name.toUpperCase(), 150, 14, 12.5, 0.9);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = 8; return t;
 }

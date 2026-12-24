@@ -16,6 +16,8 @@ export interface AnimeUniforms {
   uSkinTint: { value: THREE.Vector3 };
   /** Đầu dựng riêng (1) hay nguyên mẫu gốc (0): bóng mái tóc, màu chân tóc, màu ngọn tóc, màu mắt. */
   uOwn: { value: number };
+  /** Mặt mũi lấm lem sau chiêu Khói Than, 0 tới 1. */
+  uSoot: { value: number };
   uFringe: { value: THREE.Texture | null };
   uHairA: { value: THREE.Vector3 };
   uHairB: { value: THREE.Vector3 };
@@ -74,7 +76,7 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 uniform vec3 uSunTint, uShade, uRimDir, uRim, uFog, uKey, uHairTint, uSkinTint;
-uniform vec2 uFogRange; uniform float uSelf, uFlash, uOwn;
+uniform vec2 uFogRange; uniform float uSelf, uFlash, uOwn, uSoot;
 uniform vec3 uHairA, uHairB, uCap, uIris;
 uniform sampler2D uKit, uHead, uFringe;
 varying vec3 vN, vV, vR; varying vec2 vUv; varying vec4 vAo; flat varying int vPart; flat varying vec3 vDye;
@@ -96,6 +98,7 @@ void main() {
   // Mày theo màu tóc, mi luôn sẫm để mắt vẫn rõ khi tóc nhạt màu
   else if (vPart == 5) base = vUv.y > .915 ? uHairA * .82 : min(base * min(uHairTint, vec3(1.1)), 1.);
   else if (vPart == 4 && vUv.x < .315 && vUv.y > .62 && vUv.y < .79) { float g = max(base.g, base.b); base = mix(mix(uIris * .16, uIris, smoothstep(.06, .6, g)), mix(uIris, vec3(1.), .42), smoothstep(.55, .86, g)); }
+  base *= 1. - uSoot * (vPart == 2 ? .68 : vPart == 3 ? .5 : 0.);
   float sun = mix(1., sunlit(), uSelf), d = dot(n, uKey), rimK = 1.;
   vec3 dark = base * mix(uShade, vec3(.86, .7, .8), .45); float edge = .05, soft = .03;
   if (vPart == 1 || vPart == 2) { dark = base * vec3(.86, .66, .66); edge = vPart == 2 ? -.12 : .02; soft = .04; rimK = .7; }
@@ -143,7 +146,7 @@ void main() {
   // Tóc có rất nhiều lọn: đứng xa thì bỏ nét mực giữa các lọn cho khỏi rối
   if (aExt.z > 2.5 && aExt.z < 3.5) w *= smoothstep(220., 520., unit);
   clip.xy += d * w * 2. / uRes * clip.w;
-  clip.z += .0002 * clip.w;
+  clip.z += (aExt.z > 2.5 && aExt.z < 3.5 ? .0005 : .0002) * clip.w;
   vPart = int(aExt.z + .5); vUv = uv; vDye = vPart == 9 ? dye(uv) : vec3(0.);
   if (aExt.x < 8.) clip = vec4(2., 2., 2., 1.);
   gl_Position = clip;
@@ -156,7 +159,9 @@ void main() {
   if (t.a < .5) discard;
   bool sk = vPart == 1 || vPart == 2;
   vec3 b = t.rgb; if (vPart == 2) b *= uSkinTint; else if (vPart == 3 && uOwn > .5) b = vUv.y > .502 ? uCap : mix(uHairA, uHairB, smoothstep(.36, .98, vUv.y * 2.));
-  gl_FragColor = vec4(sk ? b * vec3(.5, .24, .24) : mix(b * .34, vec3(.15, .08, .19), .5), 1.);
+  // Tóc càng sáng thì nét mực càng ngả theo màu tóc, khỏi lấm tấm đen
+  float pale = vPart == 3 && uOwn > .5 ? smoothstep(.25, .75, dot(b, vec3(.3, .55, .15))) : 0.;
+  gl_FragColor = vec4(sk ? b * vec3(.5, .24, .24) : mix(b * mix(.34, .5, pale), vec3(.15, .08, .19), mix(.5, .16, pale)), 1.);
 }`,
   });
 }

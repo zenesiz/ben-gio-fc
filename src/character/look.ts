@@ -4,7 +4,8 @@ import type { Mold, Mood } from './mold.ts';
 import type { Sticker, WearId } from './wear.ts';
 import type { Build } from './rig.ts';
 import type { HairStyle } from './hair.ts';
-import { RIVALS, type RivalId } from '../data/squads.ts';
+import { RIVALS, type RivalId, type TeamId } from '../data/squads.ts';
+import { rivalFace } from './rivals.ts';
 
 export interface Kit {
   shirt: RGB; sleeve: RGB; trim: RGB; collar: RGB;
@@ -12,7 +13,7 @@ export interface Kit {
   number: string; numberEdge: string;
   /** Họa tiết thân áo vẽ lên ảnh. */
   pattern: 'wave' | 'rail' | 'keeper' | 'plain' | 'terrace' | 'coal' | 'spot' | 'grid';
-  word: string;
+  word: string; /** Phù hiệu trên ngực áo. */ crest: TeamId;
 }
 
 export interface Look {
@@ -36,7 +37,7 @@ export interface Look {
   rolled?: boolean;
   sunburn?: number;
   /** Kiểu tóc dựng bằng mã và nét mặt riêng. Không khai báo thì dùng nguyên mẫu đầu gốc. */
-  coif?: Coif; mold?: Mold; /** Tóc cạo sát: màu da đầu pha bao nhiêu phần màu da. */ fade?: number;
+  coif?: Coif; mold?: Mold; /** Tóc cạo sát: màu da đầu pha bao nhiêu phần màu da. */ fade?: number; /** Soi gương kiểu tóc. */ flip?: boolean; /** Có đeo phụ kiện chung của trường (nón lá, mũ mỏ, kính) hay không. */ gear?: boolean;
   /** Phụ kiện gắn thẳng vào người và miếng dán trên mặt. */
   wear?: readonly WearId[]; sticker?: readonly Sticker[]; /** Nét mặt lúc đứng yên. */ mood?: Mood;
   kit: Kit;
@@ -46,19 +47,19 @@ const CORAL = hex('#f2603c'), TEAL = hex('#129c9b'), CREAM = hex('#fff1dc'), NAV
 
 export const KIT_BENGIO: Kit = {
   shirt: CORAL, sleeve: TEAL, trim: CREAM, collar: CREAM, shorts: NAVY, stripe: CREAM,
-  sock: TEAL, sockBand: CREAM, number: '#fff6e6', numberEdge: '#1f3a63', pattern: 'wave', word: 'BẾN GIÓ',
+  sock: TEAL, sockBand: CREAM, number: '#fff6e6', numberEdge: '#1f3a63', pattern: 'wave', word: 'BẾN GIÓ', crest: 'bengio',
 };
 export const KIT_BENGIO_GK: Kit = {
   shirt: hex('#ffc53a'), sleeve: hex('#ffc53a'), trim: hex('#2d2a45'), collar: hex('#2d2a45'), shorts: hex('#2d2a45'), stripe: hex('#ffc53a'),
-  sock: hex('#ffc53a'), sockBand: hex('#2d2a45'), number: '#2d2a45', numberEdge: '#fff6e6', pattern: 'keeper', word: 'BẾN GIÓ',
+  sock: hex('#ffc53a'), sockBand: hex('#2d2a45'), number: '#2d2a45', numberEdge: '#fff6e6', pattern: 'keeper', word: 'BẾN GIÓ', crest: 'bengio',
 };
 export const KIT_GAXEP: Kit = {
   shirt: hex('#eef1f4'), sleeve: hex('#4350c4'), trim: hex('#2b2f77'), collar: hex('#2b2f77'), shorts: hex('#4350c4'), stripe: hex('#eef1f4'),
-  sock: hex('#eef1f4'), sockBand: hex('#4350c4'), number: '#2b2f77', numberEdge: '#ffffff', pattern: 'rail', word: 'GA XÉP',
+  sock: hex('#eef1f4'), sockBand: hex('#4350c4'), number: '#2b2f77', numberEdge: '#ffffff', pattern: 'rail', word: 'GA XÉP', crest: 'gaxep',
 };
 export const KIT_GAXEP_GK: Kit = {
   shirt: hex('#7bc67e'), sleeve: hex('#7bc67e'), trim: hex('#23303a'), collar: hex('#23303a'), shorts: hex('#23303a'), stripe: hex('#7bc67e'),
-  sock: hex('#23303a'), sockBand: hex('#7bc67e'), number: '#23303a', numberEdge: '#ffffff', pattern: 'keeper', word: 'GA XÉP',
+  sock: hex('#23303a'), sockBand: hex('#7bc67e'), number: '#23303a', numberEdge: '#ffffff', pattern: 'keeper', word: 'GA XÉP', crest: 'gaxep',
 };
 
 const SKIN = { light: hex('#f6cba6'), mid: hex('#ebb287'), tan: hex('#e7ab7e'), deep: hex('#b97b50') };
@@ -89,7 +90,8 @@ export const BENGIO: Look[] = [
 
 const pick = <T>(a: readonly T[], i: number): T => a[((i % a.length) + a.length) % a.length]!;
 
-const kit = (word: string, shirt: string, sleeve: string, trim: string, shorts: string, stripe: string, sock: string, band: string, number: string, edge: string, pattern: Kit['pattern'], collar = trim): Kit => ({ shirt: hex(shirt), sleeve: hex(sleeve), trim: hex(trim), collar: hex(collar), shorts: hex(shorts), stripe: hex(stripe), sock: hex(sock), sockBand: hex(band), number, numberEdge: edge, pattern, word });
+const CREST_OF: Record<string, TeamId> = { 'ĐỒI CHÈ': 'doiche', 'MỎ THAN': 'mothan', 'ÁNH ĐÈN': 'anhden', 'ĐỈNH THÁP': 'dinhthap' };
+const kit = (word: string, shirt: string, sleeve: string, trim: string, shorts: string, stripe: string, sock: string, band: string, number: string, edge: string, pattern: Kit['pattern'], collar = trim): Kit => ({ shirt: hex(shirt), sleeve: hex(sleeve), trim: hex(trim), collar: hex(collar), shorts: hex(shorts), stripe: hex(stripe), sock: hex(sock), sockBand: hex(band), number, numberEdge: edge, pattern, word, crest: CREST_OF[word]! });
 /** Áo của từng trường: [áo cầu thủ, áo thủ môn]. */
 export const KITS: Record<RivalId, [Kit, Kit]> = {
   gaxep: [KIT_GAXEP, KIT_GAXEP_GK],
@@ -102,21 +104,21 @@ export const KITS: Record<RivalId, [Kit, Kit]> = {
   // Giấy kẻ ô, một đường lề đỏ
   dinhthap: [kit('ĐỈNH THÁP', '#f3f8ff', '#2f63b0', '#2f4a78', '#2f4a78', '#f3f8ff', '#f3f8ff', '#2f63b0', '#2f4a78', '#ffffff', 'grid'), kit('ĐỈNH THÁP', '#4a4f63', '#4a4f63', '#9fe0d0', '#2c3042', '#9fe0d0', '#2c3042', '#9fe0d0', '#d8fff4', '#23263a', 'keeper')],
 };
-/** Bảng màu tóc, màu da, giày và nét riêng của từng trường. */
-const CAST: Record<RivalId, { hair: string[]; tip: string[]; skin: (keyof typeof SKIN)[]; boots: string[]; gloves: string; tall: number; wide: number }> = {
-  gaxep: { hair: ['#2a2430', '#5a3826', '#2a2430', '#6f6a75'], tip: ['#4a4356', '#7a5236', '#4b6b9a'], skin: ['mid', 'light', 'tan', 'mid', 'deep'], boots: ['#2b2d38', '#e8e8ee', '#d8432b'], gloves: '#f4f4f4', tall: 1, wide: 1 },
-  doiche: { hair: ['#2c3329', '#3a2f28', '#23302c'], tip: ['#4c6146', '#5e4c3c'], skin: ['light', 'mid', 'light', 'tan'], boots: ['#fff4d6', '#5a3826', '#8ec063'], gloves: '#fff4d6', tall: 0.98, wide: 0.95 },
-  mothan: { hair: ['#1f1d24', '#2a2430', '#26222a'], tip: ['#3a3642', '#4a4356'], skin: ['tan', 'deep', 'tan', 'mid'], boots: ['#2b2d38', '#6b4a34'], gloves: '#ffb62e', tall: 1.06, wide: 1.17 },
-  anhden: { hair: ['#f0d27a', '#e889b4', '#8fb4f0', '#e9e4f2', '#c98ae0', '#f3a86a'], tip: ['#fff0c0', '#ffd0e4', '#d8e8ff'], skin: ['light', 'mid', 'light'], boots: ['#ffd35a', '#ffffff', '#e2478a'], gloves: '#e2478a', tall: 1.02, wide: 0.95 },
-  dinhthap: { hair: ['#23283c', '#2a2430', '#32324a', '#4a3a34'], tip: ['#46507a', '#4a4356'], skin: ['light', 'mid', 'light', 'tan'], boots: ['#2f63b0', '#f3f8ff', '#2b2d38'], gloves: '#9fe0d0', tall: 1.01, wide: 0.98 },
+/** Màu da, giày và tầm vóc chung của từng trường; khuôn mặt và kiểu tóc nằm trong rivals.ts. */
+const CAST: Record<RivalId, { skin: (keyof typeof SKIN)[]; boots: string[]; gloves: string; tall: number; wide: number }> = {
+  gaxep: { skin: ['mid', 'light', 'tan', 'mid', 'light'], boots: ['#2b2d38', '#e8e8ee', '#d8432b', '#4350c4'], gloves: '#f4f4f4', tall: 1, wide: 1 },
+  doiche: { skin: ['light', 'mid', 'light', 'tan'], boots: ['#fff4d6', '#5a3826', '#8ec063'], gloves: '#fff4d6', tall: 0.98, wide: 0.95 },
+  mothan: { skin: ['tan', 'deep', 'tan', 'mid'], boots: ['#2b2d38', '#6b4a34', '#ffb62e'], gloves: '#ffb62e', tall: 1.06, wide: 1.17 },
+  anhden: { skin: ['light', 'mid', 'light'], boots: ['#ffd35a', '#ffffff', '#e2478a', '#7a3fb8'], gloves: '#e2478a', tall: 1.02, wide: 0.95 },
+  dinhthap: { skin: ['light', 'mid', 'light', 'tan'], boots: ['#2f63b0', '#f3f8ff', '#2b2d38'], gloves: '#9fe0d0', tall: 1.01, wide: 0.98 },
 };
 
-/** Cầu thủ đối phương: số áo và tên lấy từ đội hình, dáng dấp ghép có quy luật từ bảng màu của trường đó. */
+/** Cầu thủ đối phương: số áo và tên lấy từ đội hình, khuôn mặt lấy từ bảng của trường đó. */
 export function rivalLook(i: number, team: RivalId = 'gaxep'): Look {
-  const keeper = i === 0, c = RIVALS[team].men[i]!, P = CAST[team], [out, gk] = KITS[team], styles: HairStyle[] = ['buzz', 'crop', 'spiky', 'flat', 'bowl', 'curly', 'curtain', 'crop', 'ponytail', 'windswept', 'spiky'];
+  const keeper = i === 0, c = RIVALS[team].men[i]!, P = CAST[team], [out, gk] = KITS[team], { tall, wide, belly, skinName, ...face } = rivalFace(i, team);
   return {
-    ...base, id: `${team}${i}`, name: c.name, number: c.num,
-    build: { height: P.tall * (0.95 + ((i * 37) % 17) / 100) * (c.id === 'bup' ? 1.16 : 1), width: P.wide * (0.95 + ((i * 23) % 19) / 100), belly: team === 'mothan' && i % 3 === 1 ? 0.35 : 0, shoulders: P.wide * (0.96 + ((i * 29) % 13) / 100) },
-    skin: SKIN[pick(P.skin, i * 3)], hair: styles[i]!, hairColor: hex(pick(P.hair, i)), hairTip: hex(pick(P.tip, i)), kit: keeper ? gk : out, ...(keeper ? { gloves: hex(P.gloves) } : {}), boots: hex(pick(P.boots, i)), captain: c.num === 10,
+    ...base, ...face, id: `${team}${i}`, name: c.name, number: c.num,
+    build: { height: P.tall * tall * (0.97 + ((i * 37) % 11) / 200), width: P.wide * wide * (0.97 + ((i * 23) % 13) / 200), belly, shoulders: P.wide * (1 + (wide - 1) * 0.6) * (0.97 + ((i * 29) % 11) / 180) },
+    skin: SKIN[skinName ?? pick(P.skin, i * 3)], kit: keeper ? gk : out, ...(keeper ? { gloves: hex(P.gloves) } : {}), boots: hex(pick(P.boots, i)), captain: c.num === 10,
   };
 }

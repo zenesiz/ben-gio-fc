@@ -60,6 +60,9 @@ export function mold(face: Piece, m: Mold): Piece {
   return out;
 }
 
+/** Soi gương kiểu tóc: rẽ ngôi bên kia. */
+export function flip(p: Piece, on?: boolean): Piece { if (!on) return p; const pos = p.pos.slice(), nor = p.nor.slice(); for (let i = 0; i < p.n; i++) { pos[i * 3]! *= -1; nor[i * 4]! *= -1; } return { ...p, pos, nor, lod: p.lod.map((l) => { const o = l.slice(); for (let t = 0; t < o.length; t += 3) { o[t + 1] = l[t + 2]!; o[t + 2] = l[t + 1]!; } return o; }) }; }
+
 /** Nét mặt mặc định theo tính cách: pha sẵn một phần biểu cảm vào mặt lúc đứng yên, tách riêng miệng và mắt. */
 export interface Mood { mouth?: Partial<Record<string, number>>; eyes?: Partial<Record<string, number>> }
 export function temper(face: Piece, m: Mood): Piece {

@@ -130,6 +130,13 @@ export class Groom extends Builder {
     for (let j = 0; j + 1 < grid.length; j += 3) { const q = Math.min(grid.length - 1, j + 3); for (let i = 0; i < nu; i += 4) this.quad(grid[j]![i]!, grid[j]![i + 4]!, grid[q]![i + 4]!, grid[q]![i]!, [2]); }
   }
 
+  /** Nối các vòng điểm thành khối có cạnh sắc: mỗi mặt một pháp tuyến riêng. */
+  loft(R: readonly V[][], o: { v?: [number, number]; ao?: [number, number]; far?: boolean } = {}): void {
+    const v = o.v ?? [0, 0.8], ao = o.ao ?? [190, 255], m = R[0]!.length;
+    for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < m; i++) { const q = [R[j]![i]!, R[j]![(i + 1) % m]!, R[j + 1]![(i + 1) % m]!, R[j + 1]![i]!] as const; let n = unit(cross(sub(q[2], q[0]), sub(q[3], q[1]))); const c = mix(mix(q[0], q[1], 0.5), mix(q[2], q[3], 0.5), 0.5), a = mix(R[j]![0]!, R[j]![Math.floor(m / 2)]!, 0.5); if (dot(n, sub(c, a)) < 0 && Math.abs(n[1]) < 0.8) n = [-n[0], -n[1], -n[2]]; else if (Math.abs(n[1]) >= 0.8 && n[1] * (len([R[j + 1]![0]![0] - a[0], 0, R[j + 1]![0]![2] - a[2]]) < len([R[j]![0]![0] - a[0], 0, R[j]![0]![2] - a[2]]) ? 1 : -1) < 0) n = [-n[0], -n[1], -n[2]];
+      const y = (k: number): number => TY + TH * lerp(v[0], v[1], k / (R.length - 1)), g = (k: number): number => lerp(ao[0], ao[1], k / (R.length - 1)), x = TX + (TW * ((i % 3) + 0.5)) / 3, id = q.map((p, k) => this.vert(p, n, x, y(j + (k > 1 ? 1 : 0)), 255, this.sway(p), PART.hair, g(j + (k > 1 ? 1 : 0)))) as [number, number, number, number]; this.quad(...id, o.far === false ? [0, 1] : [0, 1, 2]); }
+  }
+
   /** Cục tóc tròn: búi, chùm xoăn, cụm khói. */
   ball(c: V, r: number, o: { sx?: number; sy?: number; sz?: number; bump?: number; waves?: number; v?: [number, number]; ao?: [number, number]; nu?: number; nv?: number; tilt?: V } = {}): void {
     const nu = o.nu ?? 14, nv = o.nv ?? 9, v = o.v ?? [0.05, 0.3], ao = o.ao ?? [170, 255], g: number[][] = [], ph = this.rnd() * 9, lane = Math.floor(this.rnd() * 3);
