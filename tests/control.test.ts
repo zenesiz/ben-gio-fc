@@ -9,6 +9,7 @@ import { startSlide } from '../src/sim/match/skill.ts';
 import { makeMatch, type Man, type Match, type StopMode } from '../src/sim/match/state.ts';
 import type { Input } from '../src/sim/types.ts';
 import { makeWorld, stepWorld } from '../src/sim/world.ts';
+import { OPENING, TALK_HALF } from '../src/match/lines.ts';
 import { Bot } from '../tools/bot.ts';
 
 const dt = 1 / 60, IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
@@ -101,6 +102,10 @@ test('sân tập: mỗi hướng vuốt ra một động tác, giữ SÚT rồi 
   const turn = (f: number): string => { const w = makeWorld(5), p = w.players[0]!; for (let k = 0; k < 40; k++) stepWorld(w, { ...IDLE, mx: 1, fn: 0 }, dt); w.events.length = 0; stepWorld(w, { ...IDLE, mx: 1, fn: 1, fx: Math.sin(p.heading + f), fz: Math.cos(p.heading + f) }, dt); const e = w.events.find((v) => v.type === 'trick'); for (let k = 0; k < 90; k++) stepWorld(w, { ...IDLE, mx: 1, fn: 1 }, dt); assert.equal(p.trick, null); return e?.type === 'trick' ? e.id : ''; };
   assert.deepEqual([0, 1.5, -1.5, 3.1].map(turn), ['knock', 'step', 'step', 'drag']);
   const w = makeWorld(5); for (let k = 0; k < 20; k++) stepWorld(w, { ...IDLE, mx: 1, shoot: true }, dt); w.events.length = 0; stepWorld(w, { ...IDLE, mx: 1, shoot: true, pass: true }, dt); assert.ok(w.events.some((e) => e.type === 'trick' && e.id === 'fake')); assert.equal(w.ball.owner, 0);
+});
+
+test('mọi màn đối đáp đều có người Bến Gió và ít nhất hai người nói', () => {
+  for (const list of [...OPENING, ...TALK_HALF]) { assert.ok(list.some((l) => l[0] === 0)); assert.ok(new Set(list.map((l) => l[0] * 11 + l[1])).size >= 2); for (const l of list) assert.ok(l[1] >= 0 && l[1] < 11 && l[2].length > 0); }
 });
 
 test('sân tập: bấm loạn cả nút mới vẫn không hỏng', () => {

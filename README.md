@@ -17,6 +17,13 @@ npm run build    # đóng gói vào dist/
 - Lõi trận (không hình): `src/sim/match`. Đạo diễn góc máy, đạo cụ, phản ứng: `src/match/show.ts`. Động tác té ngã: `src/character/gags.ts`.
 - Cân bằng: `node tools/league.ts 100` cho máy đá với máy; `node tools/league.ts 60 150 mid 0.4` có người chơi giả (độ khó, tay nghề).
 
+## Điều khiển
+
+- `src/input/input.ts` gom cảm ứng, vuốt, bàn phím, tay cầm thành một trạng thái nhập; `src/sim/match/human.ts` biến nó thành thao tác trong trận.
+- Qua người, xoạc: `src/sim/match/skill.ts` và `src/sim/trick.ts`. Sút liền mạch: `startLive` trong `src/sim/match/shots.ts`. Chọc khe, tạt: `src/sim/match/ai.ts`.
+- Bảng nút cho người chơi đọc: `src/ui/guide.ts`. Đổi thao tác thì sửa cả bảng này.
+- Cân bằng có thao tác nâng cao: `node tools/league.ts 40 150 mid 0.5 0.6 off` (tay nghề, mức dùng thao tác nâng cao, kiểu dừng hình).
+
 ## Thêm hoặc sửa nhân vật
 
 1. Tạo hình trong VRoid Studio (nền Masc, áo phông trắng, quần đùi, giày Basketball Sneakers), xuất VRM 1.0, giữ nguyên các mục giảm đa giác ở 0.

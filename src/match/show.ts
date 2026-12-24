@@ -36,7 +36,7 @@ const FACE: Partial<Record<string, Expr>> = { bum: 'sad', bounce: 'sad', slip: '
 export class MatchShow {
   m!: Match; readonly ui = new MatchUi(); private readonly st: Stagehand;
   private acts: Act[] = []; private talk: { list: Line[]; i: number; t: number; then: () => void } | null = null; private gagOf: (object | null)[] = []; private stage = ''; private tips = 0; private tipT = 0;
-  private chatT = 6; private loaIn = 14; private wiped = false; private ended = false; private label = ''; private carried: MoveId | null = null;
+  private cried = 0; private chatT = 6; private loaIn = 14; private wiped = false; private ended = false; private label = ''; private carried: MoveId | null = null;
   constructor(st: Stagehand) { this.st = st; this.ui.onPick = (i) => { this.m.pick = i; this.st.sound.card(); }; try { this.tips = Number(localStorage.getItem('bengio.tips2') ?? 0); } catch { /* chế độ riêng tư */ } }
 
   begin(level: Level, half: number, seed: number, stops: StopMode): Match {
@@ -181,7 +181,7 @@ export class MatchShow {
       case 'slide': s.slideUp(false, 0.32); break;
       case 'tackle': this.tackled(e); break;
       case 'live': { const p = m.men[e.id]!; if (e.kind !== 'drive') hud.call({ curl: 'CỨA LÒNG!', chip: 'LỐP BÓNG!', head: 'ĐÁNH ĐẦU!', volley: 'VÔ LÊ!' }[e.kind], p.side === 0 ? 'gold' : 'coral', 'mini'); if (e.kind === 'head') { s.bonk(); emotes.pop('star', this.head(e.id), 0.6, { size: 0.5 }); this.later(0.5, () => this.say(e.id, pick(LIVE_SAY.head), 1.5, 'tiny')); if (Math.random() < 0.4) this.loa(LOA.head, false); } break; }
-      case 'cry': { const p = m.men[e.id]; if (p) { this.say(e.what === 'press' ? m.active : e.id, pick(LIVE_SAY[e.what]), 1.2, 'tiny'); s.pop(e.what === 'keeper' ? 0 : 2); } break; }
+      case 'cry': { const p = m.men[e.id], now = performance.now(); if (p && now - this.cried > 5000) { this.cried = now; this.say(e.what === 'press' ? m.active : e.id, pick(LIVE_SAY[e.what]), 1.2, 'tiny'); s.pop(e.what === 'keeper' ? 0 : 2); } break; }
       case 'push': if (e.side === 1 && e.v !== 0) this.loa(e.v > 0 ? LOA.foeUp : LOA.foeDown); break;
       case 'duel': case 'shot': default: break;
     }
