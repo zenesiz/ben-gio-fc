@@ -4,7 +4,7 @@ import { light } from './toon.ts';
 
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
-function depthTarget(size: number): THREE.WebGLRenderTarget {
+export function depthTarget(size: number): THREE.WebGLRenderTarget {
   const depth = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
   depth.compareFunction = THREE.LessEqualCompare;
   depth.minFilter = depth.magFilter = THREE.LinearFilter;

@@ -228,7 +228,7 @@ function stance(rig: Rig, cmd: Cmd, c: number, k: number, side: number): void {
     case 'chip': set({ hy: -0.04, hp: 4, np: -20, nr: 10, Lx: 0.1, Ly: up, Lz: 0.06, Rx: 0.1, Ry: up + 0.03, Rz: 0.12, Rp: 30, Lw: 6, La: 38, Le: 74, Lt: -50, Rw: 6, Ra: 38, Re: 74, Rt: -50 }, k); break;
     case 'fake': set({ hx: 0.05 * b, hy: -0.08, hp: 10, np: -8, nyaw: 34 * Math.sign(Math.sin(c * 4)), Lx: 0.13, Ly: up, Lz: 0.1, Rx: 0.13, Ry: up + 0.08 * f, Rz: -0.1 + 0.2 * f, Lw: 20, La: 26, Le: 60, Rw: 116, Ra: 20, Re: 132, Rt: -14 }, k); break;
     case 'dive': set({ hy: -0.24 + 0.03 * b, hx: 0.05 * Math.sin(c * 3), hp: 24, sp: 6, np: -26, Lx: 0.3, Ly: up, Lz: 0.05, Lo: 20, Rx: 0.3, Ry: up, Rz: 0.05, Ro: 20, Lw: 34, La: 62 + 10 * b, Le: 30, Rw: 34, Ra: 62 - 10 * b, Re: 30 }, k); break;
-    case 'stay': set({ hy: -0.03, hp: 0, sp: -4, np: -6, Lx: 0.16, Ly: up, Lz: 0.03, Rx: 0.16, Ry: up + 0.03 * f, Rz: 0.08, Rp: -14 * f, Lw: 46, La: -4, Le: 104, Lt: 62, Rw: 40, Ra: -4, Re: 108, Rt: 62 }, k); break;
+    case 'stay': set({ hy: -0.03, hp: 0, sp: -4, np: -6, Lx: 0.16, Ly: up, Lz: 0.03, Rx: 0.16, Ry: up + 0.03 * f, Rz: 0.08, Rp: -14 * f, Lw: 44, La: 8, Le: 98, Lt: -66, Rw: 34, Ra: 8, Re: 100, Rt: -66 }, k); break;
     case 'rush': set({ hy: -0.3, hz: 0.1, hp: 52, sp: 14, np: -52, Lx: 0.12, Ly: up, Lz: 0.24, Rx: 0.12, Ry: up + 0.06, Rz: -0.34, Rp: 50, Rb: 40, Lw: 70 + 6 * b, La: 14, Le: 20, Rw: 6, Ra: 20, Re: 80 }, k); break;
     case 'move': arms(60, 40, 90, 0, k); break;
   }

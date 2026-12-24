@@ -51,9 +51,9 @@
   <div id="aim"></div>
   <div id="talk"></div>
   <div id="loa" role="status"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10H4z"/><path d="M17 9.5a4 4 0 0 1 0 5M19.5 7a7.5 7.5 0 0 1 0 10"/></svg><span></span></div>
-  <div id="foe"><b></b><em></em><p></p></div>
+  <div id="foe"><canvas class="face" width="144" height="144"></canvas><div><b></b><em></em><p></p></div></div>
   <div id="cards"><div class="time"><i></i></div><div class="row"></div></div>
-  <div id="versus"><b class="l"></b><i>VS</i><b class="r"></b></div>
+  <div id="versus"><canvas class="face" width="144" height="144"></canvas><b class="l"></b><i>VS</i><b class="r"></b><canvas class="face" width="144" height="144"></canvas></div>
   <div id="gauge"><svg viewBox="0 0 200 200"><circle class="base" cx="100" cy="100" r="78"/><circle class="fine" cx="100" cy="100" r="78"/><circle class="sweet" cx="100" cy="100" r="78"/><g id="hand"><path d="M100 100V14"/></g></svg><b>CHẠM!</b><span></span></div>
   <div id="call" aria-live="polite"></div>
   <div id="wipe"></div>
@@ -63,7 +63,7 @@
   <section id="title">
     <div class="logo"><em>Đội bóng trường</em><h1><span>BẾN</span><span>GIÓ</span></h1></div>
     <div class="go"><button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button><button id="quick" class="big plain hide" type="button">ĐÁ NHANH</button><button id="drill" class="big plain hide" type="button">SÂN TẬP</button></div>
-    <p class="keys" id="keys"></p>
+    <div class="more"><button id="toAlbum" class="line hide" type="button">Kỷ yếu cầu thủ</button><p class="keys" id="keys"></p></div>
   </section>
 
   <section id="setup" class="hide" role="dialog" aria-modal="true" aria-label="Chuẩn bị trận đấu">
@@ -103,6 +103,12 @@
       <label for="codeIn">Dán mã từ máy khác</label>
       <div class="codebox"><input id="codeIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"><button id="codeLoad" class="line" type="button">Nạp mã</button></div>
       <p id="codeMsg" role="status"></p><button id="codeReset" class="line quiet" type="button">Chơi lại từ đầu</button></div>
+  </section>
+
+  <section id="album" class="hide" role="dialog" aria-modal="true" aria-label="Kỷ yếu">
+    <div class="card wide"><header><h2 id="albT">Kỷ yếu</h2><div id="albTabs" role="group" aria-label="Chọn trường"></div><button id="albDone" class="big" type="button">XONG</button></header>
+      <div class="cols"><div id="albGrid"></div>
+        <div id="albCard"><div class="top"><canvas id="albFace" class="face" width="144" height="144"></canvas><div><h3 id="albName"></h3><p id="albDuty"></p><em id="albTag"></em></div></div><p id="albBio"></p><blockquote id="albSay"></blockquote><p id="albMoves"></p></div></div></div>
   </section>
 
   <section id="rest" class="hide" role="dialog" aria-modal="true" aria-label="Kết quả">

@@ -5,6 +5,7 @@ import type { KickKey, Match } from '../sim/match/state.ts';
 import type { Device } from '../input/input.ts';
 import { SWEET } from '../sim/shot.ts';
 import { PITCH } from '../sim/constants.ts';
+import { paintFace } from '../character/portrait.ts';
 import { $ } from '../ui/hud.ts';
 
 type Real = Exclude<Cmd, 'move'>;
@@ -47,7 +48,7 @@ export class MatchUi {
   open(on: boolean): void { this.stage.classList.toggle('match', on); this.stage.classList.remove('duel'); this.hideCards(); this.gauge(null); this.quiet(); this.shown = { sc: '', clock: '', role: '', sp: -1, tag: '', push: 9 }; this.power(null); if (on) this.push(0); $('loa').classList.remove('on'); $('foe').classList.remove('on'); $('tag').classList.remove('on'); if (!on) this.role(true, false); }
   private dot = TEAM.gaxep.dot;
   /** Tên và màu đối thủ trên bảng tỉ số, bảng kết quả và bản đồ nhỏ. */
-  team(name: string, id: RivalId): void { this.dot = TEAM[id].dot; for (const e of document.querySelectorAll<HTMLElement>('.them')) { e.textContent = name; e.style.setProperty('--them', TEAM[id].color); } }
+  team(name: string, id: RivalId): void { this.dot = TEAM[id].dot; for (const e of document.querySelectorAll<HTMLElement>('.them')) { e.textContent = name; e.style.setProperty('--them', TEAM[id].color); } this.stage.style.setProperty('--foe', TEAM[id].color); }
   score(a: number, b: number, min: number): void { const s = `${a} – ${b}`, c = `${min}'`; if (s !== this.shown.sc) { this.shown.sc = s; $('sc').textContent = s; } if (c !== this.shown.clock) { this.shown.clock = c; $('clock').textContent = c; } }
   spirit(v: number, need: number): void { const k = Math.round(v); if (k === this.shown.sp) return; this.shown.sp = k; const e = $('spirit'); (e.querySelector('i') as HTMLElement).style.transform = `scaleX(${k / 100})`; e.classList.toggle('full', k >= need); }
   /** Các nút bên phải đổi chức năng theo việc đội mình có bóng hay không; nút gọi thủ môn chỉ hiện khi khung thành nhà bị uy hiếp. */
@@ -79,7 +80,7 @@ export class MatchUi {
   get loaBusy(): boolean { return this.loaT > 0; }
   wipe(): void { const w = $('wipe'); w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); }
   duel(on: boolean, goal = false): void { this.stage.classList.toggle('duel', on); this.stage.classList.toggle('scored', goal); if (!on) { $('foe').classList.remove('on'); } }
-  foe(name: string, tag: string, says: string): void { const f = $('foe'); f.querySelector('b')!.textContent = name; f.querySelector('em')!.textContent = tag; f.querySelector('p')!.innerHTML = says; f.classList.add('on'); }
+  foe(name: string, tag: string, says: string, face: HTMLCanvasElement | null = null): void { const f = $('foe'), c = f.querySelector('canvas')!; paintFace(c, face); c.classList.toggle('hide', !face); f.querySelector('b')!.textContent = name; f.querySelector('em')!.textContent = tag; f.querySelector('p')!.innerHTML = says; f.classList.add('on'); }
 
   cards(list: CardSpec[]): void {
     const row = $('cards').querySelector('.row')!, born = (this.dealt = performance.now()); row.textContent = '';
@@ -95,7 +96,7 @@ export class MatchUi {
   }
   time(k: number): void { const i = $('cards').querySelector('.time i') as HTMLElement; i.style.transform = `scaleX(${Math.max(0, k)})`; i.style.background = k < 0.3 ? 'var(--coral)' : ''; }
   hideCards(): void { $('cards').classList.remove('on'); }
-  versus(l: string, r: string, win: -1 | 0 | 1): void { const v = $('versus'), a = v.querySelector('.l')!, b = v.querySelector('.r')!; a.textContent = l; b.textContent = r; a.className = 'l' + (win > 0 ? ' won' : win < 0 ? ' lost' : ''); b.className = 'r' + (win < 0 ? ' won' : win > 0 ? ' lost' : ''); v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); }
+  versus(l: string, r: string, win: -1 | 0 | 1, fl: HTMLCanvasElement | null = null, fr: HTMLCanvasElement | null = null): void { const v = $('versus'), [cl, cr] = v.querySelectorAll('canvas'); for (const [c, f, w] of [[cl!, fl, win], [cr!, fr, -win]] as const) { paintFace(c, f); c.className = `face ${w > 0 ? 'won' : w < 0 ? 'lost' : ''}${f ? '' : ' hide'}`; } const a = v.querySelector('.l')!, b = v.querySelector('.r')!; a.textContent = l; b.textContent = r; a.className = 'l' + (win > 0 ? ' won' : win < 0 ? ' lost' : ''); b.className = 'r' + (win < 0 ? ' won' : win > 0 ? ' lost' : ''); v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); }
   /** Vòng canh nhịp khi sút hoặc bắt bóng; null là ẩn. */
   gauge(k: number | null, label = 'CHẠM!', note = ''): void { const g = $('gauge'); g.classList.toggle('on', k !== null); if (k === null) { g.classList.remove('hit'); return; } $('hand').style.transform = `rotate(${(k * 360).toFixed(1)}deg)`; const b = g.querySelector('b')!, s = g.querySelector('span')!; if (b.textContent !== label) b.textContent = label; if (s.textContent !== note) s.textContent = note; }
   gaugeHit(): void { $('gauge').classList.add('hit'); }

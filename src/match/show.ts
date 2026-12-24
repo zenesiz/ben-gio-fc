@@ -20,6 +20,7 @@ import { BRAG, CHAT, LIVE_SAY, LOA, LOOSE, MOVE_SAY, OUCH, pick, SHOT_SAY, TELL 
 import { playStunt, windupStunt, type StuntKit } from './stunts.ts';
 import { FINALE, HALF_HOME, VOICE, type Voice } from './voices.ts';
 import type { Device } from '../input/input.ts';
+import type { Faces } from '../character/portrait.ts';
 import { MatchUi, type CardSpec } from './ui.ts';
 
 /** Những thứ của sân khấu mà đạo diễn trận đấu được phép chạm vào. */
@@ -27,7 +28,7 @@ export interface Stagehand {
   rig: CameraRig; sound: Sound; fx: Fx; emotes: Emotes; props: PropBox; hud: Hud; size: { w: number; h: number };
   ball: THREE.Vector3; cineOn: () => boolean; touch: () => boolean;
   body: (id: number) => { x: number; y: number; z: number }; project: (x: number, y: number, z: number) => { x: number; y: number; on: boolean };
-  rumble: (k: number, ms: number) => void; device: () => Device; flash: (id: number, v: number) => void; /** Bôi muội than lên mặt một cầu thủ trong vài giây. */ soot: (id: number, s: number) => void; freeze: (s: number) => void; streaks: (s: number) => void; heat: (v: number) => void;
+  rumble: (k: number, ms: number) => void; device: () => Device; flash: (id: number, v: number) => void; /** Bôi muội than lên mặt một cầu thủ trong vài giây. */ soot: (id: number, s: number) => void; /** Chân dung một cầu thủ trên sân. */ face: (id: number) => Faces | null; freeze: (s: number) => void; streaks: (s: number) => void; heat: (v: number) => void;
   /** Trận vừa kết thúc: người gọi ghi sổ giải đấu (nếu có) và cho biết bảng kết quả cần nói gì. */ done: (m: Match) => Wrap | null;
 }
 /** Lời bình trên bảng kết quả. `champion` thì diễn thêm màn nâng cúp trước khi hiện bảng. */
@@ -129,7 +130,7 @@ export class MatchShow {
     if (key === 'swind' && S!.user >= 0) { const mine = m.men[S!.by]!.side === S!.user; ui.gauge(S!.tap >= 0 ? S!.tap : clamp01(S!.t / SHOT.wind), S!.tap >= 0 ? { perfect: 'CHUẨN!', good: 'ĐƯỢC!', miss: 'TRẬT…', none: '' }[S!.mark] : mine ? 'ĐÁ!' : 'BẮT!', S!.tap >= 0 ? '' : 'Chạm màn hình ở vùng xanh'); }
     else if (S && key.startsWith('s') && key !== 'schoose' && S!.t > 0.3) ui.gauge(null);
   }
-  private taunt(it: Man, tell: Cmd): void { const T = PERSONA[it.cap.persona]; this.ui.foe(`${it.cap.name.toUpperCase()} ${it.cap.num}`, T.tag, `Miệng nói: <u>${CMD_NAME[tell as Exclude<Cmd, 'move'>]}</u><br>Tính nó: ${T.hint}`); const own = this.voice.tell[tell as Exclude<Cmd, 'move'>], all = TELL[tell as Exclude<Cmd, 'move'>]; this.say(it.id, pick(own && (this.rival !== 'gaxep' || Math.random() < 0.5) ? own : all), 6); this.st.sound.pop(1); }
+  private taunt(it: Man, tell: Cmd): void { const T = PERSONA[it.cap.persona]; this.ui.foe(`${it.cap.name.toUpperCase()} ${it.cap.num}`, T.tag, `Miệng nói: <u>${CMD_NAME[tell as Exclude<Cmd, 'move'>]}</u><br>Tính nó: ${T.hint}`, this.st.face(it.id)?.plain ?? null); const own = this.voice.tell[tell as Exclude<Cmd, 'move'>], all = TELL[tell as Exclude<Cmd, 'move'>]; this.say(it.id, pick(own && (this.rival !== 'gaxep' || Math.random() < 0.5) ? own : all), 6); this.st.sound.pop(1); }
   private deal(me: Man, list: readonly Cmd[], kinds: Parameters<typeof anyMove>[1], far = false): void { const v = anyMove(me, kinds), cards: CardSpec[] = list.map((cmd) => (far && cmd === 'fake' ? { cmd, lock: 'Xa quá, lại gần đã' } : { cmd })); cards.push({ cmd: 'move', move: v, ready: !!v && this.m.spirit[me.side] >= v.cost }); this.ui.cards(cards); }
 
   // ---------- góc máy ----------
@@ -211,7 +212,7 @@ export class MatchShow {
   private clash(): void {
     const m = this.m, D = m.duel; if (!D) return; const a = m.men[D.a]!, d = m.men[D.d]!, user = D.user >= 0, mine = D.user === d.side ? d : a, { sound: s, rig } = this.st;
     const name = (c: Cmd, v: MoveId | null) => (c === 'move' ? MOVES[v!].name : CMD_NAME[c]).toUpperCase(), my = mine === a ? name(D.ac!, D.am) : name(D.dc!, D.dm), its = mine === a ? name(D.dc!, D.dm) : name(D.ac!, D.am), won = D.win === 'loose' ? 0 : (D.win === 'a') === (mine === a) ? 1 : -1;
-    if (user) { this.ui.versus(my, its, won); this.ui.quiet(); s.card(); }
+    if (user) { const F = (p: Man, w: number) => this.st.face(p.id)?.[w > 0 ? 'win' : w < 0 ? 'lose' : 'plain'] ?? null; this.ui.versus(my, its, won, F(mine, won), F(mine === a ? d : a, -won)); this.ui.quiet(); s.card(); }
     if (D.am) this.stunt(D.am, a, d, D.mate >= 0 ? m.men[D.mate]! : null); if (D.dm) this.stunt(D.dm, d, a, null); if (!user) return;
     if (D.am || D.dm) { const v = (D.dm && (D.win === 'd' || !D.am) ? D.dm : D.am)!, who = v === D.am ? a : d; this.say(who.id, pick(MOVE_SAY[v].say), 1.7, 'yell'); }
     if (D.win === 'loose') this.later(0.35, () => { this.say(a.id, LOOSE[0]!, 1.2); this.say(d.id, LOOSE[1]!, 1.2); s.bonk(); rig.kick(0.4); });

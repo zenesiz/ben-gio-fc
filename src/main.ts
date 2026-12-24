@@ -13,6 +13,7 @@ import { CARD_PAD, GLYPH } from './match/ui.ts';
 import { CupScreen } from './cup/screen.ts';
 import { LADDER, RIVALS, type RivalId } from './data/squads.ts';
 import { VOICE } from './match/voices.ts';
+import { Album } from './ui/album.ts';
 import { crest } from './ui/crest.ts';
 import { guide, type GuideDev } from './ui/guide.ts';
 import { $, Hud } from './ui/hud.ts';
@@ -42,7 +43,7 @@ async function boot(): Promise<void> {
   const relabel = () => { game.show.ui.use(input.device, glyphs()); if (!game.match) game.show.ui.role(true, false); };
   input.onDevice = relabel; input.device = touchy ? 'touch' : 'keys'; relabel();
   $('keys').textContent = touchy ? 'Cầm ngang máy, chơi bằng hai ngón cái' : 'Chơi bằng bàn phím hoặc tay cầm, xem Bảng nút trong phần tạm dừng';
-  start.textContent = 'GIẢI MÙA HÈ'; start.disabled = false; $('quick').classList.remove('hide'); $('drill').classList.remove('hide');
+  start.textContent = 'GIẢI MÙA HÈ'; start.disabled = false; void game.gather(); $('quick').classList.remove('hide'); $('drill').classList.remove('hide'); $('toAlbum').classList.remove('hide');
 
   const leaveTitle = () => {
     $('title').classList.add('gone'); setTimeout(() => $('title').classList.add('hide'), 400); $('hud').classList.remove('hide');
@@ -72,6 +73,7 @@ async function boot(): Promise<void> {
   start.addEventListener('click', () => { game.sound.unlock(); cup.open(); }); $('quick').addEventListener('click', () => { game.sound.unlock(); $('setup').classList.remove('hide'); }); kick.addEventListener('click', () => { inCup = false; void enter(); });
   $('setup').addEventListener('click', (e) => { if (e.target === e.currentTarget && !kick.disabled) $('setup').classList.add('hide'); });
   $('drill').addEventListener('click', () => { leaveTitle(); game.start(); });
+  const album = new Album({ snap: (t, i) => game.snap(t, i), tap: () => { game.sound.unlock(); game.sound.card(); } }); $('toAlbum').addEventListener('click', () => { game.sound.unlock(); album.open(); });
   // Bảng kết quả: trong giải thì thắng là về thang đấu, thua là đá lại ngay; đá nhanh thì đá lại cùng đối thủ
   const toCup = () => { toTitle(); cup.open(); };
   $('restGo').addEventListener('click', () => { game.sound.unlock(); const T = game.match?.tally, won = !!T && T[0] > T[1]; if (!game.show.go()) { $('rest').classList.add('hide'); return; } if (inCup && won) toCup(); else { $('rest').classList.add('hide'); void enter(); } }); $('restBack').addEventListener('click', () => { if (inCup) toCup(); else toTitle(); });
@@ -88,14 +90,14 @@ async function boot(): Promise<void> {
   $('menu').addEventListener('click', () => open(true)); $('close').addEventListener('click', () => { game.sound.unlock(); open(false); });
   $('again').addEventListener('click', () => game.freshBall());
   $('fps').addEventListener('click', () => { showFps = !showFps; store.set('fps', showFps ? '1' : '0'); if (!showFps) $('meter').textContent = ''; });
-  input.onKey = (c) => { if (game.match && game.mode === 'play') { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(c); if (n >= 0) { const b = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (b && !b.disabled) game.show.ui.onPick(n); } if (['KeyJ', 'KeyK', 'KeyL', 'KeyI'].includes(c) || (input.layout === 'arrows' && ['KeyS', 'KeyD'].includes(c))) game.show.tap(); if (c === 'KeyZ') game.show.push(-1); if (c === 'KeyX') game.show.push(1); } if (c === 'KeyR') game.freshBall(); if (c === 'KeyF') $('fps').click(); if (c === 'Escape' || c === 'KeyP') { if (!$('guide').classList.contains('hide')) $('guide').classList.add('hide'); else if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) open(false); } };
+  input.onKey = (c) => { if (game.match && game.mode === 'play') { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(c); if (n >= 0) { const b = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (b && !b.disabled) game.show.ui.onPick(n); } if (['KeyJ', 'KeyK', 'KeyL', 'KeyI'].includes(c) || (input.layout === 'arrows' && ['KeyS', 'KeyD'].includes(c))) game.show.tap(); if (c === 'KeyZ') game.show.push(-1); if (c === 'KeyX') game.show.push(1); } if (c === 'KeyR') game.freshBall(); if (c === 'KeyF') $('fps').click(); if (c === 'Escape' || c === 'KeyP') { if (!$('album').classList.contains('hide')) album.close(); else if (!$('guide').classList.contains('hide')) $('guide').classList.add('hide'); else if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) open(false); } };
 
   // Tay cầm: bốn nút mặt chọn thẻ, phím lên xuống chỉnh thế trận, Start tạm dừng, nút dưới cùng bấm nút lớn của bảng đang mở
-  const panels = ['guide', 'report', 'rest', 'code', 'train', 'cup', 'setup', 'sheet', 'title'];
+  const panels = ['guide', 'album', 'report', 'rest', 'code', 'train', 'cup', 'setup', 'sheet', 'title'];
   input.onPad = (b) => {
     if (b === 9) { if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) { $('guide').classList.add('hide'); open(false); } return; }
     const top = panels.find((id) => !$(id).classList.contains('hide') && !$(id).classList.contains('gone'));
-    if (top) { if (b === 0) { const go = $(top).querySelector<HTMLButtonElement>('.big'); if (go && !go.disabled) go.click(); } else if (b === 1) { if (top === 'guide') $('guide').classList.add('hide'); else if (top === 'setup' && !kick.disabled) $('setup').classList.add('hide'); else if (top === 'sheet') open(false); else if (top === 'code') $('codeDone').click(); else if (top === 'train') $('trainDone').click(); else if (top === 'cup') $('cupBack').click(); } return; }
+    if (top) { if (b === 0) { const go = $(top).querySelector<HTMLButtonElement>('.big'); if (go && !go.disabled) go.click(); } else if (b === 1) { if (top === 'guide') $('guide').classList.add('hide'); else if (top === 'album') album.close(); else if (top === 'setup' && !kick.disabled) $('setup').classList.add('hide'); else if (top === 'sheet') open(false); else if (top === 'code') $('codeDone').click(); else if (top === 'train') $('trainDone').click(); else if (top === 'cup') $('cupBack').click(); } return; }
     if (!game.match || game.mode !== 'play') return; if (b === 12) game.show.push(1); if (b === 13) game.show.push(-1);
     const n = CARD_PAD.indexOf(b as 0 | 1 | 2 | 3); if (n >= 0) { const c = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (c && !c.disabled && performance.now() - game.show.ui.dealt > 380) game.show.ui.onPick(n); }
   };

@@ -8,6 +8,7 @@ import type { Cmd } from '../data/squads.ts';
 import type { Expr } from './face.ts';
 import { gagPose, stancePose, type GagView, type Lift } from './gags.ts';
 import { idle, locomotion } from './locomotion.ts';
+import { photoPose, type PhotoId } from './photo.ts';
 import { blend, mirror, newPose, P, solve, type Pose } from './pose.ts';
 
 /** Trạng thái một cầu thủ tại thời điểm vẽ, đã nội suy giữa hai bước mô phỏng. */
@@ -24,7 +25,7 @@ export interface BodyState {
   /** Dáng chụp hình ở màn chính: gác chân lên bóng, tay chống hông. */
   pose: number;
   /** Trò hài đang diễn, dáng khịa khi đối mặt, và tay ôm bóng của thủ môn. */
-  gag?: GagView | null; stance?: Cmd | null; hug?: number;
+  gag?: GagView | null; stance?: Cmd | null; hug?: number; /** Dáng chụp ảnh chung ở màn hình chính. */ photo?: PhotoId;
 }
 
 const D = Math.PI / 180;
@@ -77,7 +78,7 @@ export class Animator {
     if (s.trapT < 0.24 && !s.kick) this.reach(o, s, ball, Math.sin((Math.PI * s.trapT) / 0.24) * 0.75);
     if (s.kick) this.kick(ch, o, s, s.kick, ball); else this.lock.on = false;
     if (s.cheer > 0) { this.cheer(ch, o, s.cheer, go); this.cheerT += dt * (1 - go); } else this.cheerT = 0;
-    if (s.pose > 0) this.swagger(o, s.pose, ch.rig.ankleY - 0.085);
+    if (s.pose > 0) this.swagger(o, s.pose, ch.rig.ankleY - 0.085); if (s.photo) photoPose(s.photo, this.t, ch.rig.ankleY, o);
     L.pitch = L.roll = L.yaw = L.y = L.z = 0; let g = 0;
     this.stanceK += ((s.stance ? 1 : 0) - this.stanceK) * damp(12, dt); if (s.stance) this.stanceCmd = s.stance;
     if (this.stanceK > 0.01) stancePose(rig, this.stanceCmd, this.t, this.stanceK, o, 1);

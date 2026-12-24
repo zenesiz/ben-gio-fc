@@ -16,6 +16,8 @@ export class Hero implements Actor {
   readonly triangles: number;
   readonly lods: THREE.BufferGeometry[];
   readonly pieces: Piece[];
+  /** Đỉnh cao nhất của tóc và đồ đội đầu ở dáng gốc. */
+  readonly peak: number;
   private readonly rest: Float32Array;
   private readonly live: { at: number; piece: Piece; cur: Float32Array } | null = null;
   private readonly position: THREE.BufferAttribute;
@@ -33,6 +35,7 @@ export class Hero implements Actor {
     this.triangles = geo.index!.count / 3;
     this.position = geo.attributes.position as THREE.BufferAttribute;
     this.rest = (this.position.array as Float32Array).slice();
+    let peak = 1.76; for (const p of pieces.slice(1)) for (let i = 0; i < p.n; i++) if (p.bone[i * 4] === 4 && p.pos[i * 3 + 1]! > peak) peak = p.pos[i * 3 + 1]!; this.peak = peak;
     let at = 0; for (const p of pieces) { if (p.live.length) { this.live = { at, piece: p, cur: new Float32Array(p.live.length * 3) }; break; } at += p.n; }
     this.u = { uBones: { value: new Float32Array(BONES * 12) }, uSway: { value: new THREE.Vector3() }, uKit: { value: kit }, uHead: { value: face }, uFlash: { value: 0 }, uCrown: { value: new THREE.Vector3(body.joints[4]![0], body.joints[4]![1]! + 0.1, body.joints[4]![2]! + 0.012) }, uHairTint: { value: new THREE.Vector3(1, 1, 1) }, uSkinTint: { value: new THREE.Vector3(1, 1, 1) }, uOwn: { value: 0 }, uSoot: { value: 0 }, uFringe: { value: null }, uHairA: { value: new THREE.Vector3() }, uHairB: { value: new THREE.Vector3() }, uCap: { value: new THREE.Vector3() }, uIris: { value: new THREE.Vector3() } };
     this.body = new THREE.Mesh(geo, animeMaterial(this.u));
