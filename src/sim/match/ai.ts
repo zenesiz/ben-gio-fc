@@ -4,8 +4,8 @@ import { clamp, lerp, wrap } from '../math.ts';
 import { movePlayer } from '../player.ts';
 import type { KickType, SimEvent } from '../types.ts';
 import type { MoveId } from '../../data/squads.ts';
-import { maybeWind } from './skill.ts';
-import { cheer, dirOf, foe, goalDist, isGk, pace, type Level, type Man, type Match, type Side } from './state.ts';
+import { doTrick, maybeWind } from './skill.ts';
+import { cheer, dirOf, foe, goalDist, isGk, pace, post, type Level, type Man, type Match, type Side } from './state.ts';
 
 /**
  * edge: ở pha tranh nhanh không dừng hình, máy chọn lệnh khéo hơn tới đâu.
@@ -29,7 +29,7 @@ const sink: SimEvent[] = [];
 /** Vài lần mỗi giây: đoán đường bóng, chọn ai đuổi, ai áp sát, ai bọc lót. */
 export function plan(m: Match): void {
   const b = m.ball, P = m.plan; P.path.length = 0; P.chase = [-1, -1]; P.press = [-1, -1]; P.cover = [-1, -1];
-  for (const s of [0, 1] as const) { let u = 0; for (const p of m.men) if (p.side === s && p.cap.duty === 'DF') u = Math.min(u, p.x * dirOf(s)); P.line[s] = u; }
+  for (const s of [0, 1] as const) { let u = 0; for (const p of m.men) if (p.side === s && post(m, p).duty === 'DF') u = Math.min(u, p.x * dirOf(s)); P.line[s] = u; }
   if (b.owner < 0) {
     const q = { ...b, live: false };
     for (let i = 0; i < 28; i++) { for (let k = 0; k < 3; k++) stepFreeBall(q, 1 / 30, sink); P.path.push({ x: q.x, y: q.y, z: q.z }); }
@@ -134,13 +134,16 @@ export function aimCross(m: Match, p: Man, dz: number, power = 0.5): PassOpt | n
   return best;
 }
 
+/** Vừa cướp được bóng: vài giây đầu là lúc đội phản công bứt lên. */
+const breaking = (m: Match, side: Side): boolean => m.ownSide === side && m.since < 4.5;
+
 function choosePass(m: Match, p: Man): [PassOpt | null, number] {
-  const s = dirOf(p.side); let best: PassOpt | null = null, bs = -1e9;
+  const s = dirOf(p.side), st = m.squads[p.side].style, near = 15 - 4 * st.pass, go = 0.74 * (1 + (breaking(m, p.side) ? 0.6 * st.counter : 0)); let best: PassOpt | null = null, bs = -1e9;
   for (const q of m.men) {
     if (q.side !== p.side || q === p || isGk(q) || q.gag) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 4 || d > 42) continue;
     for (const lob of d > 17 ? [false, true] : [false]) {
       const o = passLine(m, p, q, lob), gd = goalDist({ x: o.x, z: o.z, side: p.side });
-      const k = clamp(o.open, -3, 2.2) * (lob ? 0.3 : 0.56) + clamp(((o.x - p.x) * s) / 22, -0.9, 1.1) * 0.74 + (gd < 21 ? 0.45 : 0) - Math.abs(d - 15) * 0.014 - (lob ? 0.28 : 0) + m.rng() * 0.3;
+      const k = clamp(o.open, -3, 2.2) * (lob ? 0.3 : 0.56) + clamp(((o.x - p.x) * s) / 22, -0.9, 1.1) * go + (gd < 21 ? 0.45 : 0) - Math.abs(d - near) * 0.014 - (lob ? 0.28 + 0.2 * Math.max(0, st.pass) : 0) + m.rng() * 0.3;
       if (k > bs) { bs = k; best = o; }
     }
   }
@@ -149,14 +152,16 @@ function choosePass(m: Match, p: Man): [PassOpt | null, number] {
 
 /** AI giữ bóng. Trả về hướng chạy; có thể tự chuyền, hoặc báo muốn sút qua m.wantShot. */
 export function carry(m: Match, p: Man): void {
-  const s = dirOf(p.side), dg = goalDist(p), [q, near] = nearest(m, p.x, p.z, foe(p.side)), per = p.cap.persona;
+  const s = dirOf(p.side), dg = goalDist(p), [q, near] = nearest(m, p.x, p.z, foe(p.side)), per = p.cap.persona, st = m.squads[p.side].style;
   const ahead = (q.x - p.x) * Math.sin(p.heading) + (q.z - p.z) * Math.cos(p.heading) > 0.3;
   if (p.act === 'kick') return;
   // Đường sút: gần và chính diện thì ham, xa thì thỉnh thoảng cầu may
-  const face = Math.abs(p.z) / Math.max(1, PITCH.hl - p.x * s), want = (dg < 11 ? 0.95 : dg < 16 ? 0.75 : dg < 21 ? 0.42 : dg < 27 ? 0.15 : 0) * (p.cap.sht / 70) * (per === 'nong' ? 1.35 : 1) * (face > 1.5 ? 0.15 : 1);
+  const face = Math.abs(p.z) / Math.max(1, PITCH.hl - p.x * s), want = (dg < 11 ? 0.95 : dg < 16 ? 0.75 : dg < 21 ? 0.42 * (1 + 0.4 * st.far) : dg < 27 ? 0.15 * (1 + 1.4 * st.far) : dg < 30.5 ? 0.12 * Math.max(0, st.far) : 0) * (p.cap.sht / 70) * (per === 'nong' ? 1.35 : 1) * (face > 1.5 ? 0.15 : 1);
   if (p.held > 0.25 && m.rng() < want) { m.wantShot = p.id + 1; return; }
-  const tight = near < 3.4 && ahead ? 0.42 : near < 5 ? 0.16 : 0, love = per === 'nhat' ? 0.16 : p.cap.dri > 74 ? -0.14 : 0;
-  if (p.held > (tight > 0.3 ? 0.35 : 0.8)) { const [o, k] = choosePass(m, p); if (o && k > 1.02 - tight - love - Math.min(0.3, p.held * 0.05) && m.rng() < 0.6) { doPass(m, p, o); return; } }
+  // Đội thích biểu diễn thì tự làm động tác qua người khi bị áp sát
+  if (st.dribble > 0.5 && m.human >= 0 && p.side !== m.human && m.flair <= 0 && near > 1.2 && near < 2.9 && ahead && p.cap.dri > 73 && m.rng() < 0.4 * st.dribble) { const d = m.rng() < 0.5 ? 1 : -1; m.flair = (m.level === 'hard' ? 5 : m.level === 'mid' ? 7.5 : 11) + m.rng() * 5; doTrick(m, p, Math.cos(p.heading) * d, -Math.sin(p.heading) * d); return; }
+  const tight = near < 3.4 && ahead ? 0.42 : near < 5 ? 0.16 : 0, love = (per === 'nhat' ? 0.16 : p.cap.dri > 74 ? -0.14 : 0) + 0.2 * st.pass - 0.16 * st.dribble;
+  if (p.held > (tight > 0.3 ? 0.35 : 0.8) * (1 - 0.45 * Math.max(0, st.pass))) { const [o, k] = choosePass(m, p); if (o && k > 1.02 - tight - love - Math.min(0.3, p.held * 0.05) && m.rng() < 0.6) { doPass(m, p, o); return; } }
   // Chạy: biên thì bám dọc rồi cắt vào, trung lộ thì nhắm khung thành, né người trước mặt
   const wide = Math.abs(p.z) > 13 && dg > 24; let x = s, z = wide ? -p.z * 0.008 : (-p.z / Math.max(8, dg)) * 1.3;
   if (near < 6.5 && ahead) z -= (Math.sign(q.z - p.z) || (p.id % 2 ? 1 : -1)) * (1 - near / 6.5) * 1.15;
@@ -165,9 +170,10 @@ export function carry(m: Match, p: Man): void {
 }
 
 function shape(m: Match, p: Man): void {
-  const s = dirOf(p.side), b = m.ball, bu = b.x * s, bw = b.z * s, own = b.owner >= 0 ? m.men[b.owner]!.side : m.passTo >= 0 ? m.men[m.passTo]!.side : m.lastSide, ours = own === p.side, c = p.cap;
-  const lift = m.push[p.side]; let u = c.u * 0.62 + bu * 0.56 + (ours ? 8 : -4) + lift * (c.duty === 'DF' ? 5 : 6.5), w = c.w * (ours ? 1 : 0.7 + lift * 0.08) + bw * (ours ? 0.18 : 0.32);
-  if (c.duty === 'DF') u = ours ? Math.min(u, 20 + lift * 7, bu - 3) : Math.min(u, bu - (lift > 0 ? 3 : lift < 0 ? 8 : 5));
+  const s = dirOf(p.side), b = m.ball, bu = b.x * s, bw = b.z * s, own = b.owner >= 0 ? m.men[b.owner]!.side : m.passTo >= 0 ? m.men[m.passTo]!.side : m.lastSide, ours = own === p.side, c = post(m, p), st = m.squads[p.side].style;
+  const lift = clamp(m.push[p.side] + st.lift, -1.5, 1.5); let u = c.u * 0.62 + bu * 0.56 + (ours ? 8 : -4) + lift * (c.duty === 'DF' ? 5 : 6.5), w = c.w * (ours ? 1 : 0.7 + lift * 0.08) + bw * (ours ? 0.18 : 0.32);
+  if (c.duty === 'DF') u = ours ? Math.min(u, 20 + lift * 7, bu - 3) : Math.min(u, bu - (lift > 0 ? 5 - 2 * lift : 5 - 3 * lift));
+  const burst = ours && st.counter > 0 && (c.duty === 'WG' || c.duty === 'FW') && breaking(m, p.side); if (burst) u += 9 * st.counter;
   if (ours) {
     const last = -m.plan.line[foe(p.side)] - 1.2;
     if (c.duty === 'FW' || c.duty === 'WG') u = clamp(Math.max(u, Math.min(last, bu + (c.u > 20 ? 17 : 9))), -20, 45.5);
@@ -186,7 +192,7 @@ function shape(m: Match, p: Man): void {
     let bd = 10, t: Man | null = null; for (const q of m.men) { if (q.side === p.side || isGk(q) || q.id === b.owner) continue; const d = Math.hypot(q.x * s - u, q.z * s - w) + (q.x * s > u + 6 ? 5 : 0); if (d < bd) { bd = d; t = q; } }
     if (t) { u = lerp(u, t.x * s - 1.7, 0.66); w = lerp(w, t.z * s * 0.96, 0.66); }
   }
-  p.aiX = clamp(u, -47, 47) * s; p.aiZ = clamp(w, -32, 32) * s; p.aiFast = Math.hypot(p.aiX - p.x, p.aiZ - p.z) > (ours ? 13 : 9) && p.stam > 0.25;
+  p.aiX = clamp(u, -47, 47) * s; p.aiZ = clamp(w, -32, 32) * s; p.aiFast = Math.hypot(p.aiX - p.x, p.aiZ - p.z) > (burst ? 4 : ours ? 13 : 9) && p.stam > 0.25;
 }
 const FREE = [[0, 0], [4, 0], [-4, 0], [0, 5], [0, -5], [4, 4], [4, -4]] as const;
 
@@ -215,7 +221,7 @@ export function think(m: Match, p: Man): void {
   if (P.press[s] === p.id && b.owner >= 0) {
     const c = m.men[b.owner]!, g = -PITCH.hl * dirOf(s), dx = g - c.x, dz = -c.z, d = Math.hypot(dx, dz) || 1;
     // Chưa tới lượt đối đầu thì kèm ở xa, hết giờ nghỉ mới xông vào
-    const calm = (m.cool > 0 && !(m.call && s === m.human)) || c.immune > 0 || isGk(c); if (!calm) maybeWind(m, p, c, 1 / 60); const far = isGk(c) ? 14 : calm ? 3.6 : 0.2, lead = calm ? 0.2 : 0.35;
+    const calm = (m.cool > 0 && !(m.call && s === m.human)) || c.immune > 0 || isGk(c); if (!calm) maybeWind(m, p, c, 1 / 60); const far = isGk(c) ? 14 : calm ? m.squads[s].style.press : 0.2, lead = calm ? 0.2 : 0.35;
     p.aiX = c.x + (dx / d) * far + Math.sin(c.heading) * c.speed * lead; p.aiZ = c.z + (dz / d) * far + Math.cos(c.heading) * c.speed * lead; p.aiFast = Math.hypot(p.aiX - p.x, p.aiZ - p.z) > (calm ? 5 : 2) && p.stam > 0.15; return;
   }
   // Người chơi đang gọi: người bọc lót bỏ vị trí, cùng lao vào

@@ -102,6 +102,23 @@ void main() {
       float s = vP.x * .8 + (vP.y - hem) * .62 - .16, k = (1. - on(seam));
       c = mix(c, cSleeve, on(.045 - abs(s)) * k); c = mix(c, cTrim, on(.007 - abs(s - .062)) * k);
     } else if (uPattern == 2) c = mix(c, cTrim, on(.006 - abs(mod(vP.y - hem, .045) - .02)) * on(hem + .2 - vP.y) * (1. - on(seam)));
+    else if (uPattern == 4) {
+      // Ruộng bậc thang: các dải cong lượn quanh thân, càng xuống càng đậm
+      float h = vP.y - hem + sin(a * 2. + .6) * .03 + sin(a * 5.) * .008, k = (1. - on(seam)), r = .062, n = floor(h / r), f = h - n * r;
+      c = mix(c, cSleeve, on(h * -1. + .31) * step(.5, mod(n, 2.)) * k * .55); c = mix(c, cTrim, on(.0035 - abs(f - .004)) * on(.31 - h) * k);
+    } else if (uPattern == 5) {
+      // Vạch cảnh báo chéo ở gấu áo
+      float h = vP.y - hem, k = (1. - on(seam)), s = mod(vP.x * step(0., vP.z - uMidZ) * 1. + a * .13 + h, .07);
+      c = mix(c, cTrim, on(.085 - h) * k); c = mix(c, cSleeve, on(.085 - h) * on(.017 - abs(s - .035)) * k); c = mix(c, cTrim, on(.004 - abs(h - .1)) * k);
+    } else if (uPattern == 6) {
+      // Đèn rọi: chấm tròn to dần về gấu áo
+      float h = vP.y - hem, k = (1. - on(seam)); vec2 g = vec2(a * .125, h) / .042; g.x += .5 * mod(floor(g.y), 2.); vec2 q = (fract(g) - .5) * .042; float rad = .0135 * clamp(1. - h / .3, 0., 1.);
+      c = mix(c, cTrim, on(rad - length(q)) * step(.002, rad) * k); c = mix(c, cSleeve, on(.018 - h) * k);
+    } else if (uPattern == 7) {
+      // Giấy kẻ ô với một đường lề đỏ dọc thân trái
+      float h = vP.y - hem, k = (1. - on(seam)); vec2 g = vec2(a * .13, h); vec2 q = abs(fract(g / .034) - .5) * .034; float ln = max(on(.0013 - (.017 - q.x)), on(.0013 - (.017 - q.y)));
+      c = mix(c, mix(cShirt, cSleeve, .42), ln * k); c = mix(c, vec3(.93, .36, .36), on(.0028 - abs(vP.x - .098)) * step(uMidZ, vP.z) * k); c = mix(c, cSleeve, on(.03 - h) * k);
+    }
     c = mix(c, cTrim, on(ax - cuff + .02)); c = mix(c, cCollar, on(.021 - collar()));
     // Băng đội trưởng trên tay áo trái
     float band = abs(vP.x - cuff + .062);
@@ -174,7 +191,7 @@ export function bakeKit(r: THREE.WebGLRenderer, body: Piece, geo: THREE.BufferGe
   g.setIndex(new THREE.BufferAttribute(body.lod[0]!, 1));
   const dec = decals(look, Math.min(1024, size));
   u.uBase!.value = base; u.uDecal!.value = dec; u.uTop!.value.set(m.hem, m.cuff, m.neck, m.shoulder); u.uLeg!.value.set(m.shorts, m.knee, m.ankle, 0); u.uMidZ!.value = m.midZ; u.uRing!.value = ring; u.cAccent!.value.copy(c3(look.bootAccent ?? k.sleeve)); u.uWaist!.value = m.waist;
-  u.uPattern!.value = { wave: 0, rail: 1, keeper: 2, plain: 3 }[k.pattern];
+  u.uPattern!.value = { wave: 0, rail: 1, keeper: 2, plain: 3, terrace: 4, coal: 5, spot: 6, grid: 7 }[k.pattern];
   const sock = look.socks?.[0] ?? k.sock, opt4 = (v: THREE.Vector4, c?: RGB): void => { if (c) v.set(c[0], c[1], c[2], 1); else v.set(0, 0, 0, 0); };
   opt4(u.cArm!.value, look.captain ? [1, 0.82, 0.25] : undefined); opt4(u.cWrist!.value, look.bracelet); opt4(u.cGlove!.value, look.gloves); u.uHand!.value = m.hand;
   for (const [n, v] of Object.entries({ cShirt: k.shirt, cSleeve: k.sleeve, cTrim: k.trim, cCollar: k.collar, cShorts: k.shorts, cStripe: k.stripe, cSock: sock, cSock2: look.socks?.[1] ?? k.sock, cBand: k.sockBand, cBoot: look.boots, cSole: look.bootSole, cSkin: look.skin })) u[n]!.value.copy(c3(v));

@@ -10,6 +10,10 @@ import { Game, type Quality } from './game.ts';
 import type { Level, StopMode } from './sim/match/state.ts';
 import { InputHub, type KeyLayout } from './input/input.ts';
 import { CARD_PAD, GLYPH } from './match/ui.ts';
+import { CupScreen } from './cup/screen.ts';
+import { LADDER, RIVALS, type RivalId } from './data/squads.ts';
+import { VOICE } from './match/voices.ts';
+import { crest } from './ui/crest.ts';
 import { guide, type GuideDev } from './ui/guide.ts';
 import { $, Hud } from './ui/hud.ts';
 
@@ -38,7 +42,7 @@ async function boot(): Promise<void> {
   const relabel = () => { game.show.ui.use(input.device, glyphs()); if (!game.match) game.show.ui.role(true, false); };
   input.onDevice = relabel; input.device = touchy ? 'touch' : 'keys'; relabel();
   $('keys').textContent = touchy ? 'Cầm ngang máy, chơi bằng hai ngón cái' : 'Chơi bằng bàn phím hoặc tay cầm, xem Bảng nút trong phần tạm dừng';
-  start.textContent = 'ĐÁ TRẬN'; start.disabled = false; $('drill').classList.remove('hide');
+  start.textContent = 'GIẢI MÙA HÈ'; start.disabled = false; $('quick').classList.remove('hide'); $('drill').classList.remove('hide');
 
   const leaveTitle = () => {
     $('title').classList.add('gone'); setTimeout(() => $('title').classList.add('hide'), 400); $('hud').classList.remove('hide');
@@ -54,12 +58,24 @@ async function boot(): Promise<void> {
   const zoom = (v: string) => { game.rig.zoom = { near: 0.9, mid: 1.08, far: 1.34 }[v] ?? 1.08; }; zoom(store.get('zoom') ?? 'mid'); seg('zoom', store.get('zoom') ?? 'mid', (v) => { store.set('zoom', v); zoom(v); });
   $('push').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (game.match && game.mode === 'play') game.show.push(); });
   const kick = $<HTMLButtonElement>('kick');
-  const enter = async () => { kick.disabled = true; game.sound.unlock(); await game.startMatch(level, half, (k) => { kick.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; }, stops); kick.disabled = false; kick.textContent = 'RA SÂN'; $('setup').classList.add('hide'); $('rest').classList.add('hide'); leaveTitle(); };
-  start.addEventListener('click', () => { game.sound.unlock(); $('setup').classList.remove('hide'); }); kick.addEventListener('click', () => void enter());
+  // Đá nhanh thì tự chọn đối thủ; trong giải thì đối thủ và đội hình do vòng đấu quyết định
+  let foe = (store.get('foe') as RivalId | null) ?? 'gaxep', inCup = false; if (!LADDER.includes(foe)) foe = 'gaxep';
+  const foes = $('foes'), drawFoes = () => { foes.textContent = ''; for (const id of LADDER) { const b = document.createElement('button'); b.type = 'button'; b.className = id === foe ? 'on' : ''; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === foe)); b.innerHTML = `${crest(id, 26)}<b>${RIVALS[id].name}</b>`; b.addEventListener('click', () => { foe = id; store.set('foe', id); drawFoes(); }); foes.append(b); } $('setupT').textContent = `Gặp ${RIVALS[foe].name}`; $('foeA').textContent = VOICE[foe].about; }; drawFoes();
+  let busy = false;
+  const enter = async () => {
+    if (busy) return; busy = true; const go = inCup ? $<HTMLButtonElement>('cupGo') : kick, was = inCup ? 'VÀO TRẬN' : 'RA SÂN'; go.disabled = kick.disabled = true; game.sound.unlock();
+    await game.startMatch(inCup ? { level: cup.cup.level, half, stops, rival: cup.rival, ...cup.squads, golden: true } : { level, half, stops, rival: foe }, (k) => { go.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; });
+    busy = false; go.disabled = kick.disabled = false; go.textContent = was; $('setup').classList.add('hide'); $('rest').classList.add('hide'); cup.close(); leaveTitle();
+  };
+  const cup = new CupScreen({ read: () => store.get('cup'), write: (s) => store.set('cup', s), act: (id, say) => { game.sound.unlock(); game.act(id, say); }, sound: (w) => { game.sound.unlock(); if (w === 'ok') game.sound.sting(true); else if (w === 'no') game.sound.pop(0); else game.sound.card(); }, play: () => { inCup = true; void enter(); }, home: () => undefined, stage: (on) => { game.rig.lean = on ? 2.05 : 1.35; } }, level);
+  game.onResult = (m) => (inCup ? cup.finish(m) : null);
+  start.addEventListener('click', () => { game.sound.unlock(); cup.open(); }); $('quick').addEventListener('click', () => { game.sound.unlock(); $('setup').classList.remove('hide'); }); kick.addEventListener('click', () => { inCup = false; void enter(); });
   $('setup').addEventListener('click', (e) => { if (e.target === e.currentTarget && !kick.disabled) $('setup').classList.add('hide'); });
   $('drill').addEventListener('click', () => { leaveTitle(); game.start(); });
-  $('restGo').addEventListener('click', () => { game.sound.unlock(); $('rest').classList.add('hide'); if (game.show.go()) void enter(); }); $('restBack').addEventListener('click', toTitle);
-  $('quit').addEventListener('click', () => { open(false); if (game.match) toTitle(); else { game.toTitle(); toTitle(); } });
+  // Bảng kết quả: trong giải thì thắng là về thang đấu, thua là đá lại ngay; đá nhanh thì đá lại cùng đối thủ
+  const toCup = () => { toTitle(); cup.open(); };
+  $('restGo').addEventListener('click', () => { game.sound.unlock(); const T = game.match?.tally, won = !!T && T[0] > T[1]; if (!game.show.go()) { $('rest').classList.add('hide'); return; } if (inCup && won) toCup(); else { $('rest').classList.add('hide'); void enter(); } }); $('restBack').addEventListener('click', () => { if (inCup) toCup(); else toTitle(); });
+  $('quit').addEventListener('click', () => { open(false); if (game.match) { if (inCup) toCup(); else toTitle(); } else { game.toTitle(); toTitle(); } });
 
   // Bảng nút: mở từ màn chuẩn bị hoặc từ lúc tạm dừng
   let gdev: GuideDev = touchy ? 'touch' : 'keys'; const showGuide = () => { guide(gdev, input.layout, input.two, input.padBlocked); };
@@ -75,11 +91,11 @@ async function boot(): Promise<void> {
   input.onKey = (c) => { if (game.match && game.mode === 'play') { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(c); if (n >= 0) { const b = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (b && !b.disabled) game.show.ui.onPick(n); } if (['KeyJ', 'KeyK', 'KeyL', 'KeyI'].includes(c) || (input.layout === 'arrows' && ['KeyS', 'KeyD'].includes(c))) game.show.tap(); if (c === 'KeyZ') game.show.push(-1); if (c === 'KeyX') game.show.push(1); } if (c === 'KeyR') game.freshBall(); if (c === 'KeyF') $('fps').click(); if (c === 'Escape' || c === 'KeyP') { if (!$('guide').classList.contains('hide')) $('guide').classList.add('hide'); else if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) open(false); } };
 
   // Tay cầm: bốn nút mặt chọn thẻ, phím lên xuống chỉnh thế trận, Start tạm dừng, nút dưới cùng bấm nút lớn của bảng đang mở
-  const panels = ['guide', 'report', 'rest', 'setup', 'sheet', 'title'];
+  const panels = ['guide', 'report', 'rest', 'code', 'train', 'cup', 'setup', 'sheet', 'title'];
   input.onPad = (b) => {
     if (b === 9) { if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) { $('guide').classList.add('hide'); open(false); } return; }
     const top = panels.find((id) => !$(id).classList.contains('hide') && !$(id).classList.contains('gone'));
-    if (top) { if (b === 0) { const go = $(top).querySelector<HTMLButtonElement>('.big'); if (go && !go.disabled) go.click(); } else if (b === 1) { if (top === 'guide') $('guide').classList.add('hide'); else if (top === 'setup' && !kick.disabled) $('setup').classList.add('hide'); else if (top === 'sheet') open(false); } return; }
+    if (top) { if (b === 0) { const go = $(top).querySelector<HTMLButtonElement>('.big'); if (go && !go.disabled) go.click(); } else if (b === 1) { if (top === 'guide') $('guide').classList.add('hide'); else if (top === 'setup' && !kick.disabled) $('setup').classList.add('hide'); else if (top === 'sheet') open(false); else if (top === 'code') $('codeDone').click(); else if (top === 'train') $('trainDone').click(); else if (top === 'cup') $('cupBack').click(); } return; }
     if (!game.match || game.mode !== 'play') return; if (b === 12) game.show.push(1); if (b === 13) game.show.push(-1);
     const n = CARD_PAD.indexOf(b as 0 | 1 | 2 | 3); if (n >= 0) { const c = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (c && !c.disabled && performance.now() - game.show.ui.dealt > 380) game.show.ui.onPick(n); }
   };
@@ -107,7 +123,7 @@ async function boot(): Promise<void> {
   const fit = () => game.resize(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (game.mode === 'play') open(true); game.sound.pause(true); } });
   document.addEventListener('pointerup', () => { if (game.mode === 'play') game.sound.unlock(); });
-  for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('.card, button:not(#shoot):not(#pass)')) e.preventDefault(); }, { passive: false });
+  for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('.card, input, button:not(#shoot):not(#pass)')) e.preventDefault(); }, { passive: false });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 
   let shown = 0;

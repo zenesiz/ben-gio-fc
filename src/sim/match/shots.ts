@@ -62,15 +62,15 @@ function decide(m: Match, own: number): void {
   }
   S.end = end; S.t = 0; S.done = false; m.ev.push({ type: 'fire' });
   if (S.sc === 'fake') { S.stage = 'walk'; return; }
-  const sd = S.side, chip = S.sc === 'chip', rush = S.kc === 'rush', slow = S.sm === 'trechuyen', d = Math.hypot(gx - m.ball.x, m.ball.z);
-  if (end === 'goal') { S.aimZ = sd * lerp(2.1, 3.1, r()); S.aimY = chip ? 1.7 : S.sm === 'daumay' ? 0.9 : lerp(0.35, 2, r()); }
+  const sd = S.side, chip = S.sc === 'chip', rush = S.kc === 'rush', slow = S.sm === 'trechuyen', drop = S.sm === 'roitudo', low = S.sm === 'daumay' || S.sm === 'khoanda', d = Math.hypot(gx - m.ball.x, m.ball.z);
+  if (end === 'goal') { S.aimZ = sd * lerp(2.1, 3.1, r()); S.aimY = chip ? 1.7 : drop ? 1.2 : low ? 0.9 : lerp(0.35, 2, r()); }
   else if (end === 'save' || end === 'parry') { S.aimZ = clamp(S.keepZ + sd * (S.kc === 'stay' || rush ? 0.25 : lerp(1.2, 2.1, r())), -3.1, 3.1); S.aimY = S.kc === 'stay' ? 1.15 : lerp(0.5, 1.7, r()); }
   else if (end === 'post') { if (r() < 0.4) { S.aimY = GOAL.h + 0.1; S.aimZ = sd * r() * 2.6; } else { S.aimZ = sd * (GOAL.hw + 0.03); S.aimY = lerp(0.6, 1.8, r()); } }
   else if (end === 'wide') { if (r() < 0.55) { S.aimY = lerp(3.3, 5.5, r()); S.aimZ = sd * r() * 3; } else { S.aimZ = sd * lerp(4.7, 7, r()); S.aimY = lerp(0.3, 2, r()); } }
   else { S.blocker = S.blockers[0]!; const q = m.men[S.blocker]!; S.aimY = 0.9; S.aimZ = q.z; }
   if (S.live) { strike(m, S, p, g, end, d); return; }
-  const ax = end === 'block' ? m.men[S.blocker]!.x : gx, big = S.sm ? 34 : 27 + (S.mark === 'perfect' ? 4 : 0), speed = chip ? clamp(3.3 * Math.sqrt(d), 9, 19) : slow ? clamp(3.1 * Math.sqrt(d), 8.5, 17) : Math.max(big, 15 + d * 0.5);
-  p.kick = { type: 'shot', power: chip || slow ? 0.42 : 0.85, foot: p.foot, contact: 0.2, done: false, aimX: ax, aimY: S.aimY, aimZ: S.aimZ, onGoal: true, perfect: S.sm !== null || S.mark === 'perfect', dir: Math.atan2(gx - p.x, S.aimZ - p.z), speed, arc: chip || slow ? 0.85 : 0.6, curl: S.sm === 'giochuong' ? -sd * 62 * Math.sign(s) : S.sm === 'daumay' ? 0 : (p.foot === 'L' ? -1 : 1) * lerp(3, 16, clamp01(d / 30)), top: chip || slow ? -12 : 6 };
+  const ax = end === 'block' ? m.men[S.blocker]!.x : gx, big = S.sm ? 34 : 27 + (S.mark === 'perfect' ? 4 : 0), speed = drop ? clamp(3.95 * Math.sqrt(d), 13, 23) : chip ? clamp(3.3 * Math.sqrt(d), 9, 19) : slow ? clamp(3.1 * Math.sqrt(d), 8.5, 17) : Math.max(big, 15 + d * 0.5);
+  p.kick = { type: 'shot', power: chip || slow || drop ? 0.42 : 0.85, foot: p.foot, contact: 0.2, done: false, aimX: ax, aimY: S.aimY, aimZ: S.aimZ, onGoal: true, perfect: S.sm !== null || S.mark === 'perfect', dir: Math.atan2(gx - p.x, S.aimZ - p.z), speed, arc: drop ? 1.2 : chip || slow ? 0.85 : 0.6, curl: S.sm === 'giochuong' ? -sd * 62 * Math.sign(s) : low || drop ? 0 : S.sm === 'tradac' ? -sd * 30 * Math.sign(s) : (p.foot === 'L' ? -1 : 1) * lerp(3, 16, clamp01(d / 30)), top: drop ? 0 : chip || slow ? -12 : 6, ...(drop ? { high: true } : {}) };
   p.act = 'kick'; p.actT = 0; S.stage = 'fly'; S.eta = 9;
 }
 
@@ -152,7 +152,7 @@ function keeperMove(m: Match, S: NonNullable<Match['shot']>, g: Man, s: 1 | -1, 
   if (g.gag) return; const left = S.eta - S.flyT; g.speed = 0; if (S.open) return;
   if (S.live) g.z += clamp(S.aimZ * 0.4 - g.z, -1.5 * dt, 1.5 * dt); // nhích theo bóng trước khi đổ người
   if (S.kc === 'rush') { if (left < 0.3) startGag(g, S.end === 'goal' ? 'bum' : 'smother', S.end === 'goal' ? 1.7 : 1.2, 0, 0, S.side); return; }
-  const early = S.sm === 'trechuyen' && S.end === 'goal' ? 0.95 : 0.44;
+  const early = (S.sm === 'trechuyen' || S.sm === 'roitudo') && S.end === 'goal' ? 0.95 : 0.44;
   if (S.kc === 'stay') { if (S.end === 'goal' ? left < 0.12 : left < 0.22) startGag(g, S.end === 'goal' ? 'palm' : S.end === 'save' ? 'smother' : 'dive', S.end === 'goal' ? 1.6 : 1.1, 0, 0, S.side); return; }
   if (left < early) { const wrong = S.end === 'goal' && (S.sm !== null || m.rng() < 0.6), to = wrong ? -S.side * 1.7 : S.end === 'goal' ? S.side * 0.9 : clamp(S.aimZ - g.z, -2.2, 2.2) - Math.sign(S.aimZ - g.z) * 0.75; startGag(g, wrong ? 'early' : 'dive', 1.35, 0, to / 0.42, ((wrong ? -S.side : Math.sign(S.aimZ - g.z) || 1) * s) as 1 | -1); }
   void dt;

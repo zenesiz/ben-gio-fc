@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
 import type { Sound } from '../audio/audio.ts';
-import type { GagView } from '../character/gags.ts';
+import type { GagView, PoseId } from '../character/gags.ts';
 import type { Expr } from '../character/face.ts';
-import { ATK, CMD_NAME, DEF, KEEP, MOVES, PERSONA, SHOTS, type Cmd, type MoveId } from '../data/squads.ts';
+import { ATK, CMD_NAME, DEF, KEEP, MOVES, PERSONA, RIVALS, SHOTS, type Cmd, type MoveId, type RivalId, type Squad } from '../data/squads.ts';
 import type { CameraRig, Shot } from '../render/cameraRig.ts';
 import type { Emotes } from '../render/emotes.ts';
 import type { Fx } from '../render/fx.ts';
@@ -16,7 +16,9 @@ import { powerOf } from '../sim/match/human.ts';
 import { dirOf, goalDist, isGk, makeMatch, type Level, type Man, type Match, type MatchEvent, type ShotPlay, type StopMode } from '../sim/match/state.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { Hud } from '../ui/hud.ts';
-import { BRAG, CHAT, CHAT_FOE, LIVE_SAY, LOA, LOOSE, MOVE_SAY, OPENING, OUCH, pick, SHOT_SAY, TALK_HALF, TELL } from './lines.ts';
+import { BRAG, CHAT, LIVE_SAY, LOA, LOOSE, MOVE_SAY, OUCH, pick, SHOT_SAY, TELL } from './lines.ts';
+import { playStunt, windupStunt, type StuntKit } from './stunts.ts';
+import { FINALE, HALF_HOME, VOICE, type Voice } from './voices.ts';
 import type { Device } from '../input/input.ts';
 import { MatchUi, type CardSpec } from './ui.ts';
 
@@ -25,25 +27,32 @@ export interface Stagehand {
   rig: CameraRig; sound: Sound; fx: Fx; emotes: Emotes; props: PropBox; hud: Hud; size: { w: number; h: number };
   ball: THREE.Vector3; cineOn: () => boolean; touch: () => boolean;
   body: (id: number) => { x: number; y: number; z: number }; project: (x: number, y: number, z: number) => { x: number; y: number; on: boolean };
-  rumble: (k: number, ms: number) => void; device: () => Device; flash: (id: number, v: number) => void; freeze: (s: number) => void; streaks: (s: number) => void; heat: (v: number) => void; done: () => void;
+  rumble: (k: number, ms: number) => void; device: () => Device; flash: (id: number, v: number) => void; /** Bôi muội than lên mặt một cầu thủ trong vài giây. */ soot: (id: number, s: number) => void; freeze: (s: number) => void; streaks: (s: number) => void; heat: (v: number) => void;
+  /** Trận vừa kết thúc: người gọi ghi sổ giải đấu (nếu có) và cho biết bảng kết quả cần nói gì. */ done: (m: Match) => Wrap | null;
 }
+/** Lời bình trên bảng kết quả. `champion` thì diễn thêm màn nâng cúp trước khi hiện bảng. */
+export interface Wrap { title: string; go: string; back?: string; notes: [string, string][]; champion?: boolean }
+export interface Bill { level: Level; half: number; seed: number; stops: StopMode; rival: RivalId; home?: Squad; away?: Squad; golden?: boolean }
 interface Act { t: number; dur: number; run?: (t: number, k: number) => void; end?: () => void }
 type Line = [number, number, string];
 
-const FACE: Partial<Record<string, Expr>> = { bum: 'sad', bounce: 'sad', slip: 'shout', face: 'blink', flip: 'shout', spin: 'shout', split: 'shout', bonk: 'blink', dream: 'happy', read: 'happy', sleep: 'blink', tiptoe: 'sad', ticket: 'sad', shiver: 'shout', row: 'happy', bow: 'blink', pack: 'sad', palm: 'sad', slide: 'shout', clamp: 'focus', stand: 'happy', dive: 'shout', early: 'shout', smother: 'focus', joy: 'happy', nod: 'shout' };
+const FACE: Partial<Record<string, Expr>> = { bum: 'sad', bounce: 'sad', slip: 'shout', face: 'blink', flip: 'shout', spin: 'shout', split: 'shout', bonk: 'blink', dream: 'happy', read: 'happy', sleep: 'blink', tiptoe: 'sad', ticket: 'sad', shiver: 'shout', row: 'happy', bow: 'blink', pack: 'sad', palm: 'sad', slide: 'shout', clamp: 'focus', stand: 'happy', dive: 'shout', early: 'shout', smother: 'focus', joy: 'happy', nod: 'shout', sip: 'happy', cough: 'shout', pose: 'happy', count: 'focus', blind: 'blink', grope: 'sad', sign: 'happy', clap: 'happy' };
 
 /** Đạo diễn trận đấu: nghe sự kiện của lõi rồi lo góc máy, thoại, đạo cụ, âm thanh, thẻ lệnh. */
 export class MatchShow {
   m!: Match; readonly ui = new MatchUi(); private readonly st: Stagehand;
   private acts: Act[] = []; private talk: { list: Line[]; i: number; t: number; then: () => void } | null = null; private gagOf: (object | null)[] = []; private stage = ''; private tips = 0; private tipT = 0;
-  private cried = 0; private chatT = 6; private loaIn = 14; private wiped = false; private ended = false; private label = ''; private carried: MoveId | null = null;
-  constructor(st: Stagehand) { this.st = st; this.ui.onPick = (i) => { this.m.pick = i; this.st.sound.card(); }; try { this.tips = Number(localStorage.getItem('bengio.tips2') ?? 0); } catch { /* chế độ riêng tư */ } }
+  private cried = 0; private chatT = 6; private loaIn = 14; private wiped = false; private ended = false; private label = ''; private voice: Voice = VOICE.gaxep; private rival: RivalId = 'gaxep';
+  /** Dáng diễn của người tung chiêu, chồng lên động tác bình thường trong chốc lát. */ private part: { who: number; pose: PoseId; t: number; dur: number } | null = null; private readonly kit: StuntKit;
+  constructor(st: Stagehand) { this.st = st; this.kit = { m: () => this.m, props: st.props, sound: st.sound, fx: st.fx, emotes: st.emotes, rig: st.rig, ball: st.ball, body: st.body, head: this.head, toCam: (x, z) => this.toCam(x, z), during: (d, r, e, w) => this.during(d, r, e, w), later: (w, f) => this.later(w, f), hold: (i, w, d, y, z, o) => this.hold(i, w, d, y, z, o), role: (who, pose, dur) => { this.part = { who, pose, t: 0, dur }; }, flash: st.flash, soot: st.soot, shout: (id, v) => this.say(id, pick(MOVE_SAY[v].say), 1.6, 'yell') }; this.ui.onPick = (i) => { this.m.pick = i; this.st.sound.card(); }; try { this.tips = Number(localStorage.getItem('bengio.tips2') ?? 0); } catch { /* chế độ riêng tư */ } }
 
-  begin(level: Level, half: number, seed: number, stops: StopMode): Match {
-    const m = (this.m = makeMatch(seed, { level, halfLen: half, human: 0, stops })); this.acts = []; this.gagOf = m.men.map(() => null); this.stage = ''; this.ended = false; this.wiped = false; this.st.emotes.clear(); this.st.props.clear(); this.ui.open(true);
-    const list = OPENING[Math.floor(Math.random() * OPENING.length)]!; this.scene(list, () => { this.st.sound.whistle(1); kickoff(m, 0); this.st.rig.cut('play'); this.ui.loa(pick(LOA.start)); this.st.sound.loa(); }); this.st.rig.cut('talk'); return m;
+  begin(o: Bill): Match {
+    const m = (this.m = makeMatch(o.seed, { level: o.level, halfLen: o.half, human: 0, stops: o.stops, away: o.away ?? RIVALS[o.rival], ...(o.home ? { home: o.home } : {}), ...(o.golden ? { golden: true } : {}) })); this.acts = []; this.rival = o.rival; this.voice = VOICE[o.rival]; this.part = null; this.label = ''; this.ui.team(m.squads[1].short, o.rival); this.gagOf = m.men.map(() => null); this.stage = ''; this.ended = false; this.wiped = false; this.st.emotes.clear(); this.st.props.clear(); this.ui.open(true);
+    const list = this.one(this.voice.open); this.scene(list, () => { this.st.sound.whistle(1); kickoff(m, 0); this.st.rig.cut('play'); this.ui.loa(pick(LOA.start)); this.st.sound.loa(); }); this.st.rig.cut('talk'); return m;
   }
-  stop(): void { this.ui.open(false); this.acts = []; this.talk = null; this.st.emotes.clear(); this.st.props.clear(); this.st.hud.hint(''); }
+  stop(): void { this.st.rig.crown = 0; this.ui.open(false); this.acts = []; this.talk = null; this.st.emotes.clear(); this.st.props.clear(); this.st.hud.hint(''); }
+
+  private one<T>(a: readonly T[]): T { return a[Math.floor(Math.random() * a.length)]!; }
 
   // ---------- màn cà khịa ----------
   private scene(list: Line[], then: () => void): void {
@@ -87,7 +96,7 @@ export class MatchShow {
     if (D && D.user >= 0 && D.stage !== 'act') { if (p.id !== D.a && p.id !== D.d) return null; return p.side === D.user ? (p.id === D.a ? 'dribble' : 'clamp') : D.stage === 'choose' ? D.tell : null; }
     if (S && (S.stage === 'choose' || S.stage === 'wind')) { if (p.id !== S.by && p.id !== S.gk) return null; return p.side === S.user ? (p.id === S.by ? 'power' : 'dive') : S.stage === 'choose' ? S.tell : p.id === S.by ? 'power' : S.kc === 'move' ? 'dive' : S.kc; } return null;
   }
-  gag(p: Man, a: number): GagView | null { if (this.carried === 'cheodo' && this.m.duel?.a === p.id) return { id: 'row', t: 0.4 + this.m.duel.t, dur: 9, side: 1, seed: p.id }; if (!p.gag && p.trick && p.trick.id !== 'knock') return { id: p.trick.id, t: p.trick.t + a / 60, dur: p.trick.dur, side: p.trick.side, seed: p.id }; return p.gag ? { id: p.gag.id, t: p.gag.t + a / 60, dur: p.gag.dur, side: p.gag.side, seed: p.id } : null; }
+  gag(p: Man, a: number): GagView | null { const R = this.part; if (R && R.who === p.id && !p.gag && !(this.m.phase === 'play' && p.speed > 1.6)) return { id: R.pose, t: R.t + a / 60, dur: R.dur, side: 1, seed: p.id }; if (!p.gag && p.trick && p.trick.id !== 'knock') return { id: p.trick.id, t: p.trick.t + a / 60, dur: p.trick.dur, side: p.trick.side, seed: p.id }; return p.gag ? { id: p.gag.id, t: p.gag.t + a / 60, dur: p.gag.dur, side: p.gag.side, seed: p.id } : null; }
   mood(p: Man): Expr {
     if (p.gag) return p.gag.id === 'dream' && p.gag.t > p.gag.dur * 0.55 ? 'sad' : FACE[p.gag.id] ?? 'neutral'; const T = this.talk, D = this.m.duel, S = this.shot; if (p.wind > 0) return 'shout'; if (p.trick) return p.trick.win ? 'happy' : 'focus';
     if (T && T.i >= 0 && T.i < T.list.length) { const l = T.list[T.i]!; return l[0] * 11 + l[1] === p.id ? (l[2].startsWith('…') ? 'sad' : 'shout') : 'neutral'; }
@@ -97,7 +106,7 @@ export class MatchShow {
   // ---------- mỗi khung hình ----------
   update(dt: number, real: number): void {
     const m = this.m, ui = this.ui, { size } = this.st; if (this.talk) this.stepTalk(real);
-    for (const a of [...this.acts]) { a.t += dt; if (a.t < 0) continue; a.run?.(a.t, a.dur ? clamp01(a.t / a.dur) : 1); if (a.t >= a.dur) { this.acts.splice(this.acts.indexOf(a), 1); a.end?.(); } }
+    if (this.part && (this.part.t += dt) > this.part.dur) this.part = null; for (const a of [...this.acts]) { a.t += dt; if (a.t < 0) continue; a.run?.(a.t, a.dur ? clamp01(a.t / a.dur) : 1); if (a.t >= a.dur) { this.acts.splice(this.acts.indexOf(a), 1); a.end?.(); } }
     for (const p of m.men) if (this.gagOf[p.id] !== p.gag) { this.gagOf[p.id] = p.gag; if (p.gag) this.onGag(p); }
     this.panels(); this.camera(real); this.chatter(real); this.teach(real);
     ui.score(m.tally[0], m.tally[1], minuteOf(m)); const me = m.men[m.active]!, mv = anyMove(me, ['dribble', 'pass', 'guard', 'shot']); ui.spirit(m.spirit[0], mv?.cost ?? 40); ui.map(m, real);
@@ -120,7 +129,7 @@ export class MatchShow {
     if (key === 'swind' && S!.user >= 0) { const mine = m.men[S!.by]!.side === S!.user; ui.gauge(S!.tap >= 0 ? S!.tap : clamp01(S!.t / SHOT.wind), S!.tap >= 0 ? { perfect: 'CHUẨN!', good: 'ĐƯỢC!', miss: 'TRẬT…', none: '' }[S!.mark] : mine ? 'ĐÁ!' : 'BẮT!', S!.tap >= 0 ? '' : 'Chạm màn hình ở vùng xanh'); }
     else if (S && key.startsWith('s') && key !== 'schoose' && S!.t > 0.3) ui.gauge(null);
   }
-  private taunt(it: Man, tell: Cmd): void { const T = PERSONA[it.cap.persona]; this.ui.foe(`${it.cap.name.toUpperCase()} ${it.cap.num}`, T.tag, `Miệng nói: <u>${CMD_NAME[tell as Exclude<Cmd, 'move'>]}</u><br>Tính nó: ${T.hint}`); this.say(it.id, pick(TELL[tell as Exclude<Cmd, 'move'>]), 6); this.st.sound.pop(1); }
+  private taunt(it: Man, tell: Cmd): void { const T = PERSONA[it.cap.persona]; this.ui.foe(`${it.cap.name.toUpperCase()} ${it.cap.num}`, T.tag, `Miệng nói: <u>${CMD_NAME[tell as Exclude<Cmd, 'move'>]}</u><br>Tính nó: ${T.hint}`); const own = this.voice.tell[tell as Exclude<Cmd, 'move'>], all = TELL[tell as Exclude<Cmd, 'move'>]; this.say(it.id, pick(own && (this.rival !== 'gaxep' || Math.random() < 0.5) ? own : all), 6); this.st.sound.pop(1); }
   private deal(me: Man, list: readonly Cmd[], kinds: Parameters<typeof anyMove>[1], far = false): void { const v = anyMove(me, kinds), cards: CardSpec[] = list.map((cmd) => (far && cmd === 'fake' ? { cmd, lock: 'Xa quá, lại gần đã' } : { cmd })); cards.push({ cmd: 'move', move: v, ready: !!v && this.m.spirit[me.side] >= v.cost }); this.ui.cards(cards); }
 
   // ---------- góc máy ----------
@@ -159,9 +168,8 @@ export class MatchShow {
   react(ev: MatchEvent[]): void {
     const m = this.m, { sound: s, hud, emotes, fx } = this.st;
     for (const e of ev) switch (e.type) {
-      case 'whistle': s.whistle(e.why === 'full' ? 3 : e.why === 'half' ? 2 : 1); if (e.why === 'half' || e.why === 'full') this.interval(e.why); break;
+      case 'whistle': s.whistle(e.why === 'full' ? 3 : e.why === 'half' || e.why === 'extra' ? 2 : 1); if (e.why === 'half' || e.why === 'full' || e.why === 'extra') this.interval(e.why); break;
       case 'kickoff': this.gagOf.fill(null); for (const p of m.men) this.st.flash(p.id, 0); this.st.props.clear(); this.st.rig.cut('play'); hud.cine(false); break;
-      case 'pass': if (e.move) this.stunt(e.move, m.men[e.from]!, m.duel ? m.men[m.duel.d]! : null, m.men[e.to] ?? null); break;
       case 'gain': if (e.from === 'steal' && m.men[e.id]!.side === 0 && Math.random() < 0.3) this.loa(LOA.steal, false); break;
       case 'clash': this.clash(); break;
       case 'quick': { const w = e.win === 'loose' ? null : m.men[e.win === 'a' ? e.a : e.d]!, l = e.win === 'a' ? m.men[e.d]! : m.men[e.a]!; if (e.win !== 'loose') s.touch(0.8); if (Math.random() < 0.45) this.later(0.3, () => this.say(l.id, pick(OUCH[l.gag?.id ?? 'bum'] ?? LOOSE), 1.7, 'tiny')); if (w) emotes.pop('bang', this.head(l.id), 0.7, { size: 0.36 }); break; }
@@ -182,7 +190,8 @@ export class MatchShow {
       case 'tackle': this.tackled(e); break;
       case 'live': { const p = m.men[e.id]!; if (e.kind !== 'drive') hud.call({ curl: 'CỨA LÒNG!', chip: 'LỐP BÓNG!', head: 'ĐÁNH ĐẦU!', volley: 'VÔ LÊ!' }[e.kind], p.side === 0 ? 'gold' : 'coral', 'mini'); if (e.kind === 'head') { s.bonk(); emotes.pop('star', this.head(e.id), 0.6, { size: 0.5 }); this.later(0.5, () => this.say(e.id, pick(LIVE_SAY.head), 1.5, 'tiny')); if (Math.random() < 0.4) this.loa(LOA.head, false); } break; }
       case 'cry': { const p = m.men[e.id], now = performance.now(); if (p && now - this.cried > 5000) { this.cried = now; this.say(e.what === 'press' ? m.active : e.id, pick(LIVE_SAY[e.what]), 1.2, 'tiny'); s.pop(e.what === 'keeper' ? 0 : 2); } break; }
-      case 'push': if (e.side === 1 && e.v !== 0) this.loa(e.v > 0 ? LOA.foeUp : LOA.foeDown); break;
+      case 'push': if (e.side === 1 && e.v !== 0) this.loa(e.v > 0 ? this.voice.up : this.voice.down); break;
+      case 'form': if (e.side === 1) { hud.call('ĐỔI SƠ ĐỒ!', 'coral', 'mini'); if (this.voice.form) this.loa(this.voice.form); this.later(0.5, () => this.say(m.men[17]!.id, { '343': 'Phương án B! Dồn lên!', '541': 'Phương án C! Khóa sổ!', '433': 'Về phương án A!' }[e.form], 1.8)); } break;
       case 'duel': case 'shot': default: break;
     }
   }
@@ -203,7 +212,7 @@ export class MatchShow {
     const m = this.m, D = m.duel!, a = m.men[D.a]!, d = m.men[D.d]!, user = D.user >= 0, mine = D.user === d.side ? d : a, { sound: s, rig } = this.st;
     const name = (c: Cmd, v: MoveId | null) => (c === 'move' ? MOVES[v!].name : CMD_NAME[c]).toUpperCase(), my = mine === a ? name(D.ac!, D.am) : name(D.dc!, D.dm), its = mine === a ? name(D.dc!, D.dm) : name(D.ac!, D.am), won = D.win === 'loose' ? 0 : (D.win === 'a') === (mine === a) ? 1 : -1;
     if (user) { this.ui.versus(my, its, won); this.ui.quiet(); s.card(); }
-    if (D.am && MOVES[D.am].kind !== 'pass') this.stunt(D.am, a, d, null); if (D.dm) this.stunt(D.dm, d, a, null); if (!user) return;
+    if (D.am) this.stunt(D.am, a, d, D.mate >= 0 ? m.men[D.mate]! : null); if (D.dm) this.stunt(D.dm, d, a, null); if (!user) return;
     if (D.am || D.dm) { const v = (D.dm && (D.win === 'd' || !D.am) ? D.dm : D.am)!, who = v === D.am ? a : d; this.say(who.id, pick(MOVE_SAY[v].say), 1.7, 'yell'); }
     if (D.win === 'loose') this.later(0.35, () => { this.say(a.id, LOOSE[0]!, 1.2); this.say(d.id, LOOSE[1]!, 1.2); s.bonk(); rig.kick(0.4); });
     else { const w = D.win === 'a' ? a : d, l = w === a ? d : a, c = w === a ? D.ac! : D.dc!, v = w === a ? D.am : D.dm; this.later(0.55, () => this.say(l.id, pick(v ? MOVE_SAY[v].back : OUCH[l.gag?.id ?? 'bum'] ?? OUCH.bum!), 2.1)); if (c !== 'move') this.later(0.95, () => this.say(w.id, pick(BRAG[c as Exclude<Cmd, 'move'>]), 1.7)); this.later(0.3, () => { rig.kick(0.3); if (won) s.sting(won > 0); }); if (Math.random() < 0.34) this.later(1.3, () => this.loa(won > 0 ? LOA.win : LOA.lose, false)); }
@@ -227,6 +236,12 @@ export class MatchShow {
       case 'tiptoe': case 'bow': e.pop('sweat', h, 1.3, { dx: 0.22, size: 0.3 }); break;
       case 'ticket': e.pop('ask', h, 0.9, { dx: 0.1 }); e.pop('sweat', h, 1.2, { wait: 0.9, dx: 0.24, size: 0.3 }); break;
       case 'shiver': e.pop('bang', h, 0.8, { size: 0.5 }); e.pop('sweat', h, 1.4, { wait: 0.5, dx: 0.24, size: 0.3 }); break;
+      case 'sip': e.pop('heart', h, 1.1, { wait: 0.6, dx: 0.2, size: 0.3, sway: 0.2 }); at(0.9, () => s.slideUp(false, 0.3)); break;
+      case 'cough': for (let i = 0; i < 3; i++) at(0.25 + i * 0.62, () => { s.bonk(); fx.smoke(b().x + Math.sin(p.heading) * 0.4, 1.35, b().z + Math.cos(p.heading) * 0.4, 2, [0.3, 0.3, 0.34], { size: 0.45, wide: 0.08, rise: 0.4, life: 0.6 }); }); break;
+      case 'pose': e.pop('star', h, 1, { dx: 0.24, size: 0.36 }); e.pop('star', h, 1, { wait: 0.9, dx: -0.22, size: 0.36 }); break;
+      case 'count': e.pop('ask', h, 1, { dx: 0.2, size: 0.4 }); e.pop('dots', h, 1.2, { wait: 1.1, dx: 0.16, size: 0.38 }); break;
+      case 'blind': e.pop('swirl', h, 1.4, { size: 0.42 }); break; case 'grope': e.pop('ask', h, 1.1, { dx: 0.2, size: 0.44 }); e.pop('sweat', h, 1, { wait: 1, dx: -0.2, size: 0.3 }); break;
+      case 'sign': e.pop('heart', h, 1.1, { dx: 0.2, size: 0.32, sway: 0.2 }); break; case 'clap': for (let i = 0; i < 5; i++) at(0.2 + i * 0.36, () => s.touch(1)); e.pop('star', h, 1, { size: 0.4 }); break;
       case 'row': e.pop('note', h, 1.4, { dx: 0.22, sway: 0.15 }); break; case 'pack': e.pop('anger', h, 1.2, { dx: 0.22, size: 0.34 }); break;
       case 'palm': if (Math.random() < 0.5) e.pop('tear', h, 1.6, { dx: 0.16, dy: -0.2, size: 0.22 }); break;
       case 'slide': dust(5); s.touch(1); this.during(Math.min(0.9, g.dur), () => { if (Math.random() < 0.4) dust(1); }); break;
@@ -250,18 +265,18 @@ export class MatchShow {
     this.during(dur, (t, k) => { const q = this.st.props.get(id), p = this.m.men[who]!, b = this.st.body(who), s = Math.sin(p.heading), c = Math.cos(p.heading), f = Math.min(1, t / 0.14) * Math.min(1, (1 - k) * dur / 0.16), x = o.x ?? 0; const px = b.x + s * z + c * x, pz = b.z + c * z - s * x, [cx, cz] = this.toCam(px, pz); q.position.set(px, b.y + y, pz); q.rotation.set(o.tilt ?? 0, Math.atan2(cx * 0.8 + s * 0.4, cz * 0.8 + c * 0.4), 0.12, 'YXZ'); q.scale.setScalar(Math.max(0.01, f * (o.size ?? 1))); }, () => this.st.props.hide(id), o.wait ?? 0);
   }
   private windup(v: MoveId, p: Man): void {
-    const { props, sound: s, fx, rig, emotes } = this.st;
+    if (windupStunt(this.kit, v, p)) return; const { props, sound: s, fx, rig, emotes } = this.st;
     if (v === 'trongtruong') { const x = p.x - Math.sin(p.heading) * 0.2 + Math.cos(p.heading) * 1.15, z = p.z - Math.cos(p.heading) * 0.2 - Math.sin(p.heading) * 1.15; this.during(1.5, (t) => { const o = props.get('drum'); o.position.set(x, 0, z); o.rotation.y = p.heading; o.scale.setScalar(1 + 0.16 * Math.max(0, Math.sin(t * 18)) * Math.exp(-((t * 2.9) % 1) * 5)); }, () => props.hide('drum')); for (let i = 0; i < 3; i++) this.later(i * 0.33, () => { s.bigDrum(); rig.kick(0.4); fx.impact(x, 0.9, z, 0.3, true); }); for (const q of this.m.men) if (q.side !== p.side && !isGk(q) && goalDist(p) > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 16) emotes.pop('note', this.head(q.id), 1.5, { size: 0.36 }); }
     else if (v === 'giochuong') { s.gust(); this.during(1.6, () => this.leaves(p.x, p.z, 2)); } else if (v === 'daumay') { s.horn(); this.during(1.1, () => fx.dust(p.x - Math.sin(p.heading) * 0.4, p.z - Math.cos(p.heading) * 0.4, 1, 0, 0, 1.9)); } else if (v === 'trechuyen') s.bell(); else s.slideUp(true, 0.8);
   }
   private leaves(x: number, z: number, n: number): void { for (let i = 0; i < n; i++) this.st.fx.leaf(x + (Math.random() - 0.5) * 9, 0.4 + Math.random() * 2.6, z + (Math.random() - 0.5) * 7); }
 
   private stunt(v: MoveId, a: Man, d: Man | null, to: Man | null): void {
-    const { props, sound: s, fx, emotes, rig, ball } = this.st; void to;
-    switch (v) {
+    const { props, sound: s, fx, emotes, rig, ball } = this.st;
+    if (!playStunt(this.kit, v, a, d, to)) switch (v) {
       case 'vochuoi': { const x = d ? d.x : a.x, z = d ? d.z : a.z, x0 = a.x, z0 = a.z, fly = this.m.duel?.win === 'a'; s.pop(3); this.during(2.3, (t) => { const o = props.get('banana'), k = clamp01(t / 0.2), u = fly && t > 0.24 ? t - 0.24 : 0; o.scale.setScalar(1.25); o.position.set(lerp(x0, x, k), 0.02 + 0.9 * Math.sin(Math.PI * k) + Math.max(0, u * 6.4 - u * u * 6.6), lerp(z0, z, k)); o.rotation.set(u * 9, 0, u * 7); }, () => props.hide('banana')); break; }
       case 'bongma': s.slideUp(false, 1.1); emotes.pop('puff', this.head(a.id), 0.7, { size: 0.7, dy: -0.5 }); this.during(1.5, (_, k) => this.st.flash(a.id, 0.72 * (1 - smooth(0.75, 1, k)) * (0.85 + 0.15 * Math.sin(k * 60))), () => this.st.flash(a.id, 0)); break;
-      case 'cheodo': this.carried = 'cheodo'; s.splash(); this.during(1.12, (t) => { const o = props.get('boat'), b = this.st.body(a.id); o.position.set(b.x, 0.02 + 0.03 * Math.sin(t * 12), b.z); o.rotation.set(0.05 * Math.sin(t * 9), a.heading, 0.06 * Math.sin(t * 7), 'YXZ'); o.scale.setScalar(Math.min(1, t / 0.12)); if (Math.random() < 0.7) fx.dust(b.x + (Math.random() - 0.5), b.z + (Math.random() - 0.5), 1, 0, 0, 1.1); }, () => { props.hide('boat'); this.carried = null; }); break;
+      case 'cheodo': this.kit.role(a.id, 'row', 1.4); s.splash(); this.during(1.12, (t) => { const o = props.get('boat'), b = this.st.body(a.id); o.position.set(b.x, 0.02 + 0.03 * Math.sin(t * 12), b.z); o.rotation.set(0.05 * Math.sin(t * 9), a.heading, 0.06 * Math.sin(t * 7), 'YXZ'); o.scale.setScalar(Math.min(1, t / 0.12)); if (Math.random() < 0.7) fx.dust(b.x + (Math.random() - 0.5), b.z + (Math.random() - 0.5), 1, 0, 0, 1.1); }, () => { props.hide('boat'); this.part = null; }); break;
       case 'tausuot': s.horn(); this.during(1.2, () => { const b = this.st.body(a.id); fx.dust(b.x, b.z, 2, 0, 0, 2.1); }); break;
       case 'thutay': if (d) this.hold('letter', d.id, 2.6, 1.12, 0.34, { wait: 0.15, tilt: -0.7, size: 1.2 }); s.pop(4); break; case 'chuyentau': if (d) this.hold('ticket', d.id, 2.6, 1.12, 0.34, { wait: 0.15, tilt: -0.7, size: 1.3 }); s.bell(); break;
       case 'noinhieu': ['Rồi con mèo nó…', 'Xong bà ngoại tao…', 'Mà mày biết không…'].forEach((t, i) => this.later(0.7 + i * 0.6, () => this.say(a.id, t, 0.7, 'tiny'))); break;
@@ -280,7 +295,7 @@ export class MatchShow {
   // ---------- chuyện bên lề ----------
   private chatter(real: number): void {
     const m = this.m; if (m.phase !== 'play' || this.talk) return; this.chatT -= real; this.loaIn -= real;
-    if (this.chatT <= 0) { this.chatT = 7 + Math.random() * 8; const near = m.men.filter((p) => !p.gag && p.id !== m.active && p.id !== m.ball.owner && !isGk(p) && Math.hypot(p.x - m.ball.x, p.z - m.ball.z) < 15); if (near.length) { const p = near[Math.floor(Math.random() * near.length)]!; this.say(p.id, pick(p.side === 0 ? CHAT : CHAT_FOE), 2.3, 'tiny'); } }
+    if (this.chatT <= 0) { this.chatT = 7 + Math.random() * 8; const near = m.men.filter((p) => !p.gag && p.id !== m.active && p.id !== m.ball.owner && !isGk(p) && Math.hypot(p.x - m.ball.x, p.z - m.ball.z) < 15); if (near.length) { const p = near[Math.floor(Math.random() * near.length)]!; this.say(p.id, pick(p.side === 0 ? CHAT : this.voice.chat), 2.3, 'tiny'); } }
     if (this.loaIn <= 0) this.loa(LOA.idle, false);
   }
   /** Mỗi mẹo chỉ hiện trong trận đầu, đúng lúc cần dùng. */
@@ -293,12 +308,23 @@ export class MatchShow {
     else if (own === 1) { if (!tip(2, t ? 'Giữ ÁP SÁT để đuổi bóng, bấm ĐỔI để đổi người' : `Giữ ${g.pass} để áp sát, ${g.l1} để đổi người`)) if (!tip(6, t ? 'XOẠC để cướp bóng, trượt thì nằm sân. GỌI KÈM để kêu thêm một người' : `${g.lob} để xoạc, giữ ${g.shoot} để kêu thêm một người áp sát`)) tip(8, t ? 'Vuốt ở nửa phải màn hình để đổi sang người ở hướng đó' : 'Hất cần phải để đổi sang người ở hướng đó'); }
   }
 
-  private interval(why: 'half' | 'full'): void {
-    const m = this.m, ui = this.ui; ui.quiet(); this.loa(why === 'half' ? LOA.half : m.tally[0] > m.tally[1] ? LOA.fullWin : m.tally[0] < m.tally[1] ? LOA.fullLose : LOA.fullDraw); if (why === 'full') { this.ended = true; if (m.tally[0] > m.tally[1]) { this.st.sound.drums(); this.st.sound.roar(1, 2.5); this.st.heat(2); } }
-    this.label = why; setTimeout(() => { if (this.m !== m) return; ui.rest(why === 'half' ? 'Hết hiệp một' : m.tally[0] > m.tally[1] ? 'Bến Gió thắng!' : m.tally[0] < m.tally[1] ? 'Thua rồi, đá lại nha?' : 'Hòa nhau!', why === 'half' ? 'HIỆP HAI' : 'ĐÁ LẠI', m, why === 'full'); }, 1500);
+  private interval(why: 'half' | 'full' | 'extra'): void {
+    const m = this.m, ui = this.ui, us = m.tally[0], them = m.tally[1]; ui.quiet(); this.loa(why === 'half' ? LOA.half : why === 'extra' ? LOA.extra : us > them ? LOA.fullWin : us < them ? LOA.fullLose : LOA.fullDraw); this.label = why;
+    if (why !== 'full') { setTimeout(() => { if (this.m === m && this.label === why) ui.rest(why === 'half' ? 'Hết hiệp một' : 'Hòa! Ai ghi trước là thắng', why === 'half' ? 'HIỆP HAI' : 'HIỆP PHỤ', m, null, []); }, 1500); return; }
+    this.ended = true; const W = this.st.done(m); if (us > them) { this.st.sound.drums(); this.st.sound.roar(1, 2.5); this.st.heat(2); }
+    const board = () => { if (this.m !== m) return; ui.rest(W?.title ?? (us > them ? 'Bến Gió thắng!' : us < them ? 'Thua rồi, đá lại nha?' : 'Hòa nhau!'), W?.go ?? 'ĐÁ LẠI', m, W ? W.back ?? null : 'Về màn hình chính', W?.notes ?? []); };
+    // Hết trận thì hai đội bắt tay cà khịa thêm vài câu; vô địch thì có màn nâng cúp
+    setTimeout(() => { if (this.m !== m) return; if (us === them) { board(); return; } ui.wipe(); this.scene(us > them ? this.voice.won : this.voice.lost, () => { if (!W?.champion) { board(); return; } this.trophy(board); }); this.st.rig.cut('talk'); }, 2300);
   }
-  /** Bấm nút lớn trên bảng kết quả. Trả về true nếu cần đá trận mới. */
-  go(): boolean { if (this.ended) return true; if (this.label !== 'half') return false; this.label = ''; const m = this.m; this.scene(TALK_HALF[Math.floor(Math.random() * TALK_HALF.length)]!, () => { secondHalf(m); this.st.rig.cut('play'); this.loa(LOA.second); }); this.st.rig.cut('talk'); return false; }
+  /** Màn nâng Cúp Trái Dừa Vàng. */
+  private trophy(then: () => void): void {
+    const m = this.m, { props, fx, sound: s } = this.st; this.scene(FINALE, () => { this.part = null; this.st.rig.crown = 0; props.hide('cupGold'); then(); }); this.st.rig.crown = 1; this.st.rig.cut('talk'); s.sting(true); s.drums(); s.roar(1, 4); this.st.heat(3); this.kit.role(0, 'lift', 60);
+    this.during(60, (t) => { const o = props.get('cupGold'), b = this.st.body(0), h = m.men[0]!.heading; o.position.set(b.x + Math.sin(h) * 0.06, b.y + 1.98, b.z + Math.cos(h) * 0.06); o.rotation.y = t * 1.4; o.scale.setScalar(1.25); if (Math.random() < 0.12) fx.confetti((Math.random() - 0.5) * 6, -1.5, 3, Math.random() < 0.5 ? 0.3 : -0.3); }, () => props.hide('cupGold'));
+  }
+  /** Bấm nút lớn trên bảng kết quả. Trả về true nếu trận đã xong hẳn. */
+  go(): boolean { if (this.ended) return true; const why = this.label; if (why !== 'half' && why !== 'extra') return false; this.label = ''; const m = this.m, on = () => { secondHalf(m); this.st.rig.cut('play'); this.loa(why === 'half' ? LOA.second : LOA.third); }; if (why === 'extra') { on(); return false; } this.scene(this.one([...this.voice.half, this.one(HALF_HOME)]), on); this.st.rig.cut('talk'); return false; }
+  /** Bỏ qua màn đối đáp sau trận khi người chơi đã rời sân. */
+  get finished(): boolean { return this.ended; }
 }
 const LOW = new Set(['bum', 'bounce', 'face', 'slip', 'flip', 'split', 'slide', 'dive', 'early', 'smother']);
 const $foe = (on: boolean): void => { document.getElementById('foe')!.classList.toggle('on', on); };

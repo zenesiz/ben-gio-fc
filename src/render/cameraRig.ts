@@ -29,8 +29,12 @@ export class CameraRig {
   calm = false;
   /** Xa gần của góc máy trong trận: 1 là vừa. */
   zoom = 1;
+  /** Màn hình chính: đẩy Hải lệch sang phải bao nhiêu để chừa chỗ cho chữ và bảng. */
+  lean = 1.35; private leanNow = 1.35;
   /** Hai người trong khung hình đối mặt: a luôn ở bên trái. */
   readonly pair = { ax: 0, az: 0, bx: 1, bz: 0, act: 0 };
+  /** Màn nâng cúp: lùi ra và ngước lên để thấy trọn chiếc cúp trên đầu. */
+  crown = 0;
   /** Khung thành đang bị tấn công: +1 hoặc -1. */
   end: 1 | -1 = 1;
   /** Chỗ bóng sẽ tới trên vạch vôi, để góc quay cạnh khung thành ngắm đúng. */
@@ -47,8 +51,9 @@ export class CameraRig {
     const tall = clamp(2.1 / aspect, 0.9, 1.35);
     if (this.shot === 'title') {
       const a = Math.sin(this.t * 0.16) * 0.42 - 0.42;
-      P.set(i.px + Math.sin(a + 0.35) * 4.3, 1.12 + Math.sin(this.t * 0.23) * 0.1, i.pz + Math.cos(a + 0.35) * 4.3);
-      L.set(i.px - 0.95, 1.04, i.pz); fov = 36 * tall; rate = 2.5;
+      // Càng lệch nhiều (lúc mở bảng tập) thì lùi xa thêm chút, cho đủ chỗ bong bóng thoại và đạo cụ
+      this.leanNow += (this.lean - this.leanNow) * Math.min(1, dt * 7); const k = this.leanNow, h = a + 0.35, far = 4.3 + (k - 1.35) * 1.25;
+      P.set(i.px + Math.sin(h) * far, 1.12 + Math.sin(this.t * 0.23) * 0.1, i.pz + Math.cos(h) * far); L.set(i.px - Math.cos(h) * k, 1.04 + (k - 1.35) * 0.34, i.pz + Math.sin(h) * k); P.x -= Math.cos(h) * k * 0.12; P.z += Math.sin(h) * k * 0.12; fov = 36 * tall; rate = 6;
     } else if (this.shot === 'strike') {
       // Cận cảnh thấp, chếch trước mặt người sút
       const s = Math.sin(i.heading), c = Math.cos(i.heading), k = smooth(0, 0.6, this.t), f = lerp(2.8, 2.35, k), r = this.side * lerp(1.85, 1.4, k);
@@ -64,7 +69,7 @@ export class CameraRig {
       // Hai người ở hai mép khung hình, phía dưới chừa chỗ cho thẻ lệnh
       const p = this.pair, dx = p.bx - p.ax, dz = p.bz - p.az, d = Math.hypot(dx, dz) || 1, rx = dx / d, rz = dz / d, talk = this.shot === 'talk', cx = (p.ax + p.bx) / 2, cz = (p.az + p.bz) / 2, dist = (talk ? 4.4 : 5.15) + Math.max(0, d - 1.9) * 0.75 - 0.35 * smooth(0, 4, this.t) + 0.1 * p.act;
       // Vế phải của máy quay trùng hướng a → b nên máy đứng ở phía (-rz, rx)
-      P.set(cx - rz * dist, talk ? 1.35 : 1.45, cz + rx * dist); L.set(cx, talk ? 1.02 : lerp(0.56, 0.98, p.act), cz); fov = 38 * tall; rate = 7;
+      const up = talk ? this.crown : 0, far = dist + up * 1.5; P.set(cx - rz * far, talk ? 1.35 - up * 0.15 : 1.45, cz + rx * far); L.set(cx, talk ? 1.02 + up * 0.5 : lerp(0.56, 0.98, p.act), cz); fov = 38 * tall; rate = 7;
     } else if (this.shot === 'aim') {
       // Sau vai người sút, thấy trọn khung thành và thủ môn
       const gx = 52.5 * this.end, dx = gx - i.px, dz = -i.pz * 0.9, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; P.set(i.px - ux * 3.1 - uz * 0.95, 1.95, i.pz - uz * 3.1 + ux * 0.95); L.set(i.px + ux * 7, 0.72, i.pz + uz * 7); fov = 42 * tall; rate = 7;

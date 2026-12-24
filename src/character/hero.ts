@@ -64,5 +64,8 @@ export class Hero implements Actor {
     this.position.needsUpdate = true;
   }
 
-  dispose(): void { for (const g of this.lods) g.dispose(); for (const m of [this.body, this.outline, this.caster]) (m.material as THREE.Material).dispose(); }
+  dispose(): void { for (const g of this.lods) g.dispose(); for (const m of [this.body, this.outline, this.caster]) (m.material as THREE.Material).dispose(); this.u.uKit.value?.dispose(); }
+  /** Ma trận đưa vật gắn trên đầu (gốc là tâm đầu) ra thế giới, sau khi động tác của khung hình đã tính xong. */
+  crown(out: THREE.Matrix4): THREE.Matrix4 { const b = this.u.uBones.value, k = 48, c = this.u.uCrown.value; out.set(b[k]!, b[k + 1]!, b[k + 2]!, b[k + 3]!, b[k + 4]!, b[k + 5]!, b[k + 6]!, b[k + 7]!, b[k + 8]!, b[k + 9]!, b[k + 10]!, b[k + 11]!, 0, 0, 0, 1); T.makeTranslation(c.x, c.y, c.z); out.multiply(T); this.root.updateMatrix(); return out.premultiply(this.root.matrix); }
 }
+const T = new THREE.Matrix4();

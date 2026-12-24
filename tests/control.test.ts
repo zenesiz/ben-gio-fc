@@ -9,7 +9,7 @@ import { startSlide } from '../src/sim/match/skill.ts';
 import { makeMatch, type Man, type Match, type StopMode } from '../src/sim/match/state.ts';
 import type { Input } from '../src/sim/types.ts';
 import { makeWorld, stepWorld } from '../src/sim/world.ts';
-import { OPENING, TALK_HALF } from '../src/match/lines.ts';
+import { HALF_HOME, VOICE } from '../src/match/voices.ts';
 import { Bot } from '../tools/bot.ts';
 
 const dt = 1 / 60, IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
@@ -105,7 +105,7 @@ test('sân tập: mỗi hướng vuốt ra một động tác, giữ SÚT rồi 
 });
 
 test('mọi màn đối đáp đều có người Bến Gió và ít nhất hai người nói', () => {
-  for (const list of [...OPENING, ...TALK_HALF]) { assert.ok(list.some((l) => l[0] === 0)); assert.ok(new Set(list.map((l) => l[0] * 11 + l[1])).size >= 2); for (const l of list) assert.ok(l[1] >= 0 && l[1] < 11 && l[2].length > 0); }
+  for (const list of [...Object.values(VOICE).flatMap((v) => [...v.open, ...v.half, v.won, v.lost]), ...HALF_HOME]) { assert.ok(list.some((l) => l[0] === 0)); assert.ok(new Set(list.map((l) => l[0] * 11 + l[1])).size >= 2); for (const l of list) assert.ok(l[1] >= 0 && l[1] < 11 && l[2].length > 0); }
 });
 
 test('sân tập: bấm loạn cả nút mới vẫn không hỏng', () => {

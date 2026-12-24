@@ -10,17 +10,17 @@ import { quickDuel, startDuel, stepDuel } from './duel.ts';
 import { focus, human, strikeNow, sync } from './human.ts';
 import { canShoot, gkOf, startLive, startShot, stepShot } from './shots.ts';
 import { stepTackles, stepWind } from './skill.ts';
-import { cheer, dirOf, foe, goalDist, isGk, pace, startGag, type Man, type Match, type Phase, type Side } from './state.ts';
+import { cheer, dirOf, foe, goalDist, isGk, pace, post, startGag, type FormId, type Man, type Match, type Phase, type Side } from './state.ts';
 
 const IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
 /** Số pha dừng hình chọn thẻ tối đa mỗi hiệp: khoảng 12 giây một pha; quá ngưỡng thì giải quyết nhanh để trận không vụn. */
 export const maxStops = (m: Match): number => Math.round(m.halfLen / 12);
-export const minuteOf = (m: Match): number => Math.min(m.half === 1 ? 45 : 90, Math.floor((m.half - 1) * 45 + (m.clock / m.halfLen) * 45) + 1);
+export const minuteOf = (m: Match): number => Math.min(m.half === 1 ? 45 : m.half === 2 ? 90 : 120, Math.floor((m.half - 1) * 45 + (m.clock / m.halfLen) * (m.half === 3 ? 30 : 45)) + 1);
 
 /** Cả hai đội về vị trí, bóng giữa sân. */
 export function kickoff(m: Match, side: Side): void {
   for (const p of m.men) {
-    const s = dirOf(p.side), u = Math.min(p.cap.u * 0.86 - 4, -1.5); p.x = s * u; p.z = s * p.cap.w * 0.9; if (Math.hypot(p.x, p.z) < 9.4 && p.side !== side) p.x = -s * -9.6;
+    const s = dirOf(p.side), q = post(m, p), u = Math.min(q.u * 0.86 - 4, -1.5); p.x = s * u; p.z = s * q.w * 0.9; if (Math.hypot(p.x, p.z) < 9.4 && p.side !== side) p.x = -s * -9.6;
     p.heading = s > 0 ? Math.PI / 2 : -Math.PI / 2; p.speed = 0; p.gag = null; p.act = 'move'; p.kick = null; p.trick = null; p.tackle = null; p.wind = p.runT = 0; p.lockout = 0; p.held = 0; p.aiX = p.x; p.aiZ = p.z; p.aiIdle = true;
   }
   const s = dirOf(side), t = m.men[side * 11 + 10]!, a = m.men[side === 0 ? 0 : 19]!; t.x = -s * 0.5; t.z = 0; a.x = -s * 3.4; a.z = 4.4;
@@ -40,7 +40,7 @@ export function stepMatch(m: Match, input: Input, dt: number): void {
     case 'play': play(m, input, dt); break;
     case 'duel': stepDuel(m, dt); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
     case 'shot': stepShot(m, dt, (skip) => crowd(m, dt, skip)); goals(m); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
-    case 'goal': celebrate(m, dt); if (m.phaseT > 5) { if (over(m)) whistle(m); else kickoff(m, m.kickSide); } break;
+    case 'goal': celebrate(m, dt); if (m.phaseT > 5) { if (over(m) || m.half === 3) whistle(m); else kickoff(m, m.kickSide); } break;
     case 'dead': dead(m, dt); break;
   }
   if (m.phase === 'play' || m.phase === 'dead') dog(m, dt);
@@ -62,10 +62,12 @@ function tick(m: Match, p: Man, dt: number): void {
 const over = (m: Match): boolean => m.clock >= m.halfLen;
 function whistle(m: Match): void {
   if (m.half === 1) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'half' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.35); }
+  else if (m.golden && m.tally[0] === m.tally[1]) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'extra' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.25); }
   else { m.phase = 'full'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'full' }); }
   m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false;
 }
-export function secondHalf(m: Match): void { m.half = 2; m.clock = 0; m.stops = 0; m.stopAt = -9; kickoff(m, 1); }
+/** Vào hiệp kế tiếp: hiệp hai, hoặc hiệp phụ khi trận bắt buộc phân thắng bại mà đang hòa. Hiệp phụ thì khí thế hai bên đầy hơn cho dễ có bàn. */
+export function secondHalf(m: Match): void { const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { cheer(m, 0, 30); cheer(m, 1, 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
 
 function take(m: Match, p: Man): void {
   m.ball.owner = p.id; m.ball.live = true; m.ball.inNet = false; m.ballDir = Math.atan2(m.ball.x - p.x, m.ball.z - p.z); m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.freeT = 0; p.held = 0; p.lockout = 0; p.trapT = 0;
@@ -73,11 +75,11 @@ function take(m: Match, p: Man): void {
 
 // ---------- đang đá ----------
 function play(m: Match, input: Input, dt: number): void {
-  const b = m.ball; m.clock += dt; m.cool -= dt; m.slideCool -= dt; m.heat = Math.max(0, m.heat - 0.028 * dt); m.since += dt; if (b.owner >= 0 && m.men[b.owner]!.side !== m.ownSide) { m.ownSide = m.men[b.owner]!.side; m.since = 0; } m.freeT = b.owner < 0 ? m.freeT + dt : 0;
+  const b = m.ball; m.clock += dt; m.cool -= dt; m.slideCool -= dt; m.flair -= dt; m.heat = Math.max(0, m.heat - 0.028 * dt); m.since += dt; if (b.owner >= 0 && m.men[b.owner]!.side !== m.ownSide) { m.ownSide = m.men[b.owner]!.side; m.since = 0; } m.freeT = b.owner < 0 ? m.freeT + dt : 0;
   if (b.owner >= 0) m.stats[m.men[b.owner]!.side].poss += dt;
   if (over(m) && (m.clock > m.halfLen + 9 || Math.abs(b.x) < 26) && !m.wantShot) { whistle(m); return; }
   m.plan.t -= dt; if (m.plan.t <= 0) { m.plan.t = 0.12; plan(m); }
-  const led = m.human >= 0 && human(m, input, dt); if (at(m, 'shot')) return; lift(m);
+  const led = m.human >= 0 && human(m, input, dt); if (at(m, 'shot')) return; lift(m); reform(m);
   if (m.wantShot) { const p = m.men[m.wantShot - 1]!; m.wantShot = 0; if (b.owner === p.id && !p.gag && p.act !== 'kick') {
     // Máy sút vào khung thành của người chơi: tùy lựa chọn dừng hình mà cho bắt bằng thẻ hay để thủ môn tự lo
     if (m.human >= 0 && p.side !== m.human && (m.stopMode === 'off' || (m.stopMode === 'few' && goalDist(p) > 17))) aiShot(m, p); else startShot(m, p); return;
@@ -97,7 +99,16 @@ function aiShot(m: Match, p: Man): void {
 }
 /** Máy tự chỉnh thế trận: gần hết giờ mà thua thì dồn lên, đang thắng thì lùi về giữ. */
 function lift(m: Match): void {
-  if (m.human < 0) return; const s = foe(m.human as Side), late = m.half === 2 && m.clock > m.halfLen * 0.55, gap = m.tally[s] - m.tally[m.human as Side], v = late && m.level !== 'easy' ? (gap < 0 ? 1 : gap > 0 ? -1 : 0) : 0; if (v !== m.push[s]) { m.push[s] = v; m.ev.push({ type: 'push', side: s, v }); }
+  if (m.human < 0) return; const s = foe(m.human as Side), late = m.half === 2 && m.clock > m.halfLen * 0.55 && !m.squads[s].style.shift, gap = m.tally[s] - m.tally[m.human as Side], v = late && m.level !== 'easy' ? (gap < 0 ? 1 : gap > 0 ? -1 : 0) : 0; if (v !== m.push[s]) { m.push[s] = v; m.ev.push({ type: 'push', side: s, v }); }
+}
+
+/** Đội biết đổi sơ đồ: thua thì dồn ba hậu vệ, dẫn thì đóng năm hậu vệ, hòa thì xoay cho đối thủ rối. */
+function reform(m: Match): void {
+  for (const s of [0, 1] as const) {
+    if (!m.squads[s].style.shift) continue; const wait = Math.max(18, m.halfLen * 0.26); if (m.clock - m.formAt < wait) continue;
+    const gap = m.tally[s] - m.tally[foe(s)], now = m.form[s], want: FormId = gap < 0 ? '343' : gap > 0 ? '541' : now === '433' ? '343' : '433'; m.formAt = m.clock; if (want === now) continue;
+    m.form[s] = want; m.push[s] = want === '343' ? 0.6 : want === '541' ? -0.7 : 0; m.plan.t = 0; m.ev.push({ type: 'form', side: s, form: want });
+  }
 }
 
 /** Bước mọi cầu thủ do máy điều khiển. */

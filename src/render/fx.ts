@@ -92,6 +92,13 @@ void main() {
     for (let i = 0; i < n; i++) this.emit({ x: x + (Math.random() - 0.5) * 0.25, y: 0.08, z: z + (Math.random() - 0.5) * 0.25, vx: dx + (Math.random() - 0.5) * 0.8, vy: 0.35 + Math.random() * 0.5, vz: dz + (Math.random() - 0.5) * 0.8, drag: 3, max: 0.4 + Math.random() * 0.3, s0: 0.16 * size, s1: 0.62 * size, shape: 0, c: [0.95, 0.92, 0.76], a: 0.5 });
   }
 
+  /** Khói, sương, hơi nước: cụm mềm bay lên chậm, màu tùy chiêu. */
+  smoke(x: number, y: number, z: number, n: number, c: RGB, o: { size?: number; wide?: number; rise?: number; life?: number; a?: number } = {}): void {
+    const s = o.size ?? 1, w = o.wide ?? 0.5; for (let i = 0; i < n; i++) this.emit({ x: x + (Math.random() - 0.5) * w * 2, y: y + (Math.random() - 0.5) * w * 0.7, z: z + (Math.random() - 0.5) * w * 2, vx: (Math.random() - 0.5) * 0.7, vy: (o.rise ?? 0.6) * (0.5 + Math.random()), vz: (Math.random() - 0.5) * 0.7, drag: 1.4, max: (o.life ?? 0.9) * (0.7 + Math.random() * 0.6), s0: 0.28 * s, s1: 0.95 * s, shape: 0, c, a: o.a ?? 0.75 });
+  }
+  /** Tia lửa, mảnh vụn văng ra. */
+  spark(x: number, y: number, z: number, n: number, c: RGB, v = 4): void { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = v * (0.4 + Math.random() * 0.8); this.emit({ x, y, z, vx: Math.cos(a) * s, vy: 1.4 + Math.random() * v * 0.7, vz: Math.sin(a) * s, g: 11, drag: 0.8, max: 0.35 + Math.random() * 0.35, s0: 0.12, s1: 0.05, rot: a, vr: 14, shape: 3, c }); } }
+
   confetti(x: number, z: number, n: number, dir: number): void {
     const cols = ['#f2603c', '#ffc53a', '#1f9a98', '#fff6e6', '#5a8fd0'].map(hex);
     for (let i = 0; i < n; i++) this.emit({ x, y: 0.4, z, vx: dir * (2 + Math.random() * 5), vy: 5 + Math.random() * 6, vz: (Math.random() - 0.5) * 7, g: 5, drag: 1.1, max: 2.2 + Math.random() * 1.2, s0: 0.17, s1: 0.17, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 9, shape: 3, c: cols[i % cols.length]! });

@@ -76,10 +76,11 @@ const probe = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 };
  * Tìm góc bắn để bóng, sau khi chịu cản và xoáy, đi qua đúng điểm nhắm.
  * Bắn thử trong đầu vài lần rồi chỉnh góc theo sai số.
  */
-export function solveLaunch(b: Ball, tx: number, ty: number, tz: number, speed: number, side: number, top: number, maxPitch: number): Launch {
+export function solveLaunch(b: Ball, tx: number, ty: number, tz: number, speed: number, side: number, top: number, maxPitch: number, high = false): Launch {
   const dx = tx - b.x, dz = tz - b.z, dist = Math.hypot(dx, dz) || 1;
   const fx = dx / dist, fz = dz / dist;
-  let yaw = 0, pitch = clamp(Math.atan2(ty - b.y, dist) + (4.9 * dist) / (speed * speed), 0, maxPitch);
+  // Mỗi tốc độ có hai góc cùng tới đích: góc thấp đi thẳng, góc cao vọt lên trời rồi rơi xuống
+  let yaw = 0, pitch = high ? maxPitch - 0.02 : clamp(Math.atan2(ty - b.y, dist) + (4.9 * dist) / (speed * speed), 0, maxPitch);
   const out: Launch = { vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 };
   for (let i = 0; i < 9; i++) {
     const c = Math.cos(pitch) * speed, cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -97,7 +98,7 @@ export function solveLaunch(b: Ball, tx: number, ty: number, tz: number, speed: 
     }
     const lateral = (probe.x - b.x) * fz - (probe.z - b.z) * fx;
     yaw = clamp(yaw - lateral / dist, -0.6, 0.6);
-    pitch = clamp(pitch + ((ty - probe.y) / dist) * 0.9, 0.005, maxPitch);
+    pitch = high ? clamp(pitch - ((ty - probe.y) / dist) * 0.42, 0.8, maxPitch) : clamp(pitch + ((ty - probe.y) / dist) * 0.9, 0.005, maxPitch);
   }
   return out;
 }
@@ -110,7 +111,7 @@ export function launchKick(b: Ball, k: KickAction): Launch {
     if (k.onGoal) {
       const dist = Math.hypot(k.aimX - b.x, k.aimZ - b.z);
       const side = curl * lerp(6, 24, clamp(dist / 30, 0, 1)) * (k.perfect ? 1.4 : 1);
-      return solveLaunch(b, k.aimX, k.aimY, k.aimZ, speed, k.curl ?? side, k.top ?? (k.power > 0.6 ? 10 : -6), k.arc ?? lerp(0.03, 0.5, k.power));
+      return solveLaunch(b, k.aimX, k.aimY, k.aimZ, speed, k.curl ?? side, k.top ?? (k.power > 0.6 ? 10 : -6), k.arc ?? lerp(0.03, 0.5, k.power), k.high ?? false);
     }
     return solveLaunch(b, k.aimX, BALL_R, k.aimZ, speed * 0.85, curl * 8, -10, lerp(0.05, 0.62, k.power));
   }

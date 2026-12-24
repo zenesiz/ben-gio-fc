@@ -38,6 +38,7 @@ export const OUCH: Partial<Record<GagId, string[]>> = {
   bow: ['Dạ, em nộp bóng ạ!', 'Dạ em biết lỗi rồi thầy!'],
   pack: ['Bánh mì của tao! Không cho!', 'Hông! Còn có nửa ổ à!'],
   palm: ['Trời ơi là trời!', 'Tao nhắm mắt có một giây!'],
+  sip: ['Trà ngon… ủa tao đang làm gì?'], cough: ['Khụ khụ khụ!'], pose: ['Chụp đẹp chưa?'], count: ['Nhớ một… nhớ một…'], blind: ['Chói! Chói quá!'], grope: ['Có ai ở đây không?'], sign: ['Tên tao mấy chữ ta…'], clap: ['Hay! Hay quá! …Ủa?'],
 };
 
 /** Người thắng tự khen. */
@@ -73,6 +74,32 @@ export const MOVE_SAY: Record<MoveId, { call: string; say: string[]; back: strin
   trechuyen: { call: 'TRỄ CHUYẾN!', say: ['Bóng sẽ tới trễ mười lăm phút. Xin cảm ơn.'], back: ['Nó… nó chưa tới nữa hả?'] },
   daumay: { call: 'ĐẦU MÁY!', say: ['TU TU! Xình xịch, xình xịch!'], back: ['Ai cho tàu chạy vô sân!'] },
   barie: { call: 'HẠ BARIE!', say: ['Keng keng keng! Tàu sắp qua, cấm vượt!'], back: ['Lại kẹt tàu nữa trời!'] },
+  moitra: { call: 'MỜI TRÀ!', say: ['Mời bạn chén trà cho đỡ mệt ạ.'], back: ['Trà thơm ghê… ủa bóng đâu?', 'Uống xong mới nhớ ra đang đá banh!'] },
+  haiche: { call: 'HÁI CHÈ!', say: ['Một tôm hai lá… một trái bóng ạ.'], back: ['Nó hái luôn trái bóng của tao!', 'Ủa, nãy còn dưới chân mà?'] },
+  suongsom: { call: 'SƯƠNG SỚM!', say: ['Bạn đi cẩn thận, sương dày lắm ạ.'], back: ['Ai đó? Có ai ở đây không?', 'Tao thấy… tao không thấy gì hết!'] },
+  rottra: { call: 'RÓT TRÀ!', say: ['Rót một đường, không rơi một giọt ạ.'], back: ['Cho tao xin thêm miếng gừng.', 'Ngon… à mà khoan!'] },
+  tradac: { call: 'TRÀ ĐẶC!', say: ['Trà này uống xong thức tới sáng ạ.'], back: ['Mắt tao… không nhắm lại được!', 'Ba đêm rồi tao chưa ngủ!'] },
+  upnon: { call: 'ÚP NÓN!', say: ['Dạ nắng quá, để mình che bớt ạ.'], back: ['Cái nón gì mà to bằng cái nhà!'] },
+  xegoong: { call: 'XE GOÒNG!', say: ['Xuống dốc. Hết phanh.'], back: ['Ai để đường ray giữa sân vậy!', 'Tao vừa bị cái xe tông hả?'] },
+  khoithan: { call: 'KHÓI THAN!', say: ['Khói. Bịt mũi đi.'], back: ['Khụ khụ… ai nướng khoai vậy?', 'Khụ… mặt tao đen thui rồi!'] },
+  sapham: { call: 'SẬP HẦM!', say: ['Hầm sập. Đi đường khác.'], back: ['Có đèn cứu hộ không?!', 'Đang chạy tự nhiên hết đường!'] },
+  denmu: { call: 'ĐÈN MŨ!', say: ['Rọi nè. Thấy đường chưa?'], back: ['Tắt! Tắt đèn đi trời ơi!', 'Mắt tao toàn thấy đom đóm!'] },
+  xucthan: { call: 'XÚC THAN!', say: ['Một xẻng. Hây!'], back: ['Khụ! Than bay đầy đầu tao!'] },
+  khoanda: { call: 'KHOAN ĐÁ!', say: ['Bịt tai lại. KHOAN!'], back: ['Trái bóng nó đi xuyên qua tao!', 'Tay tao còn rung bần bật nè!'] },
+  cualo: { call: 'ĐÓNG CỬA LÒ!', say: ['Đóng cửa. Tan ca.'], back: ['Cửa hai tấn, sút sao nổi!'] },
+  thamdo: { call: 'THẢM ĐỎ!', say: ['Xin nhường lối, ngôi sao đi qua!'], back: ['Ủa sao tao cúi chào nó vậy?', 'Tại cái thảm đẹp quá…'] },
+  sankhau: { call: 'SÂN KHẤU XOAY!', say: ['Âm nhạc! Cho sân khấu xoay!'], back: ['Dừng! Cho tao xuống đĩa!', 'Tao thấy bốn thằng y chang nó!'] },
+  chuphinh: { call: 'CHỤP HÌNH!', say: ['Một, hai, ba… cười lên nào!'], back: ['Chụp lại! Tao nhắm mắt!', 'Hình đẹp không? …Bóng tao đâu?'] },
+  xinchuky: { call: 'XIN CHỮ KÝ!', say: ['Anh ơi cho em xin chữ ký!'], back: ['Lần đầu có người xin… ủa?', 'Ký tên… khoan, trả bóng đây!'] },
+  dovai: { call: 'ĐỔI VAI!', say: ['Diễn viên đóng thế, ra sân!'], back: ['Đóng thế mà diễn đạt ghê!'] },
+  phaogiay: { call: 'PHÁO GIẤY!', say: ['Màn cuối! Bắn pháo!'], back: ['Ba trái bóng! Tao bắt trái giữa!', 'Phụt… giấy màu dính đầy miệng!'] },
+  haman: { call: 'HẠ MÀN!', say: ['Hết vở! Mời khán giả ra về!'], back: ['Ê! Tao chưa diễn xong mà!'] },
+  compa: { call: 'COMPA!', say: ['Tâm ở đây, bán kính một mét.'], back: ['Nó vẽ vòng tròn quanh tao!'] },
+  giaitoan: { call: 'GIẢI TOÁN!', say: ['Bảy nhân tám cộng chín bằng mấy?'], back: ['Năm mươi sáu… nhớ một…', 'Khoan, cho mượn thêm ngón tay!'] },
+  suyt: { call: 'SUỴT!', say: ['Suỵt! Đây là thư viện.'], back: ['Dạ… em xin lỗi cô.', 'Tao thở cũng phải xin phép hả?'] },
+  thuocke: { call: 'THƯỚC KẺ!', say: ['Đường thẳng qua hai điểm. Xong.'], back: ['Thẳng tới mức tao phải đo lại!'] },
+  roitudo: { call: 'RƠI TỰ DO!', say: ['Bỏ qua sức cản không khí.'], back: ['Nó… nó còn ở trên đó hả?', 'Tao ngửa cổ mỏi luôn rồi!'] },
+  dapan: { call: 'BIẾT TRƯỚC ĐÁP ÁN!', say: ['Đáp án là góc trái. Mười điểm.'], back: ['Ai cho nó coi đề trước vậy!'] },
 };
 
 export const SHOT_SAY = {
@@ -103,7 +130,6 @@ export const CHAT = [
   'Chuyền tao! Tao trống nè!', 'Đói quá, sắp hết giờ chưa?', 'Ê, sau trận nước mía không?', 'Tao thấy mẹ tao trên khán đài!', 'Ai lấy chai nước của tao?', 'Chạy từ từ, tao xốc hông!', 'Mai kiểm tra Toán đó tụi bây!',
   'Dây giày ơi đừng tuột!', 'Hải âu nhìn tao hoài.', 'Đá xong ai chở tao về?',
 ];
-export const CHAT_FOE = ['Sân gì mà gió dữ vậy!', 'Tàu về lúc mấy giờ ta?', 'Biết vậy ở nhà ngủ trưa.', 'Đội trưởng, em muốn uống nước!', 'Nắng quá, da em đen hết!', 'Ở ga xép không có biển đẹp vầy.'];
 
 /** Loa phường Bến Gió: vừa tường thuật, vừa đọc tin vặt. */
 export const LOA = {
@@ -123,24 +149,13 @@ export const LOA = {
   win: ['Qua người rồi! Đối thủ đứng lại ngắm hoàng hôn luôn!', 'Lách như xe máy giờ tan tầm!'], lose: ['Mất bóng. Không sao, mất bóng chứ có mất dép đâu.', 'Bóng đổi chủ, không cần giấy tờ.'],
   steal: ['Cướp được bóng! Nhanh như giành miếng cuối!'], corner: ['Phạt góc. Mời các cháu cao xếp hàng trước.'],
   dogIn: ['Ấy! Con Vện! Ai mở cổng cho con Vện vậy?!'], dogGrab: ['Con Vện đang dẫn bóng! Kỹ thuật tốt nhất sân từ đầu trận!'], dogLost: ['Lấy lại được bóng rồi! Bóng hơi ướt, hai đội thông cảm.'], dogOut: ['Vện rời sân trong tiếng vỗ tay. Chú Tư, xích nó lại giùm!'],
+  extra: ['Hòa rồi! Hiệp phụ, ai ghi trước là thắng. Bà con khoan về, chè còn nóng!'], third: ['Hiệp phụ bắt đầu! Bàn thắng vàng! Loa hồi hộp quá, cho loa uống miếng nước!'],
   half: ['Hết hiệp một! Mời hai đội ra uống nước mía, nhớ tự trả tiền.'], fullWin: ['Hết trận! Bến Gió thắng! Tối nay cả trường ăn chè, chè bà Bảy!'], fullLose: ['Hết trận. Thua keo này ta bày keo khác, nhưng bài tập về nhà vẫn phải làm.'], fullDraw: ['Hết trận, hòa! Hai đội bắt tay, chia nhau bịch bánh tráng.'],
   behind: ['Xoạc từ phía sau! Trọng tài để quên thẻ ở tiệm tạp hóa, thôi bỏ qua.', 'Pha này đúng ra phải thổi. Còi đang bận thổi nước mía cho nguội.'],
-  up: ['Bến Gió dâng lên như nước triều!'], down: ['Bến Gió lùi về giữ nhà, nhớ khóa cửa sau!'], even: ['Bến Gió đá thong thả lại.'], foeUp: ['Ga Xép nối thêm toa, cả đoàn tàu kéo lên!'], foeDown: ['Ga Xép lùi hết về ga, đóng rào chắn!'],
+  up: ['Bến Gió dâng lên như nước triều!'], down: ['Bến Gió lùi về giữ nhà, nhớ khóa cửa sau!'], even: ['Bến Gió đá thong thả lại.'],
   head: ['Đánh đầu! Tiếng nghe như gõ dừa!'],
   tired: ['Có cháu thở bằng tai rồi. Đi bộ chút cho khỏe nha các cháu.'],
 };
-
-/** Màn cà khịa trước trận: [phe, câu]. Phe 0 là Bến Gió. */
-export const OPENING: [number, number, string][][] = [
-  [[1, 8, 'Tụi tao đi tàu ba tiếng xuống đây, không về tay không đâu!'], [0, 0, 'Tàu chạy ba tiếng, hay mày lên nhầm chuyến?'], [1, 8, '…Cả hai.']],
-  [[1, 10, 'Cú sút của tao mạnh như đầu tàu!'], [0, 10, 'Đầu tàu nhà mày hôm qua chết máy giữa đèo mà?'], [1, 10, '…Nó nghỉ mệt.']],
-  [[1, 5, 'Tao chạy nhanh nhất tỉnh!'], [0, 4, 'Vậy chạy ra cổng mua giùm ổ bánh mì đi.'], [1, 5, '…Có thêm trứng không?']],
-  [[0, 2, 'Hôm nay tao có chiến thuật mới, gồm bốn mươi hai bước, bước một…'], [1, 6, 'Khoan, để tao chép.'], [0, 0, 'Đừng chép! Tụi tao còn chưa hiểu bước một!']],
-];
-export const TALK_HALF: [number, number, string][][] = [
-  [[0, 4, 'Ai ăn bánh mì của tao?'], [0, 2, 'Tao đâu có biết… *nhồm nhoàm*'], [0, 0, 'Tập trung! Ra sân! Bánh mì tính sau!']],
-  [[1, 8, 'Hiệp hai tao mới đá thật nè.'], [0, 8, 'Hiệp một mày cũng nói hiệp hai vậy.'], [1, 8, '…Thì để dành.']],
-];
 
 const last = new Map<readonly string[], number>();
 /** Bốc ngẫu nhiên nhưng không lặp lại câu vừa nói. */

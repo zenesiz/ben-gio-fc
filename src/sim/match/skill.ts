@@ -26,8 +26,8 @@ export function doTrick(m: Match, p: Man, fx: number, fz: number, force: TrickId
   let win = false;
   if (q) {
     const slide = q.tackle !== null || q.wind > 0, edge = m.human === p.side ? -levelOf(m, q.side).edge * 0.8 : m.human === q.side ? levelOf(m, p.side).edge : 0;
-    const k = 0.52 + (rate(p, 'dri') - rate(q, 'def')) / 100 + (slide ? 0.32 : 0) + (q.speed > 5 ? 0.07 : 0) + (id === 'knock' ? -0.08 : id === 'drag' ? -0.03 : id === 'fake' ? 0.04 : 0) + edge - m.heat;
-    win = m.rng() < clamp(k, 0.12, 0.93); m.heat = Math.min(0.4, m.heat + 0.11); m.stats[p.side].duels++; m.stats[q.side].duels++;
+    const k = 0.52 + (rate(p, 'dri') - rate(q, 'def')) / 100 + (slide ? 0.32 : 0) + (q.speed > 5 ? 0.07 : 0) + (id === 'knock' ? -0.08 : id === 'drag' ? -0.03 : id === 'fake' ? 0.04 : 0) + edge - (m.human === q.side ? 0 : m.heat);
+    win = m.rng() < clamp(k, 0.12, 0.93); if (m.human !== q.side) m.heat = Math.min(0.4, m.heat + 0.11); m.stats[p.side].duels++; m.stats[q.side].duels++;
     if (win) {
       p.trick!.win = true; p.immune = Math.max(p.immune, 1.5); m.cool = Math.max(m.cool, levelOf(m, q.side).rest * 0.42); m.stats[p.side].won++; cheer(m, p.side, 6); cheer(m, q.side, 1);
       if (q.tackle) { q.tackle.hit = true; if (q.gag) q.gag.dur += 0.55; } else if (id === 'fake') { const h = q.heading; startGag(q, 'slide', 1.25, Math.sin(h) * 6, Math.cos(h) * 6, p.trick!.side); } else startGag(q, m.rng() < 0.55 ? 'spin' : 'bum', 1.3, 0, 0, p.trick!.side);
@@ -67,7 +67,7 @@ function loose(m: Match, d: Man, ux: number, uz: number, v: number): void {
 export function maybeWind(m: Match, p: Man, c: Man, dt: number): void {
   if (m.human !== c.side || m.slideCool > 0 || p.wind > 0 || p.gag || c.immune > 0 || c.trick || p.stam < 0.2) return; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 1.9 || d > 3.6) return;
   const hot = p.cap.persona === 'nong' ? 1 : p.cap.persona === 'nhat' ? 0.15 : 0.45, pace = m.level === 'hard' ? 1.5 : m.level === 'mid' ? 1.1 : 0.7, mode = m.stopMode === 'off' ? 2 : m.stopMode === 'few' ? 1.5 : 1;
-  if (m.rng() < hot * pace * mode * dt) { p.wind = m.level === 'hard' ? 0.34 : m.level === 'mid' ? 0.42 : 0.5; m.slideCool = 5 + m.rng() * 5; m.ev.push({ type: 'windup', id: p.id }); }
+  if (m.rng() < hot * pace * mode * m.squads[p.side].style.slide * dt) { p.wind = m.level === 'hard' ? 0.34 : m.level === 'mid' ? 0.42 : 0.5; m.slideCool = 5 + m.rng() * 5; m.ev.push({ type: 'windup', id: p.id }); }
 }
 export function stepWind(m: Match, p: Man, dt: number): void {
   if (p.wind <= 0) return; const b = m.ball, c = b.owner >= 0 ? m.men[b.owner]! : null; if (!c || c.side !== foe(p.side)) { p.wind = 0; return; }

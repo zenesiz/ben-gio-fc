@@ -1,5 +1,5 @@
 import type { Cap, Cmd, MoveId, Squad } from '../../data/squads.ts';
-import { SQUAD_BENGIO, SQUAD_GAXEP } from '../../data/squads.ts';
+import { FORMS, SQUAD_BENGIO, SQUAD_GAXEP } from '../../data/squads.ts';
 import { PITCH } from '../constants.ts';
 import { makeBall } from '../ball.ts';
 import { makePlayer } from '../player.ts';
@@ -18,6 +18,7 @@ export const foe = (s: Side): Side => (s === 0 ? 1 : 0);
 export type GagId =
   | 'bum' | 'face' | 'spin' | 'split' | 'flip' | 'bonk' | 'dream' | 'bounce' | 'slip'
   | 'read' | 'sleep' | 'tiptoe' | 'ticket' | 'shiver' | 'row' | 'bow' | 'pack' | 'palm'
+  | 'sip' | 'cough' | 'pose' | 'count' | 'blind' | 'grope' | 'sign' | 'clap'
   | 'slide' | 'clamp' | 'stand' | 'dive' | 'early' | 'smother' | 'joy' | 'nod';
 export interface Gag { id: GagId; t: number; dur: number; vx: number; vz: number; /** Bên đổ người hoặc chiều xoay. */ side: 1 | -1 }
 
@@ -76,7 +77,7 @@ export interface Want { key: KickKey; power: number; tap: boolean; mod: boolean;
 export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff'; side: Side; x: number; z: number; taker: number; t: number }
 
 export type MatchEvent =
-  | { type: 'whistle'; why: 'start' | 'half' | 'full' | 'out' }
+  | { type: 'whistle'; why: 'start' | 'half' | 'full' | 'out' | 'extra' }
   | { type: 'kickoff'; side: Side }
   | { type: 'pass'; from: number; to: number; lob: boolean; move: MoveId | null }
   | { type: 'gain'; id: number; from: 'free' | 'steal' }
@@ -96,9 +97,13 @@ export type MatchEvent =
   | { type: 'live'; id: number; kind: LiveKind }
   | { type: 'cry'; what: 'press' | 'keeper' | 'onetwo'; id: number }
   | { type: 'push'; side: Side; v: number }
+  | { type: 'form'; side: Side; form: FormId }
   | { type: 'dog'; what: 'enter' | 'grab' | 'lost' | 'leave' };
 
 export interface Stats { shots: number; duels: number; won: number; pass: number; good: number; saves: number; poss: number }
+
+/** Sơ đồ đang đá: 433 là chỗ đứng gốc trong đội hình, hai sơ đồ kia chỉ Đỉnh Tháp dùng. */
+export type FormId = '433' | '343' | '541';
 
 /** Con Vện: chú chó của chú Tư bánh mì, lâu lâu lẻn vào sân tha bóng. */
 export interface Dog { on: boolean; x: number; z: number; heading: number; speed: number; phase: number; has: boolean; t: number; due: number; gone: boolean }
@@ -108,7 +113,8 @@ export interface Match extends World {
   /** Bên nào do người thật điều khiển, -1 là máy đá với máy. */
   human: Side | -1;
   phase: Phase; phaseT: number;
-  half: 1 | 2; clock: number; halfLen: number;
+  /** Hiệp 3 là hiệp phụ bàn thắng vàng, chỉ có ở trận bắt buộc phân thắng bại. */
+  half: 1 | 2 | 3; golden: boolean; clock: number; halfLen: number;
   tally: [number, number]; stats: [Stats, Stats]; scorers: { name: string; side: Side; min: number }[];
   active: number; spirit: [number, number];
   duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog;
@@ -134,19 +140,22 @@ export interface Match extends World {
   since: number; ownSide: Side;
   /** Độ "nhờn" với động tác qua người, và thời gian nghỉ giữa hai cú xoạc của máy. */
   heat: number; slideCool: number; noAir: boolean;
+  /** Sơ đồ từng bên, lần đổi gần nhất, và thời gian nghỉ giữa hai lần máy tự biểu diễn động tác qua người. */
+  form: [FormId, FormId]; formAt: number; flair: number;
 }
 
 const stats = (): Stats => ({ shots: 0, duels: 0, won: 0, pass: 0, good: 0, saves: 0, poss: 0 });
 
-export function makeMatch(seed: number, opt: { level?: Level; halfLen?: number; human?: Side | -1; stops?: StopMode } = {}): Match {
-  const w = makeWorld(seed), squads: [Squad, Squad] = [SQUAD_BENGIO, SQUAD_GAXEP], men: Man[] = [];
+export interface MatchOpt { level?: Level; halfLen?: number; human?: Side | -1; stops?: StopMode; home?: Squad; away?: Squad; golden?: boolean }
+export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
+  const w = makeWorld(seed), squads: [Squad, Squad] = [opt.home ?? SQUAD_BENGIO, opt.away ?? SQUAD_GAXEP], men: Man[] = [];
   for (const side of [0, 1] as const) squads[side].men.forEach((cap, i) => {
     const s = dirOf(side), id = side * 11 + i;
     men.push({ ...makePlayer(id, side, s * Math.min(cap.u, -2), s * cap.w, side === 0 ? Math.PI / 2 : -Math.PI / 2, cap.id === 'hai' || w.rng() < 0.2 ? 'L' : 'R'), cap, side, gag: null, stam: 1, immune: 0, held: 0, aiFast: false, runT: 0, tackle: null, wind: 0, aiLag: w.rng() * 0.2, phase: w.rng() });
   });
   const m: Match = Object.assign(w, {
     men, squads, level: opt.level ?? 'mid', human: opt.human ?? 0,
-    phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2, clock: 0, halfLen: opt.halfLen ?? 180,
+    phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
     tally: [0, 0] as [number, number], stats: [stats(), stats()] as [Stats, Stats], scorers: [],
     active: 0, spirit: [30, 30] as [number, number], duel: null, shot: null, restart: null,
     dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
@@ -154,6 +163,7 @@ export function makeMatch(seed: number, opt: { level?: Level; halfLen?: number; 
     plan: { t: 0, path: [], chase: [-1, -1] as [number, number], press: [-1, -1] as [number, number], cover: [-1, -1] as [number, number], line: [-20, -20] as [number, number] },
     ev: [], kickSide: 0 as Side, restT: 0,
     stopMode: opt.stops ?? ('full' as StopMode), push: [0, 0] as [number, number], hold: { key: null, t: 0, mod: false, curl: false }, want: null, aim: null, call: false, rush: false, since: 9, ownSide: 0 as Side, heat: 0, slideCool: 4, noAir: false,
+    form: ['433', '433'] as [FormId, FormId], formAt: 0, flair: 5,
   });
   m.players = men; m.keeper.on = false; m.targets = []; Object.assign(m.ball, makeBall(0, 0)); m.ball.owner = -1;
   // Con Vện chỉ ra sân khoảng một phần ba số trận, vào lúc bất kỳ
@@ -167,4 +177,9 @@ export const isGk = (p: Man): boolean => p.cap.duty === 'GK';
 /** Khoảng cách tới tâm khung thành mà cầu thủ đang tấn công. */
 export const goalDist = (p: { x: number; z: number; side: Side }): number => Math.hypot(PITCH.hl * dirOf(p.side) - p.x, p.z);
 export const startGag = (p: Man, id: GagId, dur: number, vx = 0, vz = 0, side: 1 | -1 = 1): void => { p.gag = { id, t: 0, dur, vx, vz, side }; p.act = 'move'; p.kick = null; p.trick = null; p.tackle = null; p.wind = 0; };
-export const cheer = (m: Match, side: Side, n: number): void => { m.spirit[side] = Math.max(0, Math.min(100, m.spirit[side] + n)); };
+export const cheer = (m: Match, side: Side, n: number): void => { m.spirit[side] = Math.max(0, Math.min(100, m.spirit[side] + (n > 0 ? n * m.squads[side].style.spirit : n))); };
+/** Chỗ đứng gốc và vai trò của một cầu thủ theo sơ đồ đang đá. */
+export function post(m: Match, p: Man): { u: number; w: number; duty: Cap['duty'] } {
+  const f = m.form[p.side], c = p.cap, i = p.id % 11; if (f === '433' || c.duty === 'GK') return c;
+  const [u, w] = FORMS[f][i - 1]!; return { u, w, duty: u <= -28 ? 'DF' : c.duty === 'DF' && u > -15 ? 'MF' : c.duty };
+}

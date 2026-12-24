@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Bến Gió</title>
-<meta name="claude:search" content="Game bóng đá học đường 3D hài hước chơi trên trình duyệt, ưu tiên điện thoại cầm ngang. Đá trận 11 đấu 11 giữa trường Bến Gió và trường Ga Xép: chạy tự do, chạm trán thì dừng lại chọn lệnh, đối thủ nói khích có khi thật có khi xạo, tuyệt chiêu tấu hài, loa phường tường thuật. Có sân tập sút và công cụ đo độ mượt của máy.">
-<meta name="description" content="Game bóng đá học đường hài hước bên bến cảng: đá trận với trường Ga Xép.">
+<meta name="claude:search" content="Game bóng đá học đường 3D hài hước chơi trên trình duyệt, ưu tiên điện thoại cầm ngang. Đội trường Bến Gió dự Giải Mùa Hè gồm năm vòng gặp năm trường, mỗi trường một lối đá và một kiểu hài: chạy tự do, chạm trán thì dừng lại chọn lệnh, đối thủ nói khích có khi thật có khi xạo, tuyệt chiêu tấu hài, loa phường tường thuật. Có buổi tập nâng chỉ số, mở chiêu, mã lưu để chuyển máy, đá nhanh chọn đối thủ và sân tập sút.">
+<meta name="description" content="Game bóng đá học đường hài hước bên bến cảng: năm vòng Giải Mùa Hè, năm trường đối thủ, tuyệt chiêu tấu hài.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#17324d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -62,25 +62,52 @@
 
   <section id="title">
     <div class="logo"><em>Đội bóng trường</em><h1><span>BẾN</span><span>GIÓ</span></h1></div>
-    <div class="go"><button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button><button id="drill" class="big plain hide" type="button">SÂN TẬP</button></div>
+    <div class="go"><button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button><button id="quick" class="big plain hide" type="button">ĐÁ NHANH</button><button id="drill" class="big plain hide" type="button">SÂN TẬP</button></div>
     <p class="keys" id="keys"></p>
   </section>
 
   <section id="setup" class="hide" role="dialog" aria-modal="true" aria-label="Chuẩn bị trận đấu">
-    <div class="card">
-      <header><h2>Bến Gió gặp Ga Xép</h2><button id="kick" class="big" type="button">RA SÂN</button></header>
+    <div class="card wide">
+      <header><h2 id="setupT">Đá nhanh</h2><button class="line keysheet" type="button">Bảng nút</button><button id="kick" class="big" type="button">RA SÂN</button></header>
+      <div id="foes" role="radiogroup" aria-label="Chọn đối thủ"></div>
       <div class="cols">
         <div><h3>Độ khó</h3><div class="seg three" id="level"><button data-v="easy" type="button">Dễ</button><button data-v="mid" type="button">Vừa</button><button data-v="hard" type="button">Khó</button></div>
           <h3>Thời lượng</h3><div class="seg three" id="length"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div>
           <h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="stops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div>
-        <div class="how"><h3>Luật chạm trán</h3><ul id="rules"></ul><p>Trước mỗi pha, đối thủ khịa một câu. Đứa thật thà nói sao làm vậy, đứa ba xạo thì ngược lại.</p><button class="line keysheet" type="button">Xem bảng nút</button></div>
+        <div class="how"><p id="foeA" class="tip"></p><h3>Luật chạm trán</h3><ul id="rules"></ul><p>Đối thủ khịa trước mỗi pha: đứa thật thà nói sao làm vậy, đứa ba xạo thì ngược lại.</p></div>
       </div>
     </div>
   </section>
 
+  <section id="cup" class="hide" role="dialog" aria-modal="true" aria-label="Giải Mùa Hè">
+    <div class="card wide">
+      <header><div><h2 id="cupT">Giải Mùa Hè</h2><p id="cupS"></p></div><button id="cupGo" class="big" type="button">VÀO TRẬN</button></header>
+      <div class="cols">
+        <ol id="ladder"></ol>
+        <div id="next"><div class="who"><span id="nextC"></span><div><h3 id="nextT"></h3><p id="nextA"></p></div></div><p id="nextH" class="tip"></p>
+          <div class="seg three" id="cupLevel" role="radiogroup" aria-label="Độ khó"><button data-v="easy" type="button">Dễ</button><button data-v="mid" type="button">Vừa</button><button data-v="hard" type="button">Khó</button></div>
+          <div class="pair"><button id="toTrain" class="line" type="button">Buổi tập</button><button id="toCode" class="line" type="button">Mã lưu</button></div><button id="cupBack" class="line" type="button">Về màn hình chính</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="train" class="hide" role="dialog" aria-modal="true" aria-label="Buổi tập">
+    <div class="card"><header><div><h2>Buổi tập</h2><p>Còn <b id="pts">0</b> điểm tập</p></div><button id="trainDone" class="big" type="button">XONG</button></header>
+      <p id="trainLog" role="status"></p><div id="drills"></div><div id="lessons"></div></div>
+  </section>
+
+  <section id="code" class="hide" role="dialog" aria-modal="true" aria-label="Mã lưu">
+    <div class="card"><header><h2>Mã lưu</h2><button id="codeDone" class="big" type="button">XONG</button></header>
+      <p>Tiến trình tự lưu trên máy này. Muốn chơi tiếp ở máy khác thì chép mã dưới đây sang đó.</p>
+      <div class="codebox"><output id="codeNow"></output><button id="codeCopy" class="line" type="button">Chép mã</button></div>
+      <label for="codeIn">Dán mã từ máy khác</label>
+      <div class="codebox"><input id="codeIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"><button id="codeLoad" class="line" type="button">Nạp mã</button></div>
+      <p id="codeMsg" role="status"></p><button id="codeReset" class="line quiet" type="button">Chơi lại từ đầu</button></div>
+  </section>
+
   <section id="rest" class="hide" role="dialog" aria-modal="true" aria-label="Kết quả">
     <div class="card"><header><h2 id="restT">Hết hiệp một</h2><button id="restGo" class="big" type="button">HIỆP HAI</button></header>
-      <div class="final"><b>BẾN GIÓ</b><strong id="restS">0 – 0</strong><b>GA XÉP</b></div><p id="restG"></p><div id="restN"></div><button id="restBack" class="line" type="button">Về màn hình chính</button></div>
+      <div class="final"><b>BẾN GIÓ</b><strong id="restS">0 – 0</strong><b class="them">GA XÉP</b></div><p id="restG"></p><div id="restX" class="hide"></div><div id="restN"></div><button id="restBack" class="line" type="button">Về màn hình chính</button></div>
   </section>
 
   <section id="sheet" class="hide" role="dialog" aria-modal="true" aria-label="Tạm dừng">

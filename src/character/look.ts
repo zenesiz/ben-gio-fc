@@ -1,13 +1,14 @@
 import { hex, type RGB } from './loft.ts';
 import type { Build } from './rig.ts';
 import type { HairStyle } from './hair.ts';
+import { RIVALS, type RivalId } from '../data/squads.ts';
 
 export interface Kit {
   shirt: RGB; sleeve: RGB; trim: RGB; collar: RGB;
   shorts: RGB; stripe: RGB; sock: RGB; sockBand: RGB;
   number: string; numberEdge: string;
   /** Họa tiết thân áo vẽ lên ảnh. */
-  pattern: 'wave' | 'rail' | 'keeper' | 'plain';
+  pattern: 'wave' | 'rail' | 'keeper' | 'plain' | 'terrace' | 'coal' | 'spot' | 'grid';
   word: string;
 }
 
@@ -80,16 +81,34 @@ export const BENGIO: Look[] = [
 
 const pick = <T>(a: readonly T[], i: number): T => a[((i % a.length) + a.length) % a.length]!;
 
-/** Đối thủ chạy mẫu: ghép ngẫu nhiên có quy luật từ các mảnh sẵn có. */
-export function rivalLook(i: number): Look {
-  const keeper = i === 0;
-  const styles: HairStyle[] = ['buzz', 'crop', 'spiky', 'flat', 'bowl', 'curly', 'curtain', 'crop', 'ponytail', 'windswept', 'spiky'];
+const kit = (word: string, shirt: string, sleeve: string, trim: string, shorts: string, stripe: string, sock: string, band: string, number: string, edge: string, pattern: Kit['pattern'], collar = trim): Kit => ({ shirt: hex(shirt), sleeve: hex(sleeve), trim: hex(trim), collar: hex(collar), shorts: hex(shorts), stripe: hex(stripe), sock: hex(sock), sockBand: hex(band), number, numberEdge: edge, pattern, word });
+/** Áo của từng trường: [áo cầu thủ, áo thủ môn]. */
+export const KITS: Record<RivalId, [Kit, Kit]> = {
+  gaxep: [KIT_GAXEP, KIT_GAXEP_GK],
+  // Ruộng bậc thang: các dải cong xanh đậm nhạt
+  doiche: [kit('ĐỒI CHÈ', '#8ec063', '#3f7d4a', '#fff4d6', '#fff4d6', '#3f7d4a', '#3f7d4a', '#fff4d6', '#fffbe8', '#2c5b38', 'terrace'), kit('ĐỒI CHÈ', '#e59bb4', '#e59bb4', '#6b3350', '#6b3350', '#e59bb4', '#6b3350', '#e59bb4', '#6b3350', '#ffffff', 'keeper')],
+  // Than đen, vạch cảnh báo vàng ở gấu áo
+  mothan: [kit('MỎ THAN', '#3b4050', '#2a2d3a', '#ffb62e', '#2a2d3a', '#ffb62e', '#3b4050', '#ffb62e', '#ffcf5a', '#1b1d27', 'coal'), kit('MỎ THAN', '#ff8b4a', '#ff8b4a', '#2a2d3a', '#2a2d3a', '#ff8b4a', '#2a2d3a', '#ff8b4a', '#2a2d3a', '#fff1dc', 'keeper')],
+  // Tím sân khấu, chấm sáng như đèn rọi
+  anhden: [kit('ÁNH ĐÈN', '#7a3fb8', '#e2478a', '#ffd35a', '#fff6e6', '#e2478a', '#fff6e6', '#e2478a', '#ffe9a0', '#3f1c66', 'spot'), kit('ÁNH ĐÈN', '#f4f1fa', '#f4f1fa', '#e2478a', '#7a3fb8', '#ffd35a', '#7a3fb8', '#ffd35a', '#7a3fb8', '#ffffff', 'keeper')],
+  // Giấy kẻ ô, một đường lề đỏ
+  dinhthap: [kit('ĐỈNH THÁP', '#f3f8ff', '#2f63b0', '#2f4a78', '#2f4a78', '#f3f8ff', '#f3f8ff', '#2f63b0', '#2f4a78', '#ffffff', 'grid'), kit('ĐỈNH THÁP', '#4a4f63', '#4a4f63', '#9fe0d0', '#2c3042', '#9fe0d0', '#2c3042', '#9fe0d0', '#d8fff4', '#23263a', 'keeper')],
+};
+/** Bảng màu tóc, màu da, giày và nét riêng của từng trường. */
+const CAST: Record<RivalId, { hair: string[]; tip: string[]; skin: (keyof typeof SKIN)[]; boots: string[]; gloves: string; tall: number; wide: number }> = {
+  gaxep: { hair: ['#2a2430', '#5a3826', '#2a2430', '#6f6a75'], tip: ['#4a4356', '#7a5236', '#4b6b9a'], skin: ['mid', 'light', 'tan', 'mid', 'deep'], boots: ['#2b2d38', '#e8e8ee', '#d8432b'], gloves: '#f4f4f4', tall: 1, wide: 1 },
+  doiche: { hair: ['#2c3329', '#3a2f28', '#23302c'], tip: ['#4c6146', '#5e4c3c'], skin: ['light', 'mid', 'light', 'tan'], boots: ['#fff4d6', '#5a3826', '#8ec063'], gloves: '#fff4d6', tall: 0.98, wide: 0.95 },
+  mothan: { hair: ['#1f1d24', '#2a2430', '#26222a'], tip: ['#3a3642', '#4a4356'], skin: ['tan', 'deep', 'tan', 'mid'], boots: ['#2b2d38', '#6b4a34'], gloves: '#ffb62e', tall: 1.06, wide: 1.17 },
+  anhden: { hair: ['#f0d27a', '#e889b4', '#8fb4f0', '#e9e4f2', '#c98ae0', '#f3a86a'], tip: ['#fff0c0', '#ffd0e4', '#d8e8ff'], skin: ['light', 'mid', 'light'], boots: ['#ffd35a', '#ffffff', '#e2478a'], gloves: '#e2478a', tall: 1.02, wide: 0.95 },
+  dinhthap: { hair: ['#23283c', '#2a2430', '#32324a', '#4a3a34'], tip: ['#46507a', '#4a4356'], skin: ['light', 'mid', 'light', 'tan'], boots: ['#2f63b0', '#f3f8ff', '#2b2d38'], gloves: '#9fe0d0', tall: 1.01, wide: 0.98 },
+};
+
+/** Cầu thủ đối phương: số áo và tên lấy từ đội hình, dáng dấp ghép có quy luật từ bảng màu của trường đó. */
+export function rivalLook(i: number, team: RivalId = 'gaxep'): Look {
+  const keeper = i === 0, c = RIVALS[team].men[i]!, P = CAST[team], [out, gk] = KITS[team], styles: HairStyle[] = ['buzz', 'crop', 'spiky', 'flat', 'bowl', 'curly', 'curtain', 'crop', 'ponytail', 'windswept', 'spiky'];
   return {
-    ...base, id: `gx${i}`, name: '', number: [1, 2, 4, 5, 3, 7, 6, 8, 10, 11, 9][i]!,
-    build: { height: 0.95 + ((i * 37) % 17) / 100, width: 0.95 + ((i * 23) % 19) / 100, belly: 0, shoulders: 0.96 + ((i * 29) % 13) / 100 },
-    skin: pick([SKIN.mid, SKIN.light, SKIN.tan, SKIN.mid, SKIN.deep], i * 3), hair: styles[i]!,
-    hairColor: pick([HAIR.ink, HAIR.brown, HAIR.ink, HAIR.ash], i), hairTip: pick([hex('#4a4356'), hex('#7a5236'), hex('#4b6b9a')], i),
-    kit: keeper ? KIT_GAXEP_GK : KIT_GAXEP, ...(keeper ? { gloves: hex('#f4f4f4') } : {}),
-    boots: pick([hex('#2b2d38'), hex('#e8e8ee'), hex('#d8432b')], i),
+    ...base, id: `${team}${i}`, name: c.name, number: c.num,
+    build: { height: P.tall * (0.95 + ((i * 37) % 17) / 100) * (c.id === 'bup' ? 1.16 : 1), width: P.wide * (0.95 + ((i * 23) % 19) / 100), belly: team === 'mothan' && i % 3 === 1 ? 0.35 : 0, shoulders: P.wide * (0.96 + ((i * 29) % 13) / 100) },
+    skin: SKIN[pick(P.skin, i * 3)], hair: styles[i]!, hairColor: hex(pick(P.hair, i)), hairTip: hex(pick(P.tip, i)), kit: keeper ? gk : out, ...(keeper ? { gloves: hex(P.gloves) } : {}), boots: hex(pick(P.boots, i)), captain: c.num === 10,
   };
 }

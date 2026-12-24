@@ -32,7 +32,7 @@ export interface KickAction {
   /** Hướng thân người xoay về khi sút. */
   dir: number;
   /** Trong trận: tốc độ, độ xoáy và góc bốc tối đa định sẵn thay cho công thức sân tập. */
-  speed?: number; curl?: number; arc?: number; top?: number;
+  speed?: number; curl?: number; arc?: number; top?: number; /** Bắn vòng lên trời rồi rơi xuống thay vì đi thẳng. */ high?: boolean;
 }
 
 export interface Player {

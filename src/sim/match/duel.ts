@@ -6,6 +6,8 @@ import { aimPass, doPass, levelOf, passLine } from './ai.ts';
 import { cheer, dirOf, foe, goalDist, isGk, rate, startGag, type GagId, type Man, type Match, type Side } from './state.ts';
 
 export const DUEL = { meet: 0.32, choose: 5, act: 1.15 };
+/** Chiêu chuyền: chờ bấy nhiêu giây rồi bóng mới rời chân. */
+const SHOW = 0.8;
 
 export const moveOf = (m: Match, p: Man, kinds: MoveKind[]): Move | null => { for (const id of p.cap.moves) { const v = MOVES[id]; if (kinds.includes(v.kind) && m.spirit[p.side] >= v.cost) return v; } return null; };
 /** Tuyệt chiêu mà cầu thủ có, kể cả khi chưa đủ khí thế (để hiện thẻ mờ). */
@@ -87,10 +89,12 @@ function settle(m: Match, a: Man, d: Man): void {
 /** Người thắng làm gì thì người thua "diễn" theo đúng kiểu đó. */
 function loserGag(D: NonNullable<Match['duel']>): [GagId, number] {
   if (D.win === 'a') {
-    switch (D.am) { case 'vochuoi': return ['slip', 2.5]; case 'bongma': return ['shiver', 2.4]; case 'cheodo': return ['row', 2.4]; case 'tausuot': return ['spin', 2.3]; case 'thutay': case 'chuyentau': return ['read', 2.8]; }
+    switch (D.am) { case 'vochuoi': return ['slip', 2.5]; case 'bongma': return ['shiver', 2.4]; case 'cheodo': return ['row', 2.4]; case 'tausuot': return ['spin', 2.3]; case 'thutay': case 'chuyentau': return ['read', 2.8];
+      case 'suongsom': return ['grope', 2.6]; case 'rottra': return ['sip', 2.8]; case 'xegoong': return ['flip', 2]; case 'xucthan': return ['cough', 2.6]; case 'thamdo': return ['bow', 2.3]; case 'sankhau': case 'compa': return ['spin', 2.5]; case 'dovai': return ['clap', 2.6]; case 'thuocke': return ['count', 2.6]; }
     if (D.ac === 'meg') return ['split', 2.1]; if (D.ac === 'flick') return D.dc === 'slide' ? ['slide', 1.9] : ['bum', 1.9]; return D.dc === 'clamp' ? ['spin', 2] : D.dc === 'slide' ? ['slide', 1.8] : ['face', 2];
   }
-  switch (D.dm) { case 'noinhieu': return ['sleep', 2.8]; case 'cuacuon': return ['bounce', 2.3]; case 'xinmieng': return ['pack', 2.4]; case 'dungluat': return ['bow', 2.2]; case 'giuco': return ['tiptoe', 2.5]; case 'soatve': return ['ticket', 2.6]; }
+  switch (D.dm) { case 'noinhieu': return ['sleep', 2.8]; case 'cuacuon': return ['bounce', 2.3]; case 'xinmieng': return ['pack', 2.4]; case 'dungluat': return ['bow', 2.2]; case 'giuco': case 'suyt': return ['tiptoe', 2.5]; case 'soatve': return ['ticket', 2.6];
+    case 'moitra': return ['sip', 2.8]; case 'haiche': return ['dream', 2.5]; case 'khoithan': return ['cough', 2.6]; case 'sapham': return ['bounce', 2.3]; case 'denmu': return ['blind', 2.5]; case 'chuphinh': return ['pose', 2.7]; case 'xinchuky': return ['sign', 2.7]; case 'giaitoan': return ['count', 2.8]; }
   return D.dc === 'slide' ? ['flip', 1.9] : D.dc === 'clamp' ? ['dream', 2.4] : ['bounce', 1.9];
 }
 
@@ -101,11 +105,13 @@ function act(m: Match, a: Man, d: Man, dt: number): void {
   if (D.win === 'a') {
     const pass = D.am && MOVES[D.am].kind === 'pass';
     if (pass && D.mate >= 0) {
-      if (!D.fired) { D.fired = true; const [g, s] = loserGag(D); startGag(d, g, s, 0, 0, side); const q = m.men[D.mate]!; doPass(m, a, { ...passLine(m, a, q, false), open: 9 }, D.am); a.immune = 1; }
-      if (t < 0.42) { dribble(m, a, dt); return; } finish(m, a, d, a); return;
+      // Nạn nhân sập bẫy trước, bóng đi sau một nhịp để kịp thấy trò đùa
+      if (t <= dt * 1.5) { const [g, s] = loserGag(D); startGag(d, g, s + SHOW, 0, 0, side); }
+      if (!D.fired) { dribble(m, a, dt); if (t < SHOW) return; D.fired = true; doPass(m, a, { ...passLine(m, a, m.men[D.mate]!, false), open: 9 }, D.am); a.immune = 1; }
+      if (t < SHOW + 0.42) { dribble(m, a, dt); return; } finish(m, a, d, a); return;
     }
     // Lướt qua đối thủ theo một đường cong, riêng "bóng ma" thì đi thẳng xuyên người
-    const k = clamp01(t / T), f = 6.1 * (0.55 * k + 0.45 * k * k), lat = D.am === 'bongma' ? 0 : Math.sin(Math.PI * Math.min(1, k * 1.25)) * (D.ac === 'meg' || D.ac === 'flick' ? 0.85 : 1.15);
+    const k = clamp01(t / T), f = 6.1 * (0.55 * k + 0.45 * k * k), lat = D.am === 'bongma' || D.am === 'suongsom' || D.am === 'xegoong' ? 0 : Math.sin(Math.PI * Math.min(1, k * 1.25)) * (D.ac === 'meg' || D.ac === 'flick' ? 0.85 : 1.15);
     walk(a, clamp(D.ax + ux * f + nx * lat, -51.5, 51.5), clamp(D.az + uz * f + nz * lat, -33, 33), dt);
     if (D.ac === 'meg' || D.ac === 'flick') {
       // Bóng đi đường riêng: chui giữa hai chân hoặc vòng qua đầu, người chạy vòng đón lại
@@ -118,13 +124,13 @@ function act(m: Match, a: Man, d: Man, dt: number): void {
   if (D.win === 'd') {
     if (!D.fired) {
       if (D.dc === 'slide') { d.gag ??= { id: 'slide', t: 0, dur: 0.85, vx: -ux * 5.2, vz: -uz * 5.2, side }; } else if (D.dc !== 'move') d.gag ??= { id: D.dc === 'clamp' ? 'clamp' : 'stand', t: 0, dur: 0.95, vx: 0, vz: 0, side };
-      const go = D.dc === 'stand' || D.dm === 'cuacuon' ? 1.15 : 0.5; walk(a, D.ax + ux * go * smooth(0, 0.3, t) , D.az + uz * go * smooth(0, 0.3, t), dt); dribble(m, a, dt);
+      const go = D.dc === 'stand' || D.dm === 'cuacuon' || D.dm === 'sapham' ? 1.15 : 0.5; walk(a, D.ax + ux * go * smooth(0, 0.3, t) , D.az + uz * go * smooth(0, 0.3, t), dt); dribble(m, a, dt);
       if (t > 0.3) { D.fired = true; const [g, s] = loserGag(D), back = g === 'bounce' ? -6.4 : g === 'flip' ? 3.4 : g === 'dream' ? 5.4 : 0; startGag(a, g, s, ux * back, uz * back, side); b.owner = d.id; m.ballDir = d.heading; m.ev.push({ type: 'gain', id: d.id, from: 'steal' }); }
     } else {
       // Bóng lăn từ chân người thua sang người thắng
       const k = 1 - Math.exp(-16 * dt), hx = d.x + Math.sin(d.heading) * 0.5, hz = d.z + Math.cos(d.heading) * 0.5; b.x += (hx - b.x) * k; b.z += (hz - b.z) * k; b.y = lerp(b.y, BALL_R, k); b.vx = b.vz = b.vy = 0;
     }
-    if (t >= 1) { d.gag = null; finish(m, a, d, d); } return;
+    if (t >= (D.dm ? 1.85 : 1)) { d.gag = null; finish(m, a, d, d); } return;
   }
   // Hòa: hai cái trán gặp nhau, bóng nảy lên trời
   if (t < 0.24) { const k = smooth(0, 0.24, t) * 0.62; walk(a, D.ax + ux * k, D.az + uz * k, dt); walk(d, D.dx - ux * k, D.dz - uz * k, dt); d.heading = Math.atan2(-ux, -uz); a.heading = Math.atan2(ux, uz); dribble(m, a, dt); return; }
@@ -135,7 +141,7 @@ function act(m: Match, a: Man, d: Man, dt: number): void {
 function finish(m: Match, a: Man, d: Man, win: Man | null): void {
   const D = m.duel!; m.duel = null; m.phase = 'play'; m.phaseT = 0; m.cool = levelOf(m, foe(a.side)).rest * (win === a ? 0.42 + m.rng() * 0.3 : 0.75 + m.rng() * 0.6); m.freeT = 0;
   if (!win) { m.passTo = -1; return; }
-  const lose = win === a ? d : a; win.immune = D.am === 'bongma' ? 4 : 1.8; win.lockout = 0; win.held = 0.3; lose.lockout = Math.max(lose.lockout, 0.5); m.stats[win.side].won++; cheer(m, win.side, 7); cheer(m, lose.side, 2);
+  const lose = win === a ? d : a; win.immune = D.am === 'bongma' || D.am === 'suongsom' ? 3.6 : 1.8; win.lockout = 0; win.held = 0.3; lose.lockout = Math.max(lose.lockout, 0.5); m.stats[win.side].won++; cheer(m, win.side, 7); cheer(m, lose.side, 2);
   if (m.ball.owner === win.id) { m.passTo = -1; m.lastSide = win.side; m.lastBy = win.id; if (win.speed < 3) win.speed = 3; }
 }
 
