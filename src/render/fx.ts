@@ -167,5 +167,27 @@ void main() {
   }
 }
 
+/** Dấu trên cỏ báo cú chuyền đang giữ sẽ tới đâu: vòng tròn thở nhẹ và ba mũi tên chỉ hướng bóng tới. */
+export class AimMark {
+  readonly mesh: THREE.Mesh; private readonly u = { uT: { value: 0 }, uA: { value: 0 }, uC: { value: new THREE.Color(1, 0.8, 0.24) } }; private on = false;
+  constructor() {
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
+      vertexShader: `varying vec2 vP; void main() { vP = vec2(position.x, position.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: /* glsl */ `
+uniform float uT, uA; uniform vec3 uC; varying vec2 vP;
+float band(float x, float lo, float hi, float f) { return smoothstep(lo - f, lo + f, x) * (1. - smoothstep(hi - f, hi + f, x)); }
+void main() {
+  float r = length(vP), f = fwidth(r) + .008, R = 1.12 + .08 * sin(uT * 9.), ring = band(r, R - .2, R, f), core = 1. - smoothstep(.26 - f, .26 + f, r);
+  // Ba mũi tên chữ V chạy dần về phía vòng tròn
+  float s = -vP.y - 1.3, y = s + abs(vP.x) * .7, q = fract(y / .56 + uT * 2.4) * .56, arrow = step(0., s) * step(s, 1.7) * (1. - smoothstep(.42 - f, .42 + f, abs(vP.x))) * band(q, .08, .3, f) * (1. - s / 1.9);
+  float a = max(max(ring, core), arrow), edge = max(band(r, R - .27, R + .07, f), 1. - smoothstep(.34 - f, .34 + f, r));
+  vec4 c = vec4(mix(vec3(.13, .09, .17), uC, a), max(a, edge * .7) * uA); if (c.a < .02) discard; gl_FragColor = c;
+}` })); this.mesh.position.y = 0.03; this.mesh.renderOrder = 1; this.mesh.visible = false;
+  }
+  /** Hướng (dx, dz) là chiều bóng đang tới. */
+  set(p: { x: number; z: number } | null, dx = 1, dz = 0): void { if (p) { const k = this.on ? 0.35 : 1; this.mesh.position.x += (p.x - this.mesh.position.x) * k; this.mesh.position.z += (p.z - this.mesh.position.z) * k; this.mesh.rotation.y = Math.atan2(dx, dz); } this.on = p !== null; }
+  update(dt: number): void { this.u.uT.value += dt; this.u.uA.value += ((this.on ? 1 : 0) - this.u.uA.value) * Math.min(1, dt * 16); this.mesh.visible = this.u.uA.value > 0.03; }
+}
+
 /** Bia tập sút treo trong khung thành và thủ môn gỗ. */
 export { MAX as FX_MAX };

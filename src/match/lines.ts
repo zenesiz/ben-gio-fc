@@ -85,6 +85,20 @@ export const SHOT_SAY = {
   sad: ['Không sao, mới có chín mươi phút…', 'Ai canh nó vậy? …À, tao.'],
 };
 
+/** Câu thoại của các pha không dừng hình: ngắn, buột miệng. */
+export const LIVE_SAY = {
+  trick: ['Bên này nè… à, bên kia!', 'Ơ, mày đi đâu vậy?', 'Quẹo trái nha! Nói chơi thôi!', 'Chân tao còn không biết tao đi đâu mà!'],
+  fooled: ['Ủa, nó mới ở đây mà!', 'Trẹo lưng tao rồi!', 'Xoay xong quên mình là ai!'],
+  fake: ['Hù! Giỡn thôi!', 'Chưa sút mà, nằm chi vội?'],
+  slideWin: ['Cho mượn trái bóng nha!', 'Dọn đường, dọn đường!', 'Xanh lè cái quần, mà đáng!'],
+  slideMiss: ['Thắng không kịppp!', 'Xoạc lố bến rồi!', 'Có ai thấy trái bóng đâu không?'],
+  windup: ['Xoạc nè!', 'Tới luôn!', 'Coi chừng nha!'],
+  press: ['Kèm nó! Kèm nó!', 'Phụ tao một tay!', 'Hai đánh một, chột cũng què!'],
+  keeper: ['Để đó, tao ra!', 'Khoan, khóa cửa cái đã!'],
+  onetwo: ['Trả lại tao nha!', 'Cho mượn thôi, trả liền!'],
+  head: ['Đầu tao bằng gáo dừa khô!', 'Cô dặn phải dùng cái đầu mà!'],
+};
+
 export const CHAT = [
   'Chuyền tao! Tao trống nè!', 'Đói quá, sắp hết giờ chưa?', 'Ê, sau trận nước mía không?', 'Tao thấy mẹ tao trên khán đài!', 'Ai lấy chai nước của tao?', 'Chạy từ từ, tao xốc hông!', 'Mai kiểm tra Toán đó tụi bây!',
   'Dây giày ơi đừng tuột!', 'Hải âu nhìn tao hoài.', 'Đá xong ai chở tao về?',
@@ -110,6 +124,9 @@ export const LOA = {
   steal: ['Cướp được bóng! Nhanh như giành miếng cuối!'], corner: ['Phạt góc. Mời các cháu cao xếp hàng trước.'],
   dogIn: ['Ấy! Con Vện! Ai mở cổng cho con Vện vậy?!'], dogGrab: ['Con Vện đang dẫn bóng! Kỹ thuật tốt nhất sân từ đầu trận!'], dogLost: ['Lấy lại được bóng rồi! Bóng hơi ướt, hai đội thông cảm.'], dogOut: ['Vện rời sân trong tiếng vỗ tay. Chú Tư, xích nó lại giùm!'],
   half: ['Hết hiệp một! Mời hai đội ra uống nước mía, nhớ tự trả tiền.'], fullWin: ['Hết trận! Bến Gió thắng! Tối nay cả trường ăn chè, chè bà Bảy!'], fullLose: ['Hết trận. Thua keo này ta bày keo khác, nhưng bài tập về nhà vẫn phải làm.'], fullDraw: ['Hết trận, hòa! Hai đội bắt tay, chia nhau bịch bánh tráng.'],
+  behind: ['Xoạc từ phía sau! Trọng tài để quên thẻ ở tiệm tạp hóa, thôi bỏ qua.', 'Pha này đúng ra phải thổi. Còi đang bận thổi nước mía cho nguội.'],
+  up: ['Bến Gió dâng lên như nước triều!'], down: ['Bến Gió lùi về giữ nhà, nhớ khóa cửa sau!'], even: ['Bến Gió đá thong thả lại.'], foeUp: ['Ga Xép nối thêm toa, cả đoàn tàu kéo lên!'], foeDown: ['Ga Xép lùi hết về ga, đóng rào chắn!'],
+  head: ['Đánh đầu! Tiếng nghe như gõ dừa!'],
   tired: ['Có cháu thở bằng tai rồi. Đi bộ chút cho khỏe nha các cháu.'],
 };
 

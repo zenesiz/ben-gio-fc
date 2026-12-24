@@ -24,6 +24,7 @@
     <div id="board">
       <div class="names"><b class="us">BẾN GIÓ</b><span id="sc">0 – 0</span><b class="them">GA XÉP</b><i id="clock">1'</i></div>
       <div id="spirit"><span>KHÍ THẾ</span><u><i></i></u></div>
+      <button id="push" type="button" aria-label="Thế trận"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg><span>CÂN BẰNG</span></button>
     </div>
     <canvas id="radar" width="264" height="172" aria-hidden="true"></canvas>
     <div class="tags">
@@ -36,13 +37,18 @@
       <button id="menu" type="button" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" /></svg></button>
     </div>
     <div id="stick"><i></i><b id="knob"></b></div>
-    <div id="pass" class="btn"><span>CHUYỀN</span></div>
-    <div id="shoot" class="btn"><span>SÚT</span></div>
+    <div id="mods"></div>
+    <div id="keeper" class="btn"><span>THỦ MÔN</span><kbd></kbd></div>
+    <div id="through" class="btn"><span>CHỌC KHE</span><kbd></kbd></div>
+    <div id="lob" class="btn"><span>BỔNG</span><kbd></kbd></div>
+    <div id="pass" class="btn"><span>CHUYỀN</span><kbd></kbd></div>
+    <div id="shoot" class="btn"><span>SÚT</span><kbd></kbd></div>
     <div id="hint" role="status"></div>
     <pre id="meter"></pre>
   </div>
 
   <div id="tag"></div>
+  <div id="aim"></div>
   <div id="talk"></div>
   <div id="loa" role="status"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10H4z"/><path d="M17 9.5a4 4 0 0 1 0 5M19.5 7a7.5 7.5 0 0 1 0 10"/></svg><span></span></div>
   <div id="foe"><b></b><em></em><p></p></div>
@@ -65,8 +71,9 @@
       <header><h2>Bến Gió gặp Ga Xép</h2><button id="kick" class="big" type="button">RA SÂN</button></header>
       <div class="cols">
         <div><h3>Độ khó</h3><div class="seg three" id="level"><button data-v="easy" type="button">Dễ</button><button data-v="mid" type="button">Vừa</button><button data-v="hard" type="button">Khó</button></div>
-          <h3>Thời lượng</h3><div class="seg three" id="length"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div></div>
-        <div class="how"><h3>Luật chạm trán</h3><ul id="rules"></ul><p>Trước mỗi pha, đối thủ khịa một câu. Đứa thật thà nói sao làm vậy, đứa ba xạo thì ngược lại.</p></div>
+          <h3>Thời lượng</h3><div class="seg three" id="length"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div>
+          <h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="stops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div>
+        <div class="how"><h3>Luật chạm trán</h3><ul id="rules"></ul><p>Trước mỗi pha, đối thủ khịa một câu. Đứa thật thà nói sao làm vậy, đứa ba xạo thì ngược lại.</p><button class="line keysheet" type="button">Xem bảng nút</button></div>
       </div>
     </div>
   </section>
@@ -81,6 +88,7 @@
       <header><h2>Tạm dừng</h2><button id="close" class="big" type="button">CHƠI TIẾP</button></header>
       <div class="cols">
         <div class="opts">
+          <h3>Nút trên màn hình</h3><div class="seg two" id="padset"><button data-v="4" type="button">Đủ 4 nút</button><button data-v="2" type="button">Gọn 2 nút</button></div>
           <label><input type="checkbox" id="oCine" checked><span>Cảnh quay khi sút đẹp</span></label>
           <label class="drill"><input type="checkbox" id="oKeep" checked><span>Thủ môn gỗ</span></label>
           <label class="drill"><input type="checkbox" id="oCrowd"><span>22 cầu thủ chạy mẫu</span></label>
@@ -91,12 +99,20 @@
           <div class="seg" role="radiogroup" aria-label="Chất lượng hình">
             <button data-q="auto" type="button">Tự chỉnh</button><button data-q="high" type="button">Đẹp</button><button data-q="mid" type="button">Vừa</button><button data-q="low" type="button">Nhẹ</button>
           </div>
+          <div class="seg three" id="zoom" role="radiogroup" aria-label="Góc máy"><button data-v="near" type="button">Máy gần</button><button data-v="mid" type="button">Máy vừa</button><button data-v="far" type="button">Máy xa</button></div>
+          <button class="line keysheet" type="button">Bảng nút điều khiển</button>
           <button id="bench" class="line drill" type="button">Đo độ mượt (24 giây)</button>
           <button id="quit" class="line" type="button">Về màn hình chính</button>
           <p id="home"></p>
         </div>
       </div>
     </div>
+  </section>
+
+  <section id="guide" class="hide" role="dialog" aria-modal="true" aria-label="Bảng nút">
+    <div class="card"><header><h2>Bảng nút</h2><button id="guideDone" class="big" type="button">XONG</button></header>
+      <div class="seg three" id="gdev"><button data-v="touch" type="button">Cảm ứng</button><button data-v="keys" type="button">Bàn phím</button><button data-v="pad" type="button">Tay cầm</button></div>
+      <div id="glist"></div><div class="seg two hide" id="klay"><button data-v="wasd" type="button">Chạy bằng WASD</button><button data-v="arrows" type="button">Chạy bằng mũi tên</button></div><p id="gnote"></p></div>
   </section>
 
   <section id="report" class="hide" role="dialog" aria-modal="true" aria-label="Kết quả đo">

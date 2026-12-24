@@ -1,14 +1,16 @@
 import type { Cmd } from '../data/squads.ts';
 import type { GagId } from '../sim/match/state.ts';
 import { clamp01, lerp, smooth, TAU } from '../sim/math.ts';
-import { sample, LEAP } from './clips.ts';
+import { sample, LEAP, SHOT } from './clips.ts';
 import { newPose, P, type Pose, type PoseKey } from './pose.ts';
 import type { Rig } from './rig.ts';
 
 const D = Math.PI / 180;
 /** Chuyển động của cả thân người ngoài phần khớp xương: chúi, lật nghiêng, xoay, nhấc khỏi mặt đất. */
 export interface Lift { pitch: number; roll: number; yaw: number; y: number; z: number }
-export interface GagView { id: GagId; t: number; dur: number; side: number; seed: number }
+/** Các trò của lõi, cộng thêm động tác qua người chỉ để vẽ. */
+export type PoseId = GagId | 'step' | 'roul' | 'drag' | 'fake';
+export interface GagView { id: PoseId; t: number; dur: number; side: number; seed: number }
 
 let o: Pose = newPose(), w = 1;
 /** Đặt nhiều khớp một lúc: góc viết bằng độ, độ dài bằng mét. */
@@ -121,6 +123,24 @@ export function gagPose(rig: Rig, g: GagView, clock: number, out: Pose, l: Lift)
       const a = smooth(0, 0.16, t); w = a * end; set({ hy: 0.42 - rig.hipY, hz: -0.02, hp: 36, sp: 24, cp: 16, np: -26, Lx: 0.13, Ly: up + 0.02, Lz: -0.34, Lp: 70, Rx: 0.17, Ry: up, Rz: 0.2, Rp: 0, Lw: 46, La: 8, Le: 84, Lt: 34, Rw: 46, Ra: 8, Re: 84, Rt: 34 }); break;
     }
     case 'joy': w = smooth(0, 0.2, t) * end; joy(rig, g, clock, l); break;
+    // Lách ngang: đảo vai một bên, hông bật sang bên kia
+    case 'step': {
+      const a = Math.sin(Math.PI * clamp01(t / dur)), b = Math.sin(TAU * clamp01(t / dur)); w = a; l.roll = -side * 19 * D * a; set({ hy: -0.13, hx: side * 0.09 * a, hr: side * 14 * b, sr: -side * 16 * b, cr: -side * 10 * b, nyaw: -side * 26 * b, hp: 16, np: -14 }, 0.85); set({ Lw: 24, La: 56, Le: 46, Rw: 24, Ra: 56, Re: 46 }, 0.8); break;
+    }
+    // Xoay compa: quay trọn một vòng quanh trái bóng, hai tay dang giữ thăng bằng
+    case 'roul': {
+      const k = clamp01(t / dur), a = Math.sin(Math.PI * Math.min(1, k * 1.08)); w = smooth(0, 0.1, t) * smooth(dur, dur - 0.1, t); l.yaw = side * TAU * smooth(0, 1, k); l.y += 0.05 * a;
+      set({ hy: -0.1, hp: 8, sp: -4, np: -6, Lx: 0.08, Ly: up + 0.16 * a, Lz: 0.24 * a, Lp: 16, Rx: 0.1, Ry: up, Rz: -0.08, Rp: 30, Rb: 24 }, 0.9); arms(16, 66, 26); break;
+    }
+    // Kéo bóng quay lại: ngả người ra sau, gầm giày đè bóng
+    case 'drag': { const a = Math.sin(Math.PI * clamp01(t / dur)); w = a; l.pitch = -9 * D * a; set({ hy: -0.12, hp: -6, sp: 6, np: 16, Lx: 0.08, Ly: up + 0.17, Lz: 0.36, Lp: -14, Rx: 0.12, Ry: up, Rz: -0.1 }, 0.9); arms(-8, 48, 40); break; }
+    // Vờ sút: vung chân thật cao rồi hãm lại, đá vào không khí
+    case 'fake': { const k = clamp01(t / dur), a = Math.sin(Math.PI * k); w = a; sample(SHOT, lerp(-0.2, -0.05, smooth(0, 0.75, k)), o); o[P.Ly]! += up - 0.085; o[P.Ry]! += up - 0.085; break; }
+    // Đánh đầu: bật nhảy, ưỡn ra sau rồi gật mạnh
+    case 'nod': {
+      const snap = smooth(0.02, 0.13, t), rise = smooth(0, 0.08, t); w = rise * end; l.y += Math.sin(Math.PI * clamp01((t + 0.2) / 0.62)) * 0.46;
+      set({ hp: lerp(-10, 24, snap), sp: lerp(-16, 20, snap), cp: lerp(-12, 14, snap), np: lerp(-30, 26, snap), Lx: 0.13, Ly: up + 0.1, Lz: -0.26, Lp: 50, Rx: 0.13, Ry: up + 0.06, Rz: -0.16, Rp: 46 }); arms(lerp(70, 10, snap), 52, 60); break;
+    }
   }
   return w;
 }

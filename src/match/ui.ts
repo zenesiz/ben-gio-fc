@@ -1,6 +1,8 @@
 import { BEATS, CMD_NAME, type Cmd, type Move } from '../data/squads.ts';
 import { SHOT } from '../sim/match/shots.ts';
-import type { Match } from '../sim/match/state.ts';
+import type { KickKey, Match } from '../sim/match/state.ts';
+import type { Device } from '../input/input.ts';
+import { SWEET } from '../sim/shot.ts';
 import { PITCH } from '../sim/constants.ts';
 import { $ } from '../ui/hud.ts';
 
@@ -12,24 +14,61 @@ const ICON: Record<Real | 'move', string> = {
   power: 'M4 28L32 12M22 9l11 2-4 11M4 18l8-4M10 34l9-5', chip: 'M5 31C10 3 27 5 32 25M26 20l6 7 5-8M5 35h30', fake: 'M5 20h7M16 20h5M25 20h3M27 12l8 8-8 8M10 8l6 6M16 8l-6 6',
   dive: 'M5 33L26 14M26 14l8-1M26 14l1-9M10 34l3-8M31 27a4 4 0 1 0 .1 0', stay: 'M15 9v22M25 9v22', rush: 'M6 10l10 10L6 30M20 10l10 10-10 10', move: 'M20 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z',
 };
+type Btn = 'pass' | 'shoot' | 'through' | 'lob' | 'keeper';
+/** Nhãn nút theo tình huống. Chạm và bàn phím, tay cầm chia việc khác nhau một chút khi mất bóng. */
+const LABEL: Record<'att' | 'touch' | 'keys', Record<Btn, string>> = {
+  att: { pass: 'CHUYỀN', shoot: 'SÚT', through: 'CHỌC\nKHE', lob: 'BỔNG', keeper: '' },
+  touch: { pass: 'ÁP SÁT', shoot: 'ĐỔI', through: 'GỌI\nKÈM', lob: 'XOẠC', keeper: 'THỦ\nMÔN' },
+  keys: { pass: 'ÁP SÁT', shoot: 'GỌI\nKÈM', through: 'THỦ\nMÔN', lob: 'XOẠC', keeper: 'ĐỔI' },
+};
+export const GLYPH: Record<Exclude<Device, 'touch'>, Record<Btn | 'l1' | 'r2', string>> = {
+  keys: { pass: 'J', shoot: 'K', through: 'I', lob: 'L', keeper: 'Q', l1: 'Q', r2: 'E' },
+  xbox: { pass: 'A', shoot: 'X', through: 'Y', lob: 'B', keeper: 'LB', l1: 'LB', r2: 'RT' },
+  ps: { pass: '✕', shoot: '□', through: '△', lob: '○', keeper: 'L1', l1: 'L1', r2: 'R2' },
+};
+/** Bốn thẻ xếp từ trái sang phải ứng với bốn nút mặt của tay cầm. */
+export const CARD_PAD = [2, 0, 1, 3] as const;
 export interface CardSpec { cmd: Cmd; move?: Move | null; ready?: boolean; lock?: string }
 interface Bubble { el: HTMLElement; at: () => { x: number; y: number; on: boolean }; left: number; id: number; w: number; h: number }
 
 /** Toàn bộ lớp chữ và nút của trận đấu, tách khỏi phần dựng hình. */
 export class MatchUi {
   private readonly stage = $('stage'); private readonly bubbles: Bubble[] = [];
-  private readonly radar = $<HTMLCanvasElement>('radar').getContext('2d')!; private loaT = 0; private radarT = 0; private shown = { sc: '', clock: '', att: 2, sp: -1, tag: '' };
+  private readonly radar = $<HTMLCanvasElement>('radar').getContext('2d')!; private loaT = 0; private radarT = 0; private shown = { sc: '', clock: '', role: '', sp: -1, tag: '', push: 9 }; private load: Btn | null = null; private device: Device = 'touch'; private glyph = GLYPH.keys;
   onPick: (i: number) => void = () => {};
+  /** Lúc chia thẻ, để không nhận nhầm cú bấm còn dở của nút cũ. */
+  dealt = 0;
   constructor() {
     const L = 2 * Math.PI * 78, arc = (q: string, a: readonly [number, number]) => { const e = document.querySelector<SVGCircleElement>(`#gauge ${q}`)!; e.style.strokeDasharray = `${(a[1] - a[0]) * L} ${L}`; e.style.strokeDashoffset = String(-a[0] * L); };
     arc('.fine', SHOT.fine); arc('.sweet', SHOT.sweet);
     $('rules').innerHTML = (['dribble', 'meg', 'flick', 'slide', 'clamp', 'stand'] as Real[]).map((c) => `<li><b>${CMD_NAME[c]}</b><i>thắng</i>${CMD_NAME[BEATS[c]]}</li>`).join('');
   }
-  open(on: boolean): void { this.stage.classList.toggle('match', on); this.stage.classList.remove('duel'); this.hideCards(); this.gauge(null); this.quiet(); this.shown = { sc: '', clock: '', att: 2, sp: -1, tag: '' }; $('loa').classList.remove('on'); $('foe').classList.remove('on'); $('tag').classList.remove('on'); if (!on) { $('pass').firstElementChild!.textContent = 'CHUYỀN'; $('shoot').firstElementChild!.textContent = 'SÚT'; } }
+  open(on: boolean): void { this.stage.classList.toggle('match', on); this.stage.classList.remove('duel'); this.hideCards(); this.gauge(null); this.quiet(); this.shown = { sc: '', clock: '', role: '', sp: -1, tag: '', push: 9 }; this.power(null); if (on) this.push(0); $('loa').classList.remove('on'); $('foe').classList.remove('on'); $('tag').classList.remove('on'); if (!on) this.role(true, false); }
   score(a: number, b: number, min: number): void { const s = `${a} – ${b}`, c = `${min}'`; if (s !== this.shown.sc) { this.shown.sc = s; $('sc').textContent = s; } if (c !== this.shown.clock) { this.shown.clock = c; $('clock').textContent = c; } }
   spirit(v: number, need: number): void { const k = Math.round(v); if (k === this.shown.sp) return; this.shown.sp = k; const e = $('spirit'); (e.querySelector('i') as HTMLElement).style.transform = `scaleX(${k / 100})`; e.classList.toggle('full', k >= need); }
-  /** Hai nút bên phải đổi chức năng theo việc đội mình có bóng hay không. */
-  role(att: boolean): void { const k = att ? 1 : 0; if (k === this.shown.att) return; this.shown.att = k; $('pass').firstElementChild!.textContent = att ? 'CHUYỀN' : 'ÁP SÁT'; $('shoot').firstElementChild!.textContent = att ? 'SÚT' : 'ĐỔI'; }
+  /** Các nút bên phải đổi chức năng theo việc đội mình có bóng hay không; nút gọi thủ môn chỉ hiện khi khung thành nhà bị uy hiếp. */
+  role(att: boolean, danger: boolean): void {
+    const touch = this.device === 'touch', key = `${att}${danger}${this.device}`; if (key === this.shown.role) return; this.shown.role = key; const L = att ? LABEL.att : LABEL[touch ? 'touch' : 'keys'];
+    for (const b of ['pass', 'shoot', 'through', 'lob', 'keeper'] as const) { const e = $(b), s = e.querySelector('span')!; if (s.textContent !== L[b]) s.textContent = L[b]; e.querySelector('kbd')!.textContent = touch ? '' : this.glyph[b]; }
+    $('hud').classList.toggle('def', !att); $('keeper').classList.toggle('show', !att && (touch ? danger : true));
+  }
+  /** Tên người sẽ nhận bóng, đặt cạnh dấu trên cỏ. */
+  aim(name: string | null, p: { x: number; y: number; on: boolean } | null, w = 0, h = 0): void {
+    const e = $('aim'); e.classList.toggle('on', name !== null); if (name === null || !p) return; if (e.textContent !== name) e.textContent = name;
+    // Vùng an toàn: chừa bảng tỉ số ở trên, chừa cụm nút ở góc phải dưới
+    const T = 58, B = h - 34, right = p.y > h * 0.42 && this.device === 'touch' ? w - 262 : w - 52, x = Math.min(right, Math.max(52, p.x)), y = Math.min(B, Math.max(T, p.y + 24)), edge = Math.abs(x - p.x) > 26 || Math.abs(y - p.y - 24) > 26; e.classList.toggle('edge', edge);
+    e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; if (edge) { e.style.setProperty('--a', `${Math.atan2(p.y - y, p.x - x).toFixed(3)}rad`); e.style.setProperty('--r', `${(e.offsetWidth / 2 + 9).toFixed(0)}px`); }
+  }
+  get keys(): typeof GLYPH.keys { return this.glyph; }
+  /** Đổi thiết bị thì nhãn nút, phím ghi trên thẻ và lời nhắc đổi theo. */
+  use(d: Device, glyph: typeof GLYPH.keys): void { this.device = d; this.glyph = glyph; this.shown.role = ''; $('hud').dataset.dev = d === 'touch' ? 'touch' : d === 'keys' ? 'keys' : 'pad'; }
+  /** Vòng lực quanh nút đang giữ, kèm lời nhắc kéo nút để đổi kiểu. */
+  power(b: KickKey | null, k = 0, mod = false, curl = false): void {
+    if (b !== this.load) { if (this.load) $(this.load).classList.remove('load', 'sweet', 'over'); this.load = b; if (b) $(b).classList.add('load'); $('mods').classList.remove('on'); } if (!b) return;
+    const e = $(b); e.style.setProperty('--p', String(Math.min(1, k))); if (b === 'shoot') { e.classList.toggle('sweet', k >= SWEET.from && k <= SWEET.to); e.classList.toggle('over', k > 1); }
+    const T = this.device === 'touch', up = T ? 'Kéo lên' : this.glyph.l1, side = T ? 'Kéo ngang' : this.glyph.r2, text = b === 'shoot' ? `<i class="${mod ? 'hit' : ''}">${up}: lốp</i><i class="${!mod && curl ? 'hit' : ''}">${side}: cứa lòng</i>` : b === 'through' ? `<i class="${mod ? 'hit' : ''}">${up}: chọc bổng</i>` : b === 'pass' ? `<i class="${mod ? 'hit' : ''}">${up}: bật tường</i>` : '', m = $('mods'); if (m.innerHTML !== text) m.innerHTML = text; m.classList.toggle('on', k > 0.08 && text !== '');
+  }
+  push(v: number): void { if (v === this.shown.push) return; this.shown.push = v; const e = $('push'); e.className = v > 0 ? 'up' : v < 0 ? 'down' : ''; e.querySelector('span')!.textContent = v > 0 ? 'DÂNG CAO' : v < 0 ? 'LÙI SÂU' : 'CÂN BẰNG'; e.querySelector('path')!.setAttribute('d', v > 0 ? 'M5 12l7-7 7 7M5 19l7-7 7 7' : v < 0 ? 'M5 5l7 7 7-7M5 12l7 7 7-7' : 'M4 9h16M4 15h16'); }
   tag(text: string, x: number, y: number, on: boolean): void { const e = $('tag'); if (text !== this.shown.tag) { this.shown.tag = text; e.textContent = text; } e.classList.toggle('on', on); if (on) e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`; }
 
   loa(text: string, s = 4.6): void { $('loa').querySelector('span')!.textContent = text; $('loa').classList.add('on'); this.loaT = s; }
@@ -39,11 +78,12 @@ export class MatchUi {
   foe(name: string, tag: string, says: string): void { const f = $('foe'); f.querySelector('b')!.textContent = name; f.querySelector('em')!.textContent = tag; f.querySelector('p')!.innerHTML = says; f.classList.add('on'); }
 
   cards(list: CardSpec[]): void {
-    const row = $('cards').querySelector('.row')!, born = performance.now(); row.textContent = '';
+    const row = $('cards').querySelector('.row')!, born = (this.dealt = performance.now()); row.textContent = '';
     list.forEach((c, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pick' + (c.cmd === 'move' ? ' move' : ''); const real = c.cmd as Real, m = c.move, off = c.cmd === 'move' ? !m || !c.ready : !!c.lock;
       const name = c.cmd === 'move' ? (m?.name ?? 'Chưa có chiêu') : CMD_NAME[real], up = c.cmd === 'move' ? (m ? m.note : 'Cầu thủ này đá hiền') : c.lock ?? `Ăn ${CMD_NAME[BEATS[real]]}`, lo = c.cmd === 'move' ? (m ? (c.ready ? `Tốn ${m.cost} khí thế` : `Cần ${m.cost} khí thế`) : '') : c.lock ? '' : `Kỵ ${CMD_NAME[(Object.keys(BEATS) as Real[]).find((k) => BEATS[k] === real)!]}`;
-      b.innerHTML = `<svg viewBox="0 0 40 40"><path d="${ICON[c.cmd]}"/></svg><b>${name}</b><small>${up}</small><small>${lo}</small>`; b.disabled = off;
+      const mark = this.device === 'touch' ? '' : this.device === 'keys' ? String(i + 1) : [this.glyph.shoot, this.glyph.pass, this.glyph.lob, this.glyph.through][i]!;
+      b.innerHTML = `<svg viewBox="0 0 40 40"><path d="${ICON[c.cmd]}"/></svg><b>${name}</b><small>${up}</small><small>${lo}</small>${mark ? `<kbd>${mark}</kbd>` : ''}`; b.disabled = off;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (b.disabled || performance.now() - born < 380) return; // ngón cái còn đang giữ nút cũ thì chưa tính
          b.classList.add('hit'); this.onPick(i); }); row.append(b);
     });

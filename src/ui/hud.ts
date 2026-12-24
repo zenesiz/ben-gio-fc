@@ -29,8 +29,8 @@ export class Hud {
   }
 
   /** Chữ lớn đập vào màn hình. */
-  call(text: string, tone: '' | 'gold' | 'coral' = '', small = false): void {
-    const c = $('call'); c.className = ''; c.textContent = text; void c.offsetWidth; c.className = `on ${tone} ${small ? 'small' : ''}`;
+  call(text: string, tone: '' | 'gold' | 'coral' = '', small: boolean | 'mini' = false): void {
+    const c = $('call'); c.className = ''; c.textContent = text; void c.offsetWidth; c.className = `on ${tone} ${small === 'mini' ? 'mini' : small ? 'small' : ''}`;
     clearTimeout(this.callT); this.callT = window.setTimeout(() => { c.className = ''; c.textContent = ''; }, 1300);
   }
 
