@@ -13,11 +13,12 @@ export function makePlayer(id: number, team: 0 | 1, x: number, z: number, headin
  * Di chuyển theo ý cần điều khiển: xoay người có giới hạn theo tốc độ, ngoặt gấp thì phải hãm lại.
  * Vận tốc luôn theo hướng thân người nên bước chân khớp với đường chạy.
  */
-export function movePlayer(p: Player, dirX: number, dirZ: number, mag: number, sprint: boolean, hasBall: boolean, dt: number): void {
+export function movePlayer(p: Player, dirX: number, dirZ: number, mag: number, sprint: boolean, hasBall: boolean, dt: number, k = 1): void {
   const before = p.speed;
   let want = 0, turn = 0;
   if (mag > 0.08) {
     want = sprint ? (hasBall ? SPEED.sprintBall : SPEED.sprint) : lerp(SPEED.walk, SPEED.jog, clamp((mag - 0.08) / 0.8, 0, 1));
+    want *= k;
     const diff = wrap(Math.atan2(dirX, dirZ) - p.heading);
     const rate = p.speed < 2.6 ? 13.5 : lerp(11, 4.8, clamp((p.speed - 2.6) / 5.4, 0, 1));
     turn = clamp(diff, -rate * dt, rate * dt);
@@ -62,7 +63,7 @@ function keepInside(p: Player): void {
 }
 
 /** Đẩy các cầu thủ ra khỏi nhau để không chồng hình. */
-export function separate(players: Player[]): void {
+export function separate(players: Player[], star = 0): void {
   for (let i = 0; i < players.length; i++) {
     const a = players[i]!;
     for (let j = i + 1; j < players.length; j++) {
@@ -70,8 +71,8 @@ export function separate(players: Player[]): void {
       const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
       if (d2 > 0.64 || d2 < 1e-6) continue;
       const d = Math.sqrt(d2), push = (0.8 - d) * 0.5;
-      // Người chơi (số 0) được ưu tiên đường chạy.
-      const ka = i === 0 ? 0.2 : 1, kb = i === 0 ? 1.8 : 1;
+      // Người đang được điều khiển được ưu tiên đường chạy.
+      const ka = i === star ? 0.2 : j === star ? 1.8 : 1, kb = 2 - ka;
       a.x -= (dx / d) * push * ka; a.z -= (dz / d) * push * ka;
       b.x += (dx / d) * push * kb; b.z += (dz / d) * push * kb;
     }

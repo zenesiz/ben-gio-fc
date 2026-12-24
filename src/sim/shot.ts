@@ -97,15 +97,15 @@ export function solveLaunch(b: Ball, tx: number, ty: number, tz: number, speed: 
 export function launchKick(b: Ball, k: KickAction): Launch {
   const curl = k.foot === 'L' ? -1 : 1;
   if (k.type === 'shot') {
-    const speed = 15 + 17 * k.power + (k.perfect ? 2.5 : 0);
+    const speed = k.speed ?? 15 + 17 * k.power + (k.perfect ? 2.5 : 0);
     if (k.onGoal) {
       const dist = Math.hypot(k.aimX - b.x, k.aimZ - b.z);
       const side = curl * lerp(6, 24, clamp(dist / 30, 0, 1)) * (k.perfect ? 1.4 : 1);
-      return solveLaunch(b, k.aimX, k.aimY, k.aimZ, speed, side, k.power > 0.6 ? 10 : -6, lerp(0.03, 0.5, k.power));
+      return solveLaunch(b, k.aimX, k.aimY, k.aimZ, speed, k.curl ?? side, k.top ?? (k.power > 0.6 ? 10 : -6), k.arc ?? lerp(0.03, 0.5, k.power));
     }
     return solveLaunch(b, k.aimX, BALL_R, k.aimZ, speed * 0.85, curl * 8, -10, lerp(0.05, 0.62, k.power));
   }
-  if (k.type === 'lob') return solveLaunch(b, k.aimX, BALL_R, k.aimZ, lerp(16, 23, k.power), curl * 5, -14, 0.72);
-  const dx = k.aimX - b.x, dz = k.aimZ - b.z, d = Math.hypot(dx, dz) || 1, v = 13.5;
+  if (k.type === 'lob') return solveLaunch(b, k.aimX, BALL_R, k.aimZ, k.speed ?? lerp(16, 23, k.power), curl * 5, -14, 0.72);
+  const dx = k.aimX - b.x, dz = k.aimZ - b.z, d = Math.hypot(dx, dz) || 1, v = k.speed ?? 13.5;
   return { vx: (dx / d) * v, vy: 0.4, vz: (dz / d) * v, sx: 0, sy: curl * 2, sz: 0 };
 }

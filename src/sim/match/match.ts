@@ -1,0 +1,243 @@
+import { BALL_R, DT, GOAL, PITCH, SEA, SPEED, stepLength } from '../constants.ts';
+import { makeBall, stepFreeBall } from '../ball.ts';
+import { clamp, wrap } from '../math.ts';
+import { movePlayer, separate } from '../player.ts';
+import type { Input } from '../types.ts';
+import { dribble, stepKick, tryControl } from '../world.ts';
+import { aimPass, carry, distribute, doPass, inBox, kick, nearest, passLine, plan, reach, run, think, type PassOpt } from './ai.ts';
+import { quickDuel, startDuel, stepDuel } from './duel.ts';
+import { canShoot, gkOf, startShot, stepShot } from './shots.ts';
+import { cheer, dirOf, foe, goalDist, isGk, pace, startGag, type Man, type Match, type Phase, type Side } from './state.ts';
+
+const IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
+/** Số pha dừng hình chọn thẻ tối đa mỗi hiệp; quá ngưỡng thì giải quyết nhanh để trận không vụn. */
+export const MAX_STOPS = 16;
+export const minuteOf = (m: Match): number => Math.min(m.half === 1 ? 45 : 90, Math.floor((m.half - 1) * 45 + (m.clock / m.halfLen) * 45) + 1);
+
+/** Cả hai đội về vị trí, bóng giữa sân. */
+export function kickoff(m: Match, side: Side): void {
+  for (const p of m.men) {
+    const s = dirOf(p.side), u = Math.min(p.cap.u * 0.86 - 4, -1.5); p.x = s * u; p.z = s * p.cap.w * 0.9; if (Math.hypot(p.x, p.z) < 9.4 && p.side !== side) p.x = -s * -9.6;
+    p.heading = s > 0 ? Math.PI / 2 : -Math.PI / 2; p.speed = 0; p.gag = null; p.act = 'move'; p.kick = null; p.lockout = 0; p.held = 0; p.aiX = p.x; p.aiZ = p.z; p.aiIdle = true;
+  }
+  const s = dirOf(side), t = m.men[side * 11 + 10]!, a = m.men[side === 0 ? 0 : 19]!; t.x = -s * 0.5; t.z = 0; a.x = -s * 3.4; a.z = 4.4;
+  Object.assign(m.ball, makeBall(0, 0)); m.ball.owner = -1; m.ballDir = t.heading; m.restart = { kind: 'kickoff', side, x: 0, z: 0, taker: t.id, t: 0 };
+  m.phase = 'kickoff'; m.phaseT = 0; m.passTo = -1; m.wantShot = 0; m.queued = null; m.gkHold = 0; m.lastSide = side; m.lastBy = t.id; m.duel = null; m.shot = null; if (m.dog.on && m.dog.has) m.dog.has = false;
+  m.active = m.human >= 0 ? (m.human === side ? t.id : m.men[(m.human as Side) * 11 + (m.human === 0 ? 0 : 8)]!.id) : t.id; m.ev.push({ type: 'kickoff', side });
+}
+
+const at = (m: Match, p: Phase): boolean => m.phase === p;
+
+export function stepMatch(m: Match, input: Input, dt: number): void {
+  m.t += dt; m.phaseT += dt;
+  for (const p of m.men) tick(m, p, dt);
+  switch (m.phase) {
+    case 'intro': case 'half': case 'full': break;
+    case 'kickoff': if (m.phaseT > 1.25) { const t = m.men[m.restart!.taker]!; take(m, t); t.immune = 2.2; m.phase = 'play'; m.restart = null; m.cool = 2.6; m.ev.push({ type: 'whistle', why: 'start' }); } break;
+    case 'play': play(m, input, dt); break;
+    case 'duel': stepDuel(m, dt); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
+    case 'shot': stepShot(m, dt, (skip) => crowd(m, dt, skip)); goals(m); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
+    case 'goal': celebrate(m, dt); if (m.phaseT > 5) { if (over(m)) whistle(m); else kickoff(m, m.kickSide); } break;
+    case 'dead': dead(m, dt); break;
+  }
+  if (m.phase === 'play' || m.phase === 'dead') dog(m, dt);
+  m.prev = { ...input };
+}
+
+function tick(m: Match, p: Man, dt: number): void {
+  p.lockout = Math.max(0, p.lockout - dt); p.immune = Math.max(0, p.immune - dt); p.trapT += dt; p.held = m.ball.owner === p.id ? p.held + dt : 0;
+  if (m.phase === 'play') { const t = p.stam; p.stam = clamp(p.stam + (p.speed > 6.2 ? -dt / (13 + p.cap.sta * 0.2) : p.speed < 3 ? dt / 34 : dt / 75), 0.05, 1); if (t > 0.18 && p.stam <= 0.18) m.ev.push({ type: 'tired', id: p.id }); }
+  const g = p.gag; if (!g) return; g.t += dt;
+  if (m.phase === 'duel' && m.duel!.stage !== 'act') return;
+  const k = Math.exp(-(g.id === 'slide' ? 1.5 : g.id === 'dream' ? 0.5 : 3.2) * dt); p.x += g.vx * dt; p.z += g.vz * dt; g.vx *= k; g.vz *= k;
+  p.x = clamp(p.x, -56, 56); p.z = clamp(p.z, -36.8, 36.8);
+  // "Mơ": vẫn chạy ngon lành dù bóng đã mất từ đời nào
+  if (g.id === 'dream') { const v = Math.hypot(g.vx, g.vz); p.speed = v; if (v > 0.5) p.heading = Math.atan2(g.vx, g.vz); p.phase = (p.phase + (v * dt) / (2 * stepLength(v))) % 1; } else p.speed = 0;
+  if (g.t >= g.dur) p.gag = null;
+}
+
+const over = (m: Match): boolean => m.clock >= m.halfLen;
+function whistle(m: Match): void {
+  if (m.half === 1) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'half' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.35); }
+  else { m.phase = 'full'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'full' }); }
+  m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false;
+}
+export function secondHalf(m: Match): void { m.half = 2; m.clock = 0; m.stops = 0; kickoff(m, 1); }
+
+function take(m: Match, p: Man): void {
+  m.ball.owner = p.id; m.ball.live = true; m.ball.inNet = false; m.ballDir = Math.atan2(m.ball.x - p.x, m.ball.z - p.z); m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.freeT = 0; p.held = 0; p.lockout = 0; p.trapT = 0;
+}
+
+// ---------- đang đá ----------
+function play(m: Match, input: Input, dt: number): void {
+  const b = m.ball; m.clock += dt; m.cool -= dt; m.freeT = b.owner < 0 ? m.freeT + dt : 0;
+  if (b.owner >= 0) m.stats[m.men[b.owner]!.side].poss += dt;
+  if (over(m) && (m.clock > m.halfLen + 9 || Math.abs(b.x) < 26) && !m.wantShot) { whistle(m); return; }
+  m.plan.t -= dt; if (m.plan.t <= 0) { m.plan.t = 0.12; plan(m); }
+  if (m.human >= 0) human(m, input, dt);
+  if (m.wantShot) { const p = m.men[m.wantShot - 1]!; m.wantShot = 0; if (b.owner === p.id && !p.gag && p.act !== 'kick') { startShot(m, p); return; } }
+  crowd(m, dt, m.human >= 0 && moved ? [m.active] : []); moved = false;
+  if (m.phase !== 'play') return;
+  if (m.dog.has) { b.owner = -1; }
+  else if (b.owner >= 0) dribble(m, m.men[b.owner]!, dt);
+  else { stepFreeBall(b, dt, m.events); goals(m); if (m.phase !== 'play') return; control(m); }
+  if (outside(m)) return;
+  contact(m);
+}
+let moved = false;
+
+/** Bước mọi cầu thủ do máy điều khiển. */
+function crowd(m: Match, dt: number, skip: number[]): void {
+  const b = m.ball;
+  for (const p of m.men) {
+    if (p.gag || skip.includes(p.id)) continue;
+    if (p.act === 'kick') { const done = p.kick!.done; stepKick(m, p, IDLE, dt); if (!done && p.kick?.done) launched(m, p); continue; }
+    p.aiLag -= dt; const has = b.owner === p.id, hot = m.plan.chase[p.side] === p.id || m.plan.press[p.side] === p.id;
+    if (has && isGk(p)) { m.gkHold -= dt; p.aiX = p.x; p.aiZ = p.z; p.heading = wrap(p.heading + clamp(wrap((p.side === 0 ? Math.PI / 2 : -Math.PI / 2) - p.heading), -5 * dt, 5 * dt)); movePlayer(p, 0, 0, 0, false, true, dt); if (m.gkHold <= 0 && m.phase === 'play') distribute(m, p); continue; }
+    if (p.aiLag <= 0 || hot) { if (p.aiLag <= 0) p.aiLag = 0.16 + m.rng() * 0.1; else if (has) { run(m, p, dt); continue; } if (has) carry(m, p); else think(m, p); if (p.act !== 'move') continue; }
+    run(m, p, dt, hot ? 0.25 : 0.7);
+  }
+  separate(m.men, b.owner >= 0 ? b.owner : m.active);
+}
+
+function launched(m: Match, p: Man): void { m.lastSide = p.side; m.lastBy = p.id; m.freeT = 0; m.plan.t = 0; if (m.human === p.side && m.passTo >= 0 && !isGk(m.men[m.passTo]!)) focus(m, m.passTo); }
+export function focus(m: Match, id: number): void { if (id < 0 || id === m.active) return; m.active = id; m.ev.push({ type: 'switch', id }); }
+
+function control(m: Match): void {
+  const b = m.ball; if (b.inNet) return;
+  const near = m.men.filter((p) => !p.gag && p.lockout <= 0 && Math.abs(p.x - b.x) < 1.3 && Math.abs(p.z - b.z) < 1.3).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+  for (const p of near) {
+    if (isGk(p) && inBox(b.x, b.z, p.side) && b.y < 2.3 && m.lastBy !== p.id) { b.owner = p.id; b.vx = b.vy = b.vz = 0; m.gkHold = 1.1; } else tryControl(m, p);
+    if (b.owner >= 0) { gained(m, p); return; }
+  }
+}
+
+function gained(m: Match, p: Man): void {
+  if (m.passTo >= 0 && m.men[m.passTo]!.side === p.side) { m.stats[p.side].good++; cheer(m, p.side, 1); }
+  m.ev.push({ type: 'gain', id: p.id, from: 'free' }); p.held = 0; m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.plan.t = 0; m.resetIn = 0; sync(m);
+  if (m.human === p.side && m.queued && !isGk(p)) { const q = m.queued; m.queued = null; if (q.type === 'shot' && canShoot(p)) m.wantShot = p.id + 1; else if (q.type !== 'shot') { const o = aimPass(m, p, m.prev.mx, m.prev.mz, q.type === 'lob'); if (o) doPass(m, p, o); } }
+}
+
+/** Người chơi luôn điều khiển người có bóng, hoặc người gần pha bóng nhất. */
+function sync(m: Match): void {
+  if (m.human < 0) return; const h = m.human as Side, o = m.ball.owner;
+  if (o >= 0 && m.men[o]!.side === h) { if (!isGk(m.men[o]!)) focus(m, o); }
+  else if (o >= 0) { const c = m.men[o]!, me = m.men[m.active]!; if (me.gag || Math.hypot(me.x - c.x, me.z - c.z) > 13) { const g = -PITCH.hl * dirOf(h); focus(m, nearest(m, c.x + Math.sign(g - c.x) * 3, c.z * 0.92, h)[0].id); } }
+}
+
+function human(m: Match, i: Input, dt: number): void {
+  const h = m.human as Side, b = m.ball; let me = m.men[m.active]!; const own = b.owner >= 0 ? m.men[b.owner]!.side : -1, has = b.owner === me.id, coming = own < 0 && m.passTo >= 0 && m.men[m.passTo]!.side === h;
+  const shoot = i.shoot && !m.prev.shoot, pass = i.pass && !m.prev.pass; if (m.queued) { m.queued.t -= dt; if (m.queued.t <= 0) m.queued = null; }
+  // Bóng tự do mà người khác gần hơn hẳn thì tự chuyển quyền điều khiển
+  if (own < 0 && !coming && m.freeT > 0.2) { const c = m.plan.chase[h]; if (c >= 0 && c !== me.id && !isGk(m.men[c]!) && Math.hypot(me.x - b.x, me.z - b.z) > 4) { focus(m, c); me = m.men[m.active]!; } }
+  if (me.gag && !has) { sync(m); if (m.men[m.active]!.gag) focus(m, nearest(m, b.x, b.z, h)[0].id); me = m.men[m.active]!; }
+  if (own === h || coming || own < 0) {
+    if (has && me.act !== 'kick') {
+      if (shoot) { if (canShoot(me)) m.wantShot = me.id + 1; else clear(m, me, i); }
+      else if (pass) m.passHold = { on: true, t: 0 };
+      if (m.passHold.on) { m.passHold.t += dt; if (!i.pass || m.passHold.t > 0.34) { const lob = m.passHold.t > 0.24; m.passHold = { on: false, t: 0 }; const o = aimPass(m, me, i.mx, i.mz, lob); if (o) doPass(m, me, o); } }
+    } else if (shoot) m.queued = { type: 'shot', power: 0.8, t: 0.8 }; else if (pass) m.queued = { type: 'pass', power: 0.5, t: 0.6 };
+  } else { m.passHold.on = false; m.queued = null; if (shoot) next(m, h); me = m.men[m.active]!; }
+  if (me.gag || me.act === 'kick') return;
+  let x = i.mx, z = i.mz, mag = Math.min(1, Math.hypot(x, z)), fast = i.sprint;
+  if (own < 0 && (m.plan.chase[h] === me.id || m.passTo === me.id)) {
+    // Đón bóng: không đẩy cần hoặc đẩy gần đúng hướng thì máy giúp chạy tới điểm đón
+    const [, tx, tz] = reach(m, me, 0), dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz); if (d > 0.3 && (mag < 0.15 || (x * dx + z * dz) / (d * mag) > 0.35)) { x = dx / d; z = dz / d; mag = 1; fast = d > 2; } else if (mag < 0.15) mag = 0;
+  } else if (own === foe(h) && i.pass) {
+    const c = m.men[b.owner]!, g = -PITCH.hl * dirOf(h), tx = c.x + Math.sin(c.heading) * c.speed * 0.32 + Math.sign(g - c.x) * 0.3, tz = c.z + Math.cos(c.heading) * c.speed * 0.32, dx = tx - me.x, dz = tz - me.z, d = Math.hypot(dx, dz) || 1; x = dx / d + x * 0.35; z = dz / d + z * 0.35; mag = 1; fast = d > 1;
+  } else if (mag < 0.12 && !has) { moved = false; return; }
+  moved = true; movePlayer(me, x, z, mag, fast && me.stam > 0.06, has, dt, pace(me));
+}
+
+function next(m: Match, h: Side): void {
+  const b = m.ball, list = m.men.filter((p) => p.side === h && !isGk(p) && !p.gag).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z)).slice(0, 3); if (!list.length) return;
+  const k = list.findIndex((p) => p.id === m.active); focus(m, list[(k + 1) % list.length]!.id);
+}
+
+/** Bấm sút khi còn quá xa: phá bóng lên phía trên, ưu tiên rơi gần đồng đội. */
+function clear(m: Match, p: Man, i: Input): void {
+  const o = aimPass(m, p, i.mx || dirOf(p.side), i.mz, true); if (o && o.d > 14) { doPass(m, p, o); return; }
+  const s = dirOf(p.side), x = clamp(p.x + s * 32, -48, 48), z = clamp(p.z + i.mz * 14, -28, 28), d = Math.hypot(x - p.x, z - p.z); kick(p, 'lob', x, BALL_R, z, clamp(1.09 * Math.sqrt(9.81 * d), 12, 26)); m.passTo = -1; m.ev.push({ type: 'pass', from: p.id, to: -1, lob: true, move: null });
+}
+
+function contact(m: Match): void {
+  const o = m.ball.owner; if (o < 0) return; const a = m.men[o]!; if (isGk(a) || a.immune > 0 || a.act === 'kick' || a.gag || m.ball.y > 0.7) return;
+  const D = foe(a.side), mineD = m.human === D; let best: Man | null = null, bd = 9;
+  for (let k = D * 11; k < D * 11 + 11; k++) {
+    const d = m.men[k]!; if (d.gag || d.lockout > 0 || d.act === 'kick') continue; const dx = d.x - a.x, dz = d.z - a.z, n = Math.hypot(dx, dz); if (n > 1.7 || n >= bd) continue;
+    if (n > ((dx * Math.sin(a.heading) + dz * Math.cos(a.heading)) / n > 0.1 ? 1.65 : 1.1)) continue;
+    const star = mineD && k === m.active; if (star ? m.cool > 0.5 : m.cool > 0) continue; if (mineD && !star && goalDist(a) > 26) continue; bd = n; best = d;
+  }
+  if (!best) return; const user: Side | -1 = m.human === a.side ? a.side : mineD && best.id === m.active ? D : -1;
+  if (user >= 0 && m.stops < MAX_STOPS) startDuel(m, a, best, user); else quickDuel(m, a, best);
+  if (m.phase === 'play') sync(m);
+}
+
+function goals(m: Match): void {
+  for (const e of m.events) {
+    if (e.type !== 'goal' || m.phase === 'goal') continue; const side: Side = e.side > 0 ? 0 : 1, by = m.men[m.lastBy]!, own = by.side !== side, hero = own ? nearest(m, m.ball.x, m.ball.z, side)[0] : by;
+    m.tally[side]++; m.kickSide = foe(side); m.scorers.push({ name: own ? `${by.cap.name} (phản lưới)` : by.cap.name, side, min: minuteOf(m) }); cheer(m, foe(side), 22); cheer(m, side, 3);
+    m.duel = null; m.shot = null; m.phase = 'goal'; m.phaseT = 0; m.lastBy = hero.id; m.ev.push({ type: 'score', side, by: hero.id }); return;
+  }
+}
+
+function celebrate(m: Match, dt: number): void {
+  const h = m.men[m.lastBy]!, b = m.ball; if (b.owner >= 0) b.owner = -1; stepFreeBall(b, dt, m.events); m.events = m.events.filter((e) => e.type !== 'goal');
+  for (const p of m.men) {
+    if (p.act === 'kick') { stepKick(m, p, IDLE, dt); continue; } if (p.gag) continue;
+    if (p.side !== h.side) { if (m.phaseT > 0.5 && Math.hypot(p.x - h.x, p.z - h.z) < 26 && m.rng() < 0.02) startGag(p, 'palm', 2.6, 0, 0, 1); movePlayer(p, 0, 0, 0, false, false, dt); continue; }
+    if (p === h) { movePlayer(p, 0, 0, 0, false, false, dt); if (m.phaseT > 0.2 && p.speed < 0.5) startGag(p, 'joy', 4.6); continue; }
+    if (isGk(p)) { movePlayer(p, 0, 0, 0, false, false, dt); if (p.speed < 0.3) startGag(p, 'joy', 3); continue; }
+    const a = p.id * 2.4, r = 1.9 + (p.id % 3) * 0.6; p.aiX = h.x + Math.sin(a) * r; p.aiZ = h.z + Math.cos(a) * r; p.aiFast = true; run(m, p, dt, 0.5); if (Math.hypot(p.aiX - p.x, p.aiZ - p.z) < 0.8) { p.heading = Math.atan2(h.x - p.x, h.z - p.z); startGag(p, 'joy', 4); }
+  }
+  separate(m.men, h.id);
+}
+
+// ---------- bóng chết ----------
+function outside(m: Match): boolean {
+  const b = m.ball, ox = Math.abs(b.x) > PITCH.hl + BALL_R, oz = Math.abs(b.z) > PITCH.hw + BALL_R; if ((!ox && !oz) || b.inNet || m.dog.has) return false;
+  // Đang bay vào lưới thì để luật bàn thắng lo
+  if (ox && Math.abs(b.z) < GOAL.hw && b.y < GOAL.h && b.owner < 0 && Math.abs(b.x) < PITCH.hl + GOAL.depth) return false;
+  const sea = b.z < SEA.z || (b.y > 1.2 && b.z < -PITCH.hw && b.vz < -5); let kind: 'throw' | 'corner' | 'goalkick' = 'throw', side = foe(m.lastSide), x = clamp(b.x, -50, 50), z = Math.sign(b.z) * (PITCH.hw - 0.2);
+  if (ox) { const at: Side = b.x > 0 ? 1 : 0; if (m.lastSide === at) { kind = 'corner'; side = foe(at); x = Math.sign(b.x) * (PITCH.hl - 0.5); z = Math.sign(b.z || 1) * (PITCH.hw - 0.5); } else { kind = 'goalkick'; side = at; x = Math.sign(b.x) * (PITCH.hl - 5.5); z = Math.sign(b.z || 1) * 4; } }
+  b.owner = -1; m.restart = { kind, side, x, z, taker: -1, t: 0 }; m.phase = 'dead'; m.phaseT = 0; m.passTo = -1; m.queued = null; m.passHold.on = false; m.ev.push({ type: 'out', kind, side, sea }, { type: 'whistle', why: 'out' }); return true;
+}
+
+function dead(m: Match, dt: number): void {
+  const R = m.restart!, b = m.ball, s = dirOf(R.side); R.t += dt;
+  if (R.t < 0.75) { stepFreeBall(b, dt, m.events); m.events = m.events.filter((e) => e.type !== 'goal'); } else if (R.taker < 0) {
+    if (over(m)) { whistle(m); return; }
+    Object.assign(b, makeBall(R.x, R.z)); b.owner = -1; b.live = true; m.lastSide = R.side; R.taker = R.kind === 'goalkick' ? gkOf(m, R.side).id : nearest(m, R.x, R.z, R.side)[0].id; m.plan.chase = [-1, -1]; m.plan.press = [-1, -1]; m.plan.cover = [-1, -1];
+    if (m.human === R.side && R.kind !== 'goalkick') focus(m, R.taker); m.plan.path.length = 0;
+  }
+  for (const p of m.men) {
+    if (p.gag) continue; if (p.act === 'kick') { stepKick(m, p, IDLE, dt); continue; }
+    if (p.id === R.taker) { p.aiX = R.x - s * (R.kind === 'throw' ? 0 : R.kind === 'corner' ? -0.3 : 0.6); p.aiZ = R.z + Math.sign(R.z) * (R.kind === 'goalkick' ? 0 : 0.35); p.aiFast = true; run(m, p, dt, 0.2); continue; }
+    p.aiLag -= dt; if (p.aiLag <= 0) { p.aiLag = 0.25 + m.rng() * 0.1; think(m, p); if (p.side !== R.side) { const dx = p.aiX - R.x, dz = p.aiZ - R.z, d = Math.hypot(dx, dz) || 1; if (d < 6) { p.aiX = R.x + (dx / d) * 6; p.aiZ = R.z + (dz / d) * 6; } } }
+    run(m, p, dt);
+  }
+  separate(m.men, R.taker);
+  if (R.taker < 0) return; const t = m.men[R.taker]!, d = Math.hypot(t.x - t.aiX, t.z - t.aiZ);
+  if ((d < 0.5 && R.t > 1.5) || R.t > (R.kind === 'corner' ? 3.6 : 2.7)) {
+    t.x = t.aiX; t.z = clamp(t.aiZ, -34.4, 34.4); t.speed = 0; t.heading = R.kind === 'throw' ? (R.z > 0 ? Math.PI : 0) : Math.atan2(-Math.sign(R.x) * (R.kind === 'corner' ? 0.4 : 1), R.kind === 'corner' ? -Math.sign(R.z) : 0); take(m, t); t.immune = 2.6; t.held = -0.4; m.gkHold = 0.5; m.phase = 'play'; m.phaseT = 0; m.restart = null; m.cool = Math.max(m.cool, 2.2); m.plan.t = 0;
+    for (const p of m.men) if (p.side !== t.side) { const dx = p.x - t.x, dz = p.z - t.z, n = Math.hypot(dx, dz) || 1; if (n < 4.5) { p.x = clamp(t.x + (dx / n) * 4.5, -52, 52); p.z = clamp(t.z + (dz / n) * 4.5, -33.5, 33.5); } }
+  }
+}
+
+// ---------- con Vện ----------
+function dog(m: Match, dt: number): void {
+  const d = m.dog, b = m.ball; if (d.due < 0 || d.gone) return;
+  const now = (m.half - 1) * m.halfLen + m.clock;
+  if (!d.on) { if (now > d.due && m.phase === 'play' && Math.abs(b.x) < 34 && !m.wantShot) { d.on = true; d.x = b.x + (m.rng() - 0.5) * 26; d.z = 37; d.heading = Math.PI; d.speed = 9; d.t = 0; m.ev.push({ type: 'dog', what: 'enter' }); } return; }
+  d.t += dt; let tx = b.x, tz = b.z, v = 11.5;
+  if (d.has) { const a = d.t * 1.7; tx = d.x + Math.sin(d.heading + Math.sin(a) * 1.5) * 6; tz = d.z + Math.cos(d.heading + Math.sin(a) * 1.5) * 6; if (Math.abs(tx) > 40) tx = Math.sign(tx) * 20; if (Math.abs(tz) > 26) tz = 0; v = 8.1; } else if (d.t > 30 || d.speed === 0) { tx = d.x; tz = 60; }
+  if (!d.has && d.due === 0) { tx = d.x > 0 ? d.x + 5 : d.x - 5; tz = 60; v = 10; }
+  const w = wrap(Math.atan2(tx - d.x, tz - d.z) - d.heading); d.heading = wrap(d.heading + clamp(w, -5.5 * dt, 5.5 * dt)); d.speed += (v * (Math.abs(w) > 1.2 ? 0.6 : 1) - d.speed) * Math.min(1, 4 * dt); d.x += Math.sin(d.heading) * d.speed * dt; d.z += Math.cos(d.heading) * d.speed * dt; d.phase = (d.phase + d.speed * dt * 0.42) % 1;
+  if (d.z > 40) { d.on = false; d.gone = true; m.ev.push({ type: 'dog', what: 'leave' }); return; }
+  if (m.phase !== 'play') { if (d.has) { d.has = false; d.due = 0; } return; }
+  if (d.has) {
+    b.owner = -1; b.x = d.x + Math.sin(d.heading) * 0.62; b.z = d.z + Math.cos(d.heading) * 0.62; b.y = 0.34 + Math.abs(Math.sin(d.phase * Math.PI * 2)) * 0.08; b.vx = Math.sin(d.heading) * d.speed; b.vz = Math.cos(d.heading) * d.speed; b.vy = 0; b.sx = b.sy = b.sz = 0; m.passTo = -1; m.freeT = 1; m.cool = Math.max(m.cool, 1); m.clock -= dt;
+    if (d.t > 9 || (d.t > 3.2 && m.men.some((p) => !isGk(p) && !p.gag && Math.hypot(p.x - b.x, p.z - b.z) < 1.05))) { d.has = false; d.due = 0; b.vy = 4; b.vx *= 0.3; b.vz *= 0.3; b.y = 0.5; m.ev.push({ type: 'dog', what: 'lost' }); }
+  } else if (d.due !== 0 && Math.hypot(b.x - d.x, b.z - d.z) < 0.95 && b.y < 1 && !(b.owner >= 0 && isGk(m.men[b.owner]!))) { d.has = true; d.t = 0; if (b.owner >= 0) { const p = m.men[b.owner]!; startGag(p, 'spin', 1.6, 0, 0, 1); } b.owner = -1; m.passHold.on = false; m.queued = null; m.ev.push({ type: 'dog', what: 'grab' }); }
+}
+export { DT, SPEED, passLine, type PassOpt };

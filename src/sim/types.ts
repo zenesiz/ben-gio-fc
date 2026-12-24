@@ -28,6 +28,8 @@ export interface KickAction {
   perfect: boolean;
   /** Hướng thân người xoay về khi sút. */
   dir: number;
+  /** Trong trận: tốc độ, độ xoáy và góc bốc tối đa định sẵn thay cho công thức sân tập. */
+  speed?: number; curl?: number; arc?: number; top?: number;
 }
 
 export interface Player {

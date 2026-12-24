@@ -144,7 +144,7 @@ function beginKick(w: World, p: Player, type: KickType, power: number, input: In
 /** Tổng thời gian động tác sau khi chạm bóng. */
 export const FOLLOW = { shot: 0.42, pass: 0.24, lob: 0.34 };
 
-function stepKick(w: World, p: Player, input: Input, dt: number): void {
+export function stepKick(w: World, p: Player, input: Input, dt: number): void {
   const k = p.kick!;
   p.actT += dt;
   const before = p.heading;
@@ -189,7 +189,7 @@ export function touchCycle(p: Player): { tau: number; foot: Foot; stretch: numbe
   return { tau: half, foot, stretch: 0.04 + 0.045 * v };
 }
 
-function dribble(w: World, p: Player, dt: number): void {
+export function dribble(w: World, p: Player, dt: number): void {
   const b = w.ball, kicking = p.act === 'kick' && p.kick && !p.kick.done;
   const diff = wrap(p.heading - w.ballDir);
   w.ballDir = wrap(w.ballDir + clamp(diff, -15 * dt, 15 * dt) * (Math.abs(diff) > 0.02 ? 1 : 0.5));
@@ -223,7 +223,7 @@ function dribble(w: World, p: Player, dt: number): void {
 }
 
 /** Khống chế bóng tự do khi nó lọt vào tầm chân (hoặc ngực). */
-function tryControl(w: World, p: Player): void {
+export function tryControl(w: World, p: Player): void {
   const b = w.ball;
   if (p.lockout > 0 || b.inNet || (p.act === 'kick' && p.kick!.done)) return;
   const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
@@ -246,9 +246,9 @@ function tryControl(w: World, p: Player): void {
     if (b.live === false && w.resetIn > 0) w.resetIn = 0;
     b.live = true;
   } else if (b.y < 1.75 && d < 0.55) {
-    b.vx = fx * (p.speed + 0.8); b.vz = fz * (p.speed + 0.8); b.vy = 0.4;
+    b.vx = fx * (p.speed + 0.8); b.vz = fz * (p.speed + 0.8); b.vy = -1.2;
     b.sx = b.sy = b.sz = 0;
-    p.trapT = 0; p.lockout = 0.12;
+    p.trapT = 0; p.lockout = 0.26;
     w.events.push({ type: 'trap', hard: rel, high: true });
   }
 }
