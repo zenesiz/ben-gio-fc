@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Mã phần trên lưới, trùng với PART trong tools/vrm/convert.ts */
-export const PART = { cloth: 0, skin: 1, face: 2, hair: 3, eye: 4, lash: 5, mouth: 6, shoe: 7, shorts: 8 } as const;
+export const PART = { cloth: 0, skin: 1, face: 2, hair: 3, eye: 4, lash: 5, mouth: 6, shoe: 7, shorts: 8, wear: 9 } as const;
 
 export interface Piece {
   name: string; n: number; joints: number[][];
@@ -9,6 +9,10 @@ export interface Piece {
   /** Ba mức chi tiết: cận cảnh, trên sân, ở xa. */
   lod: Uint16Array[];
   live: Uint16Array; expr: Record<string, Float32Array>;
+  /** Độ che khuất khi bỏ các lọn tóc đi, và cờ đánh dấu đỉnh thuộc lọn tóc rời. */
+  bare?: Uint8Array; strand?: Uint8Array;
+  /** Bán kính hộp sọ theo hướng nhìn từ tâm đầu. */
+  skull?: { c: [number, number, number]; nu: number; nv: number; r: number[] };
 }
 
 async function unzip(url: string): Promise<ArrayBuffer> {
@@ -25,7 +29,7 @@ export async function loadPiece(url: string): Promise<Piece> {
   for (let i = 0; i < pos.length; i++) { const c = i % 3; pos[i] = h.lo[c] + (q[i]! / 65535) * (h.hi[c] - h.lo[c]); }
   const live = at('live', Uint16Array, 2), ex = at('expr', Int16Array, 2), expr: Record<string, Float32Array> = {};
   (h.expr as string[]).forEach((name, e) => { const o = new Float32Array(live.length * 3); for (let i = 0; i < o.length; i++) o[i] = (ex[e * o.length + i]! / 32767) * h.exprScale; expr[name] = o; });
-  return { name: h.name, n: h.n, joints: h.joints, pos, nor: at('nor', Int8Array, 1), uv: at('uv', Uint16Array, 2), bone: at('bone', Uint8Array, 1), wt: at('wt', Uint8Array, 1), ext: at('ext', Uint8Array, 1), lod: [0, 1, 2].map((i) => at(`idx${i}`, Uint16Array, 2)), live, expr };
+  return { name: h.name, n: h.n, joints: h.joints, pos, nor: at('nor', Int8Array, 1), uv: at('uv', Uint16Array, 2), bone: at('bone', Uint8Array, 1), wt: at('wt', Uint8Array, 1), ext: at('ext', Uint8Array, 1), lod: [0, 1, 2].map((i) => at(`idx${i}`, Uint16Array, 2)), live, expr, ...(h.table.bare ? { bare: at('bare', Uint8Array, 1) } : {}), ...(h.table.strand ? { strand: at('strand', Uint8Array, 1) } : {}), ...(h.skull ? { skull: h.skull } : {}) };
 }
 
 export type Level = 0 | 1 | 2;

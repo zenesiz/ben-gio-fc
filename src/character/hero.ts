@@ -15,7 +15,7 @@ export class Hero implements Actor {
   readonly u: AnimeUniforms;
   readonly triangles: number;
   readonly lods: THREE.BufferGeometry[];
-  readonly pieces: [Piece, Piece];
+  readonly pieces: Piece[];
   private readonly rest: Float32Array;
   private readonly live: { at: number; piece: Piece; cur: Float32Array } | null = null;
   private readonly position: THREE.BufferAttribute;
@@ -23,16 +23,18 @@ export class Hero implements Actor {
   private shown: Expr = 'neutral';
   private settled = true;
 
-  constructor(body: Piece, head: Piece, kit: THREE.Texture, face: THREE.Texture, build: Build = { height: 1, width: 1, belly: 0, shoulders: 1 }, headScale = 1) {
+  /** Mảnh đầu tiên là thân; các mảnh sau là mặt, tóc, phụ kiện. */
+  constructor(pieces: Piece[], kit: THREE.Texture, face: THREE.Texture, build: Build = { height: 1, width: 1, belly: 0, shoulders: 1 }, headScale = 1) {
+    const body = pieces[0]!;
     this.rig = rigFromBind(body.joints, build, headScale);
-    this.pieces = [body, head];
-    this.lods = join([body, head]);
+    this.pieces = pieces;
+    this.lods = join(pieces);
     const geo = this.lods[0]!;
     this.triangles = geo.index!.count / 3;
     this.position = geo.attributes.position as THREE.BufferAttribute;
     this.rest = (this.position.array as Float32Array).slice();
-    if (head.live.length) this.live = { at: body.n, piece: head, cur: new Float32Array(head.live.length * 3) };
-    this.u = { uBones: { value: new Float32Array(BONES * 12) }, uSway: { value: new THREE.Vector3() }, uKit: { value: kit }, uHead: { value: face }, uFlash: { value: 0 }, uCrown: { value: new THREE.Vector3(body.joints[4]![0], body.joints[4]![1]! + 0.1, body.joints[4]![2]! + 0.012) }, uHairTint: { value: new THREE.Vector3(1, 1, 1) }, uSkinTint: { value: new THREE.Vector3(1, 1, 1) } };
+    let at = 0; for (const p of pieces) { if (p.live.length) { this.live = { at, piece: p, cur: new Float32Array(p.live.length * 3) }; break; } at += p.n; }
+    this.u = { uBones: { value: new Float32Array(BONES * 12) }, uSway: { value: new THREE.Vector3() }, uKit: { value: kit }, uHead: { value: face }, uFlash: { value: 0 }, uCrown: { value: new THREE.Vector3(body.joints[4]![0], body.joints[4]![1]! + 0.1, body.joints[4]![2]! + 0.012) }, uHairTint: { value: new THREE.Vector3(1, 1, 1) }, uSkinTint: { value: new THREE.Vector3(1, 1, 1) }, uOwn: { value: 0 }, uFringe: { value: null }, uHairA: { value: new THREE.Vector3() }, uHairB: { value: new THREE.Vector3() }, uCap: { value: new THREE.Vector3() }, uIris: { value: new THREE.Vector3() } };
     this.body = new THREE.Mesh(geo, animeMaterial(this.u));
     this.outline = new THREE.Mesh(geo, animeOutline(this.u));
     this.caster = new THREE.Mesh(this.lods[2]!, animeCaster(this.u));
@@ -64,7 +66,7 @@ export class Hero implements Actor {
     this.position.needsUpdate = true;
   }
 
-  dispose(): void { for (const g of this.lods) g.dispose(); for (const m of [this.body, this.outline, this.caster]) (m.material as THREE.Material).dispose(); const k = this.u.uKit.value; (k?.userData.target as THREE.WebGLRenderTarget | undefined)?.dispose(); }
+  dispose(): void { for (const g of this.lods) g.dispose(); for (const m of [this.body, this.outline, this.caster]) (m.material as THREE.Material).dispose(); for (const t of [this.u.uKit.value, this.u.uFringe.value]) (t?.userData.target as THREE.WebGLRenderTarget | undefined)?.dispose(); }
   /** Ma trận đưa vật gắn trên đầu (gốc là tâm đầu) ra thế giới, sau khi động tác của khung hình đã tính xong. */
   crown(out: THREE.Matrix4): THREE.Matrix4 { const b = this.u.uBones.value, k = 48, c = this.u.uCrown.value; out.set(b[k]!, b[k + 1]!, b[k + 2]!, b[k + 3]!, b[k + 4]!, b[k + 5]!, b[k + 6]!, b[k + 7]!, b[k + 8]!, b[k + 9]!, b[k + 10]!, b[k + 11]!, 0, 0, 0, 1); T.makeTranslation(c.x, c.y, c.z); out.multiply(T); this.root.updateMatrix(); return out.premultiply(this.root.matrix); }
 }

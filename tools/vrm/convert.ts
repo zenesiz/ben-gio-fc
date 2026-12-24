@@ -272,9 +272,9 @@ function weldNormals(b: Bag): void {
 }
 
 // ---------- Độ che khuất: chỗ bị che thì chìm vào bóng sớm hơn (cổ dưới cằm, da dưới gấu áo) ----------
-function occlusion(target: Bag, all: Bag[], reach = 0.22, rays = 96): void {
-  const pos: number[] = [], idx: number[] = []; let o = 0;
-  for (const b of all) { pos.push(...b.pos); for (const i of b.idx) idx.push(i + o); o += b.pos.length / 3; }
+function occlusion(target: Bag, all: Bag[], reach = 0.22, rays = 96, skip?: (b: Bag, i: number) => boolean): Uint8Array {
+  const pos: number[] = [], idx: number[] = [], res = new Uint8Array(target.pos.length / 3); let o = 0;
+  for (const b of all) { for (const x of b.pos) pos.push(x); for (let t = 0; t < b.idx.length; t += 3) if (!skip?.(b, b.idx[t]!)) idx.push(b.idx[t]! + o, b.idx[t + 1]! + o, b.idx[t + 2]! + o); o += b.pos.length / 3; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const bvh = new MeshBVH(g), ray = new THREE.Ray(), n = new THREE.Vector3(), d = new THREE.Vector3();
   const dirs = Array.from({ length: rays }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / rays, r = Math.sqrt(1 - y * y), a = i * 2.399963; return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); });
@@ -287,8 +287,20 @@ function occlusion(target: Bag, all: Bag[], reach = 0.22, rays = 96): void {
       ray.origin.fromArray(target.pos, i * 3).addScaledVector(n, 0.004).addScaledVector(q, 0.002); ray.direction.copy(q);
       const hit = bvh.raycastFirst(ray, THREE.DoubleSide); if (!hit || hit.distance > reach) open += w; else open += w * (hit.distance / reach) ** 2 * 0.6;
     }
-    target.ext[i * 4 + 3] = Math.round(255 * Math.min(1, (sum ? open / sum : 1) * 1.08));
+    res[i] = Math.round(255 * Math.min(1, (sum ? open / sum : 1) * 1.08));
   }
+  return res;
+}
+
+/** Bán kính hộp sọ theo từng hướng nhìn từ tâm đầu (kinh độ x vĩ độ, đơn vị 0,1 mm), để bộ dựng tóc trong game cho tóc ôm đúng đầu. Bỏ qua vành tai. */
+function skullMap(all: Bag[], c: [number, number, number], nu = 48, nv = 24): number[] {
+  const pos: number[] = [], idx: number[] = []; let o = 0;
+  for (const b of all) { for (const x of b.pos) pos.push(x); for (let t = 0; t < b.idx.length; t += 3) { const i = b.idx[t]!, k = b.kind[i]!; if (k !== 'face' && k !== 'skin') continue; if ([0, 1, 2].some((q) => { const j = b.idx[t + q]!; return Math.abs(b.pos[j * 3]!) > 0.088 && b.pos[j * 3 + 1]! < 1.66 && b.pos[j * 3 + 2]! > -0.075; })) continue; idx.push(i + o, b.idx[t + 1]! + o, b.idx[t + 2]! + o); } o += b.pos.length / 3; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const bvh = new MeshBVH(g), ray = new THREE.Ray(new THREE.Vector3(...c), new THREE.Vector3()), R: number[] = [];
+  for (let v = 0; v <= nv; v++) for (let u = 0; u < nu; u++) { const a = (u / nu) * Math.PI * 2, e = (v / nv - 0.5) * Math.PI; ray.direction.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); let far = 0; for (const h of bvh.raycast(ray, THREE.DoubleSide)) if (h.distance > far && h.distance < 0.2) far = h.distance; R.push(far); }
+  // Chỗ thủng (vành tai vừa bỏ, cổ) lấy trung bình của các ô kề đã có
+  for (let n = 0; n < 40 && R.some((x) => !x); n++) { const P = R.slice(); for (let v = 0; v <= nv; v++) for (let u = 0; u < nu; u++) { if (P[v * nu + u]) continue; let s = 0, k = 0; for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const vv = v + dv; if (vv < 0 || vv > nv) continue; const x = P[vv * nu + ((u + du + nu) % nu)]!; if (x) { s += x; k++; } } if (k) R[v * nu + u] = s / k; } }
+  return R.map((x) => Math.round(x * 1e4));
 }
 
 // ---------- Giản lược: mỗi mức là một danh sách tam giác trên cùng bộ đỉnh ----------
@@ -344,7 +356,7 @@ function raster(b: Bag, tris: number[], size: number, put: (k: number, x: number
 }
 
 // ---------- Ghi tệp ----------
-function write(name: string, b: Bag, extra: Record<string, unknown>): void {
+function write(name: string, b: Bag, extra: Record<string, unknown>, more: [string, Uint8Array][] = []): void {
   const n = b.pos.length / 3; if (n > 65535) throw new Error(`${name}: ${n} đỉnh, quá nhiều`);
   const lo = [0, 1, 2].map((c) => Math.min(...every(b.pos, c))), hi = [0, 1, 2].map((c) => Math.max(...every(b.pos, c)));
   const q = new Uint16Array(n * 3), nr = new Int8Array(n * 4), uv = new Uint16Array(n * 2);
@@ -356,7 +368,7 @@ function write(name: string, b: Bag, extra: Record<string, unknown>): void {
   const live: number[] = []; for (let i = 0; i < n; i++) if (b.expr.some((e) => Math.abs(e[i * 3]!) + Math.abs(e[i * 3 + 1]!) + Math.abs(e[i * 3 + 2]!) > 2e-5)) live.push(i);
   const EX = 0.06, ex = new Int16Array(live.length * 3 * names.length);
   names.forEach((_, e) => live.forEach((i, k) => { for (let c = 0; c < 3; c++) ex[(e * live.length + k) * 3 + c] = Math.round(Math.max(-1, Math.min(1, b.expr[e]![i * 3 + c]! / EX)) * 32767); }));
-  const chunks: [string, ArrayBufferView][] = [['pos', q], ['nor', nr], ['uv', uv], ['bone', Uint8Array.from(b.bone)], ['wt', Uint8Array.from(b.wt)], ['ext', Uint8Array.from(b.ext)]];
+  const chunks: [string, ArrayBufferView][] = [['pos', q], ['nor', nr], ['uv', uv], ['bone', Uint8Array.from(b.bone)], ['wt', Uint8Array.from(b.wt)], ['ext', Uint8Array.from(b.ext)], ...more];
   const lods = LOD.map(([r, e]) => simplify(b, r, e));
   lods.forEach((l, i) => chunks.push([`idx${i}`, Uint16Array.from(l)]));
   if (live.length) chunks.push(['live', Uint16Array.from(live)], ['expr', ex]);
@@ -381,6 +393,10 @@ for (const p of body) add(B, p, rb.get(p));
 for (const p of head) add(Hd, p, rh.get(p));
 console.log(`quay lại ${rewind(B)} + ${rewind(Hd)} tam giác lật mặt`);
 weldNormals(B); weldNormals(Hd);
-occlusion(B, [B, Hd]); occlusion(Hd, [B, Hd]);
+for (const b of [B, Hd]) { const k = occlusion(b, [B, Hd]); for (let i = 0; i < k.length; i++) b.ext[i * 4 + 3] = k[i]!; }
+// Bản thứ hai: không có các lọn tóc, dành cho những người dùng chung khuôn mặt nhưng để kiểu tóc khác
+const lone = (b: Bag, i: number): boolean => b.kind[i] === 'hair', bareB = occlusion(B, [B, Hd], 0.22, 96, lone), bareH = occlusion(Hd, [B, Hd], 0.22, 96, lone), C0: [number, number, number] = [0, 1.655, -0.025];
 await bangs(`${out}/${id}-head.webp`, Hd, 1024);
-write(`${id}-body`, B, { joints }); write(`${id}-head`, Hd, { joints });
+// Vùng tóc lót sát da đầu được đánh dấu để tách khỏi các lọn
+write(`${id}-body`, B, { joints }, [['bare', bareB]]);
+write(`${id}-head`, Hd, { joints, skull: { c: C0, nu: 48, nv: 24, r: skullMap([B, Hd], C0) } }, [['bare', bareH], ['strand', Uint8Array.from(Hd.kind.map((k) => (k === 'hair' ? 1 : 0)))]]);

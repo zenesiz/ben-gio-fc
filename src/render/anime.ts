@@ -14,7 +14,17 @@ export interface AnimeUniforms {
   /** Đổi màu tóc và da khi hai người dùng chung một mẫu đầu. */
   uHairTint: { value: THREE.Vector3 };
   uSkinTint: { value: THREE.Vector3 };
+  /** Đầu dựng riêng (1) hay nguyên mẫu gốc (0): bóng mái tóc, màu chân tóc, màu ngọn tóc, màu mắt. */
+  uOwn: { value: number };
+  uFringe: { value: THREE.Texture | null };
+  uHairA: { value: THREE.Vector3 };
+  uHairB: { value: THREE.Vector3 };
+  uCap: { value: THREE.Vector3 };
+  uIris: { value: THREE.Vector3 };
 }
+
+/** Phụ kiện không dùng ảnh: màu nằm ngay trong tọa độ ảnh của đỉnh (đỏ và lục ở ngang, lam ở dọc). */
+const DYE = /* glsl */ `vec3 dye(vec2 u) { float x = floor(u.x * 65535. + .5), r = floor(x / 256.); return vec3(r, x - r * 256., floor(u.y * 255. + .5)) / 255.; }`;
 
 const SKIN = /* glsl */ `
 uniform vec4 uBones[${BONES * 3}];
@@ -37,8 +47,9 @@ export function animeMaterial(u: AnimeUniforms): THREE.ShaderMaterial {
     vertexShader: /* glsl */ `
 ${SKIN}
 uniform mat4 uShadowMat, uFixedMat;
-varying vec3 vN, vV, vR, vShadow, vFixed; varying vec2 vUv; varying vec4 vAo; flat varying int vPart;
+varying vec3 vN, vV, vR, vShadow, vFixed; varying vec2 vUv; varying vec4 vAo; flat varying int vPart; flat varying vec3 vDye;
 uniform vec3 uCrown, uSun;
+${DYE}
 void main() {
   vec3 p = position, n = normal;
   skin(p, n);
@@ -52,7 +63,7 @@ void main() {
   vAo = vec4(aExt.w / 255., q.y / (length(q) + 1e-4), q.x, q.z);
   // Hướng ra ngoài của cả khối tóc (khớp đầu là khớp số 4): ánh viền tính theo khối, không theo từng lọn
   vR = mat3(modelMatrix) * vec3(dot(uBones[12].xyz, q), dot(uBones[13].xyz, q), dot(uBones[14].xyz, q));
-  vUv = uv; vPart = int(aExt.z + .5);
+  vUv = uv; vPart = int(aExt.z + .5); vDye = vPart == 9 ? dye(uv) : vec3(0.);
   vV = cameraPosition - w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
   if (vPart == ${5}) {
@@ -63,17 +74,28 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 uniform vec3 uSunTint, uShade, uRimDir, uRim, uFog, uKey, uHairTint, uSkinTint;
-uniform vec2 uFogRange; uniform float uSelf, uFlash;
-uniform sampler2D uKit, uHead;
-varying vec3 vN, vV, vR; varying vec2 vUv; varying vec4 vAo; flat varying int vPart;
+uniform vec2 uFogRange; uniform float uSelf, uFlash, uOwn;
+uniform vec3 uHairA, uHairB, uCap, uIris;
+uniform sampler2D uKit, uHead, uFringe;
+varying vec3 vN, vV, vR; varying vec2 vUv; varying vec4 vAo; flat varying int vPart; flat varying vec3 vDye;
 ${SHADOW}
 void main() {
   bool onBody = vPart < 2 || vPart > 6;
   vec4 kit = texture2D(uKit, vUv), hd = texture2D(uHead, vUv);
-  vec4 t = onBody ? kit : hd;
+  vec4 t = vPart == 9 ? vec4(vDye, 1.) : onBody ? kit : hd;
   if (t.a < .5) discard;
   vec3 base = t.rgb, n = normalize(gl_FrontFacing ? vN : -vN), v = normalize(vV);
-  if (vPart == 3 || vPart == 5) base = min(base * uHairTint, 1.); else if (vPart == 2) base = min(base * uSkinTint, 1.);
+  float fringe = mix(smoothstep(.7, .9, t.a), smoothstep(.36, .64, texture2D(uFringe, vUv * 1.6).r), uOwn);
+  if (vPart == 2) base = min(base * uSkinTint, 1.);
+  else if (uOwn < .5) { if (vPart == 3 || vPart == 5) base = min(base * uHairTint, 1.); }
+  else if (vPart == 3) {
+    // Ảnh tóc chia ba làn, mỗi lọn nằm trong một làn: mép lọn sẫm hơn, ba sắc độ lệch nhau một chút
+    float hx = (vUv.x * 1024. - 646.) / 84., side = min(fract(hx), 1. - fract(hx));
+    base = vUv.y > .502 ? uCap : mix(uHairA, uHairB, smoothstep(.36, .98, vUv.y * 2.)) * mix(.8, 1., smoothstep(.02, .2, side)) * (.94 + .06 * floor(hx));
+  }
+  // Mày theo màu tóc, mi luôn sẫm để mắt vẫn rõ khi tóc nhạt màu
+  else if (vPart == 5) base = vUv.y > .915 ? uHairA * .82 : min(base * min(uHairTint, vec3(1.1)), 1.);
+  else if (vPart == 4 && vUv.x < .315 && vUv.y > .62 && vUv.y < .79) { float g = max(base.g, base.b); base = mix(mix(uIris * .16, uIris, smoothstep(.06, .6, g)), mix(uIris, vec3(1.), .42), smoothstep(.55, .86, g)); }
   float sun = mix(1., sunlit(), uSelf), d = dot(n, uKey), rimK = 1.;
   vec3 dark = base * mix(uShade, vec3(.86, .7, .8), .45); float edge = .05, soft = .03;
   if (vPart == 1 || vPart == 2) { dark = base * vec3(.86, .66, .66); edge = vPart == 2 ? -.12 : .02; soft = .04; rimK = .7; }
@@ -83,14 +105,14 @@ void main() {
   // Chỗ khuất chìm vào bóng sớm hơn, nên cằm đổ bóng xuống cổ, gấu áo đổ bóng xuống quần
   d -= (1. - smoothstep(.25, .85, vAo.x)) * (vPart == 2 ? .55 : 1.1);
   float lit = smoothstep(edge - soft, edge + soft, d) * sun;
-  if (vPart == 2) lit *= smoothstep(.7, .9, t.a);
+  if (vPart == 2) lit *= fringe;
   vec3 c = mix(dark, base * uSunTint, lit);
   if (vPart == 1 || vPart == 2) c = mix(c, base * vec3(1.02, .74, .66), smoothstep(0., .5, lit) * smoothstep(1., .5, lit) * .7);
   if (vPart == 3) {
     // Vòng sáng trên tóc: đứt quãng theo từng lọn, dày mỏng khác nhau, trôi nhẹ theo góc nhìn
     float lock = atan(vAo.z, vAo.w) * 5.1 + vUv.x * 3., id = floor(lock), r = fract(sin(id * 91.7) * 437.5), jag = abs(fract(lock) - .5);
-    float e = vAo.y - .56 - v.y * .28 + jag * .12 - r * .05, w = mix(.012, .05, r) * step(.22, r);
-    float ring = smoothstep(w, w * .55, abs(e)) * smoothstep(.12, .4, dot(n, v));
+    float e = vAo.y - .56 - v.y * .28 + jag * .12 - r * .05, w = mix(.012, .05, r);
+    float ring = (1. - smoothstep(w * .55, w, abs(e))) * step(.22, r) * smoothstep(.12, .4, dot(n, v)) * (vUv.y > .502 ? 0. : 1.);
     c = mix(c, base * 1.35 + vec3(.16, .1, .03), ring * mix(.2, .85, lit));
   }
   vec3 rn = vPart == 3 ? normalize(mix(n, normalize(vR), .78)) : n;
@@ -109,7 +131,8 @@ export function animeOutline(u: AnimeUniforms, px = 2.2): THREE.ShaderMaterial {
     vertexShader: /* glsl */ `
 ${SKIN}
 uniform vec2 uRes; uniform float uPx;
-varying vec2 vUv; flat varying int vPart;
+varying vec2 vUv; flat varying int vPart; flat varying vec3 vDye;
+${DYE}
 void main() {
   vec3 p = position, n = normal;
   skin(p, n);
@@ -121,18 +144,19 @@ void main() {
   if (aExt.z > 2.5 && aExt.z < 3.5) w *= smoothstep(220., 520., unit);
   clip.xy += d * w * 2. / uRes * clip.w;
   clip.z += .0002 * clip.w;
-  vPart = int(aExt.z + .5); vUv = uv;
+  vPart = int(aExt.z + .5); vUv = uv; vDye = vPart == 9 ? dye(uv) : vec3(0.);
   if (aExt.x < 8.) clip = vec4(2., 2., 2., 1.);
   gl_Position = clip;
 }`,
     fragmentShader: /* glsl */ `
-uniform sampler2D uKit, uHead; varying vec2 vUv; flat varying int vPart;
+uniform sampler2D uKit, uHead; uniform vec3 uHairA, uHairB, uCap, uSkinTint; uniform float uOwn; varying vec2 vUv; flat varying int vPart; flat varying vec3 vDye;
 void main() {
   vec4 kit = texture2D(uKit, vUv), hd = texture2D(uHead, vUv);
-  vec4 t = vPart < 2 || vPart > 6 ? kit : hd;
+  vec4 t = vPart == 9 ? vec4(vDye, 1.) : vPart < 2 || vPart > 6 ? kit : hd;
   if (t.a < .5) discard;
   bool sk = vPart == 1 || vPart == 2;
-  gl_FragColor = vec4(sk ? t.rgb * vec3(.5, .24, .24) : mix(t.rgb * .34, vec3(.15, .08, .19), .5), 1.);
+  vec3 b = t.rgb; if (vPart == 2) b *= uSkinTint; else if (vPart == 3 && uOwn > .5) b = vUv.y > .502 ? uCap : mix(uHairA, uHairB, smoothstep(.36, .98, vUv.y * 2.));
+  gl_FragColor = vec4(sk ? b * vec3(.5, .24, .24) : mix(b * .34, vec3(.15, .08, .19), .5), 1.);
 }`,
   });
 }

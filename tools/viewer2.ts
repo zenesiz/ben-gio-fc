@@ -3,7 +3,8 @@ import '@fontsource/dela-gothic-one/latin.css';
 import '@fontsource/dela-gothic-one/vietnamese.css';
 import '@fontsource/dela-gothic-one/latin-ext.css';
 import { bakeKit } from '../src/character/kit.ts';
-import { BENGIO, rivalLook } from '../src/character/look.ts';
+import { Cast } from '../src/character/cast.ts';
+import { BENGIO, rivalLook, type Look } from '../src/character/look.ts';
 import { Hero } from '../src/character/hero.ts';
 import { loadPiece, type Piece } from '../src/character/mesh.ts';
 import { solve, newPose, P } from '../src/character/pose.ts';
@@ -31,11 +32,12 @@ const far = new THREE.Vector3(), ball = new THREE.Vector3();
   THREE, scene, cam, light, heroes, ground, P, newPose, solve, Animator, st, stepLength, r,
   clear() { for (const h of heroes) scene.remove(h.root); heroes.length = 0; },
   BENGIO, rivalLook,
+  async cast(look: Look, x = 0, z = 0, ry = 0) { await document.fonts.load('40px "Dela Gothic One"', 'BẾN GIÓ 10 HẢI'); const c = await once('cast', async () => { const q = new Cast(r); await q.load('hai', ['hai']); return q; }), h = c.make(look, 1024); h.root.position.set(x, 0, z); h.root.rotation.y = ry; scene.add(h.root); heroes.push(h); return h; },
   dress(h: Hero, look = BENGIO[0]!, size = 1024) { h.u.uKit.value = bakeKit(r, h.pieces[0]!, h.lods[0]!, h.u.uKit.value!, look, size); return h; },
   async add(id: string, x = 0, z = 0, ry = 0, body = id, head = 1) {
     await document.fonts.load('40px "Dela Gothic One"', 'BẾN GIÓ 10 HẢI');
     const [b, h, k, f] = await Promise.all([once(`${body}-b`, () => loadPiece(`/char/${body}-body.json`)), once(`${id}-h`, () => loadPiece(`/char/${id}-head.json`)), once(`${body}-k`, () => tex(`/char/${body}-body.webp`)), once(`${id}-f`, () => tex(`/char/${id}-head.webp`))]) as [Piece, Piece, THREE.Texture, THREE.Texture];
-    const c = new Hero(b, h, k, f, undefined, head); c.root.position.set(x, 0, z); c.root.rotation.y = ry; scene.add(c.root); heroes.push(c); return c;
+    const c = new Hero([b, h], k, f, undefined, head); c.root.position.set(x, 0, z); c.root.rotation.y = ry; scene.add(c.root); heroes.push(c); return c;
   },
   pose(h: Hero, s: Partial<BodyState>, look: number[] = [0, 1.45, 50], n = 40) {
     const a = new Animator(1), S = st({ x: h.root.position.x, z: h.root.position.z, heading: h.root.rotation.y, ...s });
