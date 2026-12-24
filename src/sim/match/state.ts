@@ -3,11 +3,13 @@ import { SQUAD_BENGIO, SQUAD_GAXEP } from '../../data/squads.ts';
 import { PITCH } from '../constants.ts';
 import { makeBall } from '../ball.ts';
 import { makePlayer } from '../player.ts';
-import type { Player } from '../types.ts';
+import type { Player, TrickId } from '../types.ts';
 import { makeWorld, type World } from '../world.ts';
 
 export type Side = 0 | 1;
 export type Level = 'easy' | 'mid' | 'hard';
+/** Chạm trán có dừng hình chọn thẻ hay không: đủ như thường, chỉ pha gần khung thành, hoặc đá liền mạch. */
+export type StopMode = 'full' | 'few' | 'off';
 /** Hướng tấn công: Bến Gió luôn đá về +X để người chơi khỏi rối. */
 export const dirOf = (s: Side): 1 | -1 => (s === 0 ? 1 : -1);
 export const foe = (s: Side): Side => (s === 0 ? 1 : 0);
@@ -16,7 +18,7 @@ export const foe = (s: Side): Side => (s === 0 ? 1 : 0);
 export type GagId =
   | 'bum' | 'face' | 'spin' | 'split' | 'flip' | 'bonk' | 'dream' | 'bounce' | 'slip'
   | 'read' | 'sleep' | 'tiptoe' | 'ticket' | 'shiver' | 'row' | 'bow' | 'pack' | 'palm'
-  | 'slide' | 'clamp' | 'stand' | 'dive' | 'early' | 'smother' | 'joy';
+  | 'slide' | 'clamp' | 'stand' | 'dive' | 'early' | 'smother' | 'joy' | 'nod';
 export interface Gag { id: GagId; t: number; dur: number; vx: number; vz: number; /** Bên đổ người hoặc chiều xoay. */ side: 1 | -1 }
 
 export interface Man extends Player {
@@ -28,6 +30,12 @@ export interface Man extends Player {
   /** Giây đã cầm bóng, để AI không chuyền ngay tức khắc. */
   held: number;
   aiFast: boolean;
+  /** Giây còn lại của pha băng lên xin bóng sau khi chuyền. */
+  runT: number;
+  /** Cú xoạc đang trượt: hướng và đã chạm ai chưa. */
+  tackle: { ux: number; uz: number; hit: boolean } | null;
+  /** Máy lấy đà trước khi xoạc, đủ lâu để người chơi kịp né. */
+  wind: number;
 }
 
 export type Phase = 'intro' | 'kickoff' | 'play' | 'duel' | 'shot' | 'goal' | 'dead' | 'half' | 'full';
@@ -57,7 +65,13 @@ export interface ShotPlay {
   tap: number; mark: 'perfect' | 'good' | 'miss' | 'none';
   p: number; end: ShotEnd; blocker: number;
   aimY: number; aimZ: number; eta: number; flyT: number; done: boolean; side: 1 | -1; keepZ: number;
+  /** Cú sút liền mạch: không dừng hình, không đổi góc máy. */
+  live: LiveKind | null; open: boolean; /** Lực đã canh, 0..1, quá 1 là giữ lố. */ pw: number;
 }
+export type LiveKind = 'drive' | 'curl' | 'chip' | 'head' | 'volley';
+/** Bốn nút đá bóng; giữ lâu hay chóng thì ra lực. */
+export type KickKey = 'pass' | 'through' | 'lob' | 'shoot';
+export interface Want { key: KickKey; power: number; tap: boolean; mod: boolean; curl: boolean; t: number }
 
 export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff'; side: Side; x: number; z: number; taker: number; t: number }
 
@@ -76,6 +90,12 @@ export type MatchEvent =
   | { type: 'out'; kind: Restart['kind']; side: Side; sea: boolean }
   | { type: 'switch'; id: number }
   | { type: 'tired'; id: number }
+  | { type: 'trick'; id: number; trick: TrickId; foe: number; win: boolean }
+  | { type: 'windup'; id: number } | { type: 'slide'; id: number }
+  | { type: 'tackle'; id: number; on: number; win: boolean; behind: boolean }
+  | { type: 'live'; id: number; kind: LiveKind }
+  | { type: 'cry'; what: 'press' | 'keeper' | 'onetwo'; id: number }
+  | { type: 'push'; side: Side; v: number }
   | { type: 'dog'; what: 'enter' | 'grab' | 'lost' | 'leave' };
 
 export interface Stats { shots: number; duels: number; won: number; pass: number; good: number; saves: number; poss: number }
@@ -103,15 +123,26 @@ export interface Match extends World {
   plan: { t: number; path: { x: number; y: number; z: number }[]; chase: [number, number]; press: [number, number]; cover: [number, number]; line: [number, number] };
   ev: MatchEvent[];
   kickSide: Side; restT: number;
+  stopMode: StopMode;
+  /** Thế trận từng bên: -1 lùi sâu, 0 cân bằng, 1 dâng cao. */
+  push: [number, number];
+  /** Nút đá đang giữ, cú đá bấm sẵn chờ bóng tới, và đích đang nhắm để vẽ dấu trên cỏ. */
+  hold: { key: KickKey | null; t: number; mod: boolean; curl: boolean }; want: Want | null; aim: { id: number; x: number; z: number } | null;
+  /** Người chơi đang gọi đồng đội áp sát, đang gọi thủ môn lao ra. */
+  call: boolean; rush: boolean;
+  /** Giây kể từ khi bóng đổi bên, để không tính nhầm cú bấm còn dở của nút cũ. */
+  since: number; ownSide: Side;
+  /** Độ "nhờn" với động tác qua người, và thời gian nghỉ giữa hai cú xoạc của máy. */
+  heat: number; slideCool: number; noAir: boolean;
 }
 
 const stats = (): Stats => ({ shots: 0, duels: 0, won: 0, pass: 0, good: 0, saves: 0, poss: 0 });
 
-export function makeMatch(seed: number, opt: { level?: Level; halfLen?: number; human?: Side | -1 } = {}): Match {
+export function makeMatch(seed: number, opt: { level?: Level; halfLen?: number; human?: Side | -1; stops?: StopMode } = {}): Match {
   const w = makeWorld(seed), squads: [Squad, Squad] = [SQUAD_BENGIO, SQUAD_GAXEP], men: Man[] = [];
   for (const side of [0, 1] as const) squads[side].men.forEach((cap, i) => {
     const s = dirOf(side), id = side * 11 + i;
-    men.push({ ...makePlayer(id, side, s * Math.min(cap.u, -2), s * cap.w, side === 0 ? Math.PI / 2 : -Math.PI / 2, cap.id === 'hai' || w.rng() < 0.2 ? 'L' : 'R'), cap, side, gag: null, stam: 1, immune: 0, held: 0, aiFast: false, aiLag: w.rng() * 0.2, phase: w.rng() });
+    men.push({ ...makePlayer(id, side, s * Math.min(cap.u, -2), s * cap.w, side === 0 ? Math.PI / 2 : -Math.PI / 2, cap.id === 'hai' || w.rng() < 0.2 ? 'L' : 'R'), cap, side, gag: null, stam: 1, immune: 0, held: 0, aiFast: false, runT: 0, tackle: null, wind: 0, aiLag: w.rng() * 0.2, phase: w.rng() });
   });
   const m: Match = Object.assign(w, {
     men, squads, level: opt.level ?? 'mid', human: opt.human ?? 0,
@@ -122,6 +153,7 @@ export function makeMatch(seed: number, opt: { level?: Level; halfLen?: number; 
     lastSide: 0 as Side, lastBy: 0, passTo: -1, freeT: 0, cool: 3, stops: 0, stopAt: -9, pick: -1, tapped: false, wantShot: 0, gkHold: 0, habit: {},
     plan: { t: 0, path: [], chase: [-1, -1] as [number, number], press: [-1, -1] as [number, number], cover: [-1, -1] as [number, number], line: [-20, -20] as [number, number] },
     ev: [], kickSide: 0 as Side, restT: 0,
+    stopMode: opt.stops ?? ('full' as StopMode), push: [0, 0] as [number, number], hold: { key: null, t: 0, mod: false, curl: false }, want: null, aim: null, call: false, rush: false, since: 9, ownSide: 0 as Side, heat: 0, slideCool: 4, noAir: false,
   });
   m.players = men; m.keeper.on = false; m.targets = []; Object.assign(m.ball, makeBall(0, 0)); m.ball.owner = -1;
   // Con Vện chỉ ra sân khoảng một phần ba số trận, vào lúc bất kỳ
@@ -134,5 +166,5 @@ export const pace = (p: Man): number => (0.86 + p.cap.spd * 0.0021) * (0.84 + 0.
 export const isGk = (p: Man): boolean => p.cap.duty === 'GK';
 /** Khoảng cách tới tâm khung thành mà cầu thủ đang tấn công. */
 export const goalDist = (p: { x: number; z: number; side: Side }): number => Math.hypot(PITCH.hl * dirOf(p.side) - p.x, p.z);
-export const startGag = (p: Man, id: GagId, dur: number, vx = 0, vz = 0, side: 1 | -1 = 1): void => { p.gag = { id, t: 0, dur, vx, vz, side }; p.act = 'move'; p.kick = null; };
+export const startGag = (p: Man, id: GagId, dur: number, vx = 0, vz = 0, side: 1 | -1 = 1): void => { p.gag = { id, t: 0, dur, vx, vz, side }; p.act = 'move'; p.kick = null; p.trick = null; p.tackle = null; p.wind = 0; };
 export const cheer = (m: Match, side: Side, n: number): void => { m.spirit[side] = Math.max(0, Math.min(100, m.spirit[side] + n)); };

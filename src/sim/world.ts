@@ -3,7 +3,8 @@ import { makeBall, stepFreeBall } from './ball.ts';
 import { spawnCrowd, stepCrowd } from './crowd.ts';
 import { clamp, damp, fract, lerp, makeRng, smooth, wrap } from './math.ts';
 import { makePlayer, movePlayer, separate } from './player.ts';
-import { aimKick, CHARGE, launchKick } from './shot.ts';
+import { aimKick, CHARGE, launchKick, styleShot, type ShotStyle } from './shot.ts';
+import { beginTrick, stepTrick, trickOf } from './trick.ts';
 import type { Ball, Foot, Input, KickType, Player, SimEvent, Target } from './types.ts';
 
 /** Pha sải chân mà mũi chân trái / phải vươn ra xa nhất, ngay trước khi chạm đất. */
@@ -17,10 +18,10 @@ export interface World {
   ballDir: number;
   ballSide: number;
   touchTau: number;
-  charge: { on: boolean; t: number; power: number };
-  passHold: { on: boolean; t: number };
+  charge: { on: boolean; t: number; power: number; style?: ShotStyle };
+  passHold: { on: boolean; t: number; lob?: boolean };
   /** Cú đá bấm sẵn khi chưa có bóng, chờ bóng tới chân. */
-  queued: { type: KickType; power: number; t: number } | null;
+  queued: { type: KickType; power: number; t: number; style?: ShotStyle } | null;
   keeper: { x: number; z: number; vz: number; on: boolean; hitT: number };
   targets: Target[];
   score: { goals: number; shots: number; streak: number };
@@ -79,15 +80,16 @@ export function stepWorld(w: World, input: Input, dt: number): void {
   const me = w.players[0]!;
   for (const p of w.players) {
     p.lockout = Math.max(0, p.lockout - dt);
-    p.trapT += dt;
+    p.trapT += dt; p.trickWait = Math.max(0, p.trickWait - dt);
   }
   handleButtons(w, me, input, dt);
 
   const mag = Math.min(1, Math.hypot(input.mx, input.mz));
   if (me.act === 'kick') stepKick(w, me, input, dt);
+  else if (me.trick) stepTrick(me, dt);
   else {
-    const slow = w.charge.on ? 0.82 : 1;
-    movePlayer(me, input.mx, input.mz, mag * slow, input.sprint && !w.charge.on, w.ball.owner === 0, dt);
+    const slow = w.charge.on ? 0.82 : input.curl ? 0.62 : 1;
+    movePlayer(me, input.mx, input.mz, mag * slow, input.sprint && !w.charge.on && !input.curl, w.ball.owner === 0, dt);
   }
   if (w.players.length > 1) { stepCrowd(w.players, w.ball, dt, w.rng); separate(w.players); }
 
@@ -108,21 +110,28 @@ export function stepWorld(w: World, input: Input, dt: number): void {
 
 function handleButtons(w: World, me: Player, input: Input, dt: number): void {
   const has = w.ball.owner === 0;
-  if (input.shoot && !w.prev.shoot && me.act !== 'kick') w.charge = { on: true, t: 0, power: 0 };
+  // Vuốt: động tác qua người
+  if (input.fn !== undefined && input.fn !== w.prev.fn && (input.fx || input.fz) && has && me.act !== 'kick' && !me.trick && me.trickWait <= 0) {
+    const id = trickOf(me, input.fx!, input.fz!, false); beginTrick(me, id, input.fx!, input.fz!); w.events.push({ type: 'trick', id }); if (id === 'knock') knockOn(w, me, input.fx!, input.fz!);
+  }
+  // Đang canh lực mà bấm chuyền là vờ sút
+  if (w.charge.on && has && input.pass && !w.prev.pass && !me.trick) { w.charge = { on: false, t: 0, power: 0 }; beginTrick(me, 'fake', Math.sin(me.heading), Math.cos(me.heading)); w.events.push({ type: 'trick', id: 'fake' }); return; }
+  if (input.shoot && !w.prev.shoot && me.act !== 'kick') w.charge = { on: true, t: 0, power: 0, style: 'drive' };
   if (w.charge.on) {
+    if (input.shoot) w.charge.style = input.mod ? 'chip' : input.curl ? 'curl' : 'drive';
     w.charge.t += dt;
     w.charge.power = clamp(w.charge.t / CHARGE.full, 0, 1);
     if (!input.shoot || w.charge.t > CHARGE.max) {
-      const power = Math.max(0.12, w.charge.power);
+      const power = Math.max(0.12, w.charge.power), style = w.charge.style ?? 'drive';
       w.charge = { on: false, t: 0, power: 0 };
-      if (has) beginKick(w, me, 'shot', power, input); else w.queued = { type: 'shot', power, t: 0.7 };
+      if (has) beginKick(w, me, 'shot', power, input, style); else w.queued = { type: 'shot', power, t: 0.7, style };
     }
   }
-  if (input.pass && !w.prev.pass && me.act !== 'kick' && !w.charge.on) w.passHold = { on: true, t: 0 };
+  for (const lob of [false, true]) if ((lob ? input.lob && !w.prev.lob : input.pass && !w.prev.pass) && me.act !== 'kick' && !w.charge.on && !w.passHold.on) w.passHold = { on: true, t: 0, lob };
   if (w.passHold.on) {
     w.passHold.t += dt;
-    if (!input.pass || w.passHold.t > 0.9) {
-      const long = w.passHold.t > 0.22, power = clamp((w.passHold.t - 0.22) / 0.6, 0, 1);
+    if (!(w.passHold.lob ? input.lob : input.pass) || w.passHold.t > 0.9) {
+      const long = w.passHold.lob === true || w.passHold.t > 0.22, power = clamp((w.passHold.t - 0.22) / 0.6, 0, 1);
       w.passHold = { on: false, t: 0 };
       const type: KickType = long ? 'lob' : 'pass';
       if (has) beginKick(w, me, type, power, input); else w.queued = { type, power, t: 0.5 };
@@ -130,14 +139,20 @@ function handleButtons(w: World, me: Player, input: Input, dt: number): void {
   }
   if (w.queued) {
     w.queued.t -= dt;
-    if (has) { const q = w.queued; w.queued = null; beginKick(w, me, q.type, q.power, input); }
+    if (has) { const q = w.queued; w.queued = null; beginKick(w, me, q.type, q.power, input, q.style); }
     else if (w.queued.t <= 0) w.queued = null;
   }
 }
 
-function beginKick(w: World, p: Player, type: KickType, power: number, input: Input): void {
+/** Đẩy bóng dài về phía trước rồi đuổi theo. */
+export function knockOn(w: World, p: Player, fx: number, fz: number): void {
+  const n = Math.hypot(fx, fz) || 1, x = (fx / n) * 0.45 + Math.sin(p.heading) * 0.55, z = (fz / n) * 0.45 + Math.cos(p.heading) * 0.55, d = Math.hypot(x, z) || 1, v = clamp(p.speed + 2.9, 7.4, 11), b = w.ball;
+  b.owner = -1; b.vx = (x / d) * v; b.vz = (z / d) * v; b.vy = 0.5; b.sx = b.sy = b.sz = 0; b.live = true; p.heading = Math.atan2(x, z); p.lockout = 0.3;
+}
+
+function beginKick(w: World, p: Player, type: KickType, power: number, input: Input, style: ShotStyle = 'drive'): void {
   const foot: Foot = type === 'shot' ? p.foot : p.phase < 0.5 ? 'R' : 'L';
-  p.kick = aimKick(p, w.ball, type, power, foot, input, w.rng() * 2 - 1);
+  p.kick = aimKick(p, w.ball, type, power, foot, input, w.rng() * 2 - 1); if (type === 'shot') styleShot(p.kick, w.ball, style, Math.sign(p.kick.aimZ) || 1);
   p.act = 'kick'; p.actT = 0;
 }
 

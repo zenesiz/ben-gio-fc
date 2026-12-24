@@ -5,7 +5,7 @@ import type { Foot, Player } from './types.ts';
 export function makePlayer(id: number, team: 0 | 1, x: number, z: number, heading: number, foot: Foot = 'R'): Player {
   return {
     id, team, x, z, heading, speed: 0, turn: 0, accel: 0, phase: 0, foot,
-    act: 'move', actT: 0, kick: null, lockout: 0, trapT: 9, aiX: x, aiZ: z, aiIdle: true, aiLag: 0,
+    act: 'move', actT: 0, kick: null, lockout: 0, trapT: 9, trick: null, trickWait: 0, aiX: x, aiZ: z, aiIdle: true, aiLag: 0,
   };
 }
 

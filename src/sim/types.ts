@@ -1,5 +1,8 @@
 export type Foot = 'L' | 'R';
 export type KickType = 'shot' | 'pass' | 'lob';
+/** Động tác qua người: lách ngang, xoay compa, kéo bóng quay lại, đẩy bóng dài, vờ sút. */
+export type TrickId = 'step' | 'roul' | 'drag' | 'knock' | 'fake';
+export interface Trick { id: TrickId; t: number; dur: number; /** Hướng lách trong hệ trục sân. */ ux: number; uz: number; side: 1 | -1; win: boolean }
 
 export interface Ball {
   x: number; y: number; z: number;
@@ -50,6 +53,8 @@ export interface Player {
   lockout: number;
   /** Thời gian kể từ lần khống chế bóng gần nhất, phục vụ hoạt cảnh. */
   trapT: number;
+  /** Động tác qua người đang làm và thời gian chờ trước khi làm tiếp. */
+  trick: Trick | null; trickWait: number;
   /** Bộ nhớ của AI chạy mẫu. */
   aiX: number; aiZ: number; aiIdle: boolean; aiLag: number;
 }
@@ -60,6 +65,16 @@ export interface Input {
   sprint: boolean;
   shoot: boolean;
   pass: boolean;
+  /** Nút thứ ba và thứ tư khi có bóng: chọc khe, chuyền bổng. */
+  through?: boolean; lob?: boolean;
+  /** Đổi kiểu trong lúc giữ nút: mod là bổng (lốp, chọc khe bổng, bật tường), curl là cứa lòng hoặc rê sát chân. */
+  mod?: boolean; curl?: boolean;
+  /** Khi mất bóng: xoạc, đổi người, gọi đồng đội áp sát, gọi thủ môn lao ra. */
+  slide?: boolean; swap?: boolean; call?: boolean; keeper?: boolean;
+  /** Vuốt hoặc hất cần phải: hướng trong hệ trục sân, và số thứ tự; số đổi nghĩa là vừa có cú vuốt mới. */
+  fx?: number; fz?: number; fn?: number;
+  /** Bố cục hai nút: giữ CHUYỀN lâu thì thành chuyền bổng. */
+  two?: boolean;
 }
 
 export interface Target { goal: 1 | -1; y: number; z: number; r: number; hit: boolean; t: number }
@@ -78,4 +93,5 @@ export type SimEvent =
   | { type: 'target'; index: number; all: boolean }
   | { type: 'miss' }
   | { type: 'splash'; x: number; z: number }
-  | { type: 'newball' };
+  | { type: 'newball' }
+  | { type: 'trick'; id: TrickId };

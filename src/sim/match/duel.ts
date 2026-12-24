@@ -37,7 +37,7 @@ export function startDuel(m: Match, a: Man, d: Man, user: Side | -1): void {
   const ac = user === a.side ? null : aiPick(m, a, ATK, A.atk, DEF), dc = user === d.side ? null : aiPick(m, d, DEF, T.def, ATK);
   const say = user === a.side ? tellOf(m, d, dc, DEF) : tellOf(m, a, ac, ATK);
   m.duel = { a: a.id, d: d.id, user, stage: 'meet', t: 0, wait: 0, ac, dc, am: null, dm: null, ...say, p: 0.5, win: 'a', ux, uz, ax: cx - ux * 0.95, az: cz - uz * 0.95, dx: cx + ux * 0.95, dz: cz + uz * 0.95, side: m.rng() < 0.5 ? 1 : -1, mate: -1, fired: false };
-  m.phase = 'duel'; m.phaseT = 0; m.pick = -1; m.stats[a.side].duels++; m.stats[d.side].duels++; if (user >= 0) m.stops++;
+  m.phase = 'duel'; m.phaseT = 0; m.pick = -1; m.hold.key = null; m.want = null; m.aim = null; a.trick = d.trick = null; a.tackle = d.tackle = null; a.wind = d.wind = 0; m.stats[a.side].duels++; m.stats[d.side].duels++; if (user >= 0) m.stops++;
   for (const [p, s] of [[a, 1], [d, -1]] as const) { p.act = 'move'; p.kick = null; p.gag = null; p.aiX = Math.atan2(ux * s, uz * s); }
   // Máy dùng chiêu khi đủ khí thế; "Mọt sách" thì để dành
   for (const [p, mine] of [[a, true], [d, false]] as const) {
@@ -70,7 +70,7 @@ export function stepDuel(m: Match, dt: number): void {
 
 export function odds(a: Man, d: Man, ac: Cmd, dc: Cmd, am: MoveId | null, dm: MoveId | null): number {
   // Gần khung thành thì đông chân hơn, khó qua hơn
-  const base = 0.5 + (rate(a, 'dri') * 0.72 + rate(a, 'pas') * 0.28 - rate(d, 'def')) / 130 - (goalDist(a) < 24 ? 0.07 : 0);
+  const base = 0.5 + (rate(a, 'dri') * 0.72 + rate(a, 'pas') * 0.28 - rate(d, isGk(d) ? 'gk' : 'def')) / 130 - (goalDist(a) < 24 ? 0.07 : 0);
   if (ac === 'move' && dc === 'move') return 0.5; if (ac === 'move') { const v = MOVES[am!]; return v.k - (v.weak?.cmd === dc ? v.weak.by : 0); } if (dc === 'move') return 1 - MOVES[dm!].k;
   const c = BEATS[ac] === dc ? 0.32 : BEATS[dc] === ac ? -0.32 : 0; return clamp(base + c, 0.08, 0.92);
 }
@@ -143,7 +143,7 @@ function finish(m: Match, a: Man, d: Man, win: Man | null): void {
 export function quickDuel(m: Match, a: Man, d: Man): void {
   const am = moveOf(m, a, ['dribble', 'pass']), dm = moveOf(m, d, ['guard']), k = levelOf(m, a.side).move * 0.5, kd = levelOf(m, d.side).move * 0.5;
   const ac: Cmd = am && m.rng() < k ? 'move' : aiPick(m, a, ATK, PERSONA[a.cap.persona].atk, DEF), dc: Cmd = dm && m.rng() < kd ? 'move' : aiPick(m, d, DEF, PERSONA[d.cap.persona].def, ATK);
-  const p = odds(a, d, ac, dc, ac === 'move' ? am!.id : null, dc === 'move' ? dm!.id : null) + (m.human === a.side ? -levelOf(m, d.side).edge : m.human === d.side ? levelOf(m, a.side).edge : 0), r = m.rng(), side = m.rng() < 0.5 ? 1 : -1, win = r < p ? 'a' : r > 1 - (1 - p) * 0.28 ? 'loose' : 'd', b = m.ball;
+  const p = odds(a, d, ac, dc, ac === 'move' ? am!.id : null, dc === 'move' ? dm!.id : null) + (m.human === a.side ? -levelOf(m, d.side).edge + (a.speed < 4.4 ? 0.06 : a.speed > 7 ? -0.03 : 0) - (a.trick ? 0.1 : 0) : m.human === d.side ? levelOf(m, a.side).edge : 0), r = m.rng(), side = m.rng() < 0.5 ? 1 : -1, win = r < p ? 'a' : r > 1 - (1 - p) * 0.28 ? 'loose' : 'd', b = m.ball;
   if (ac === 'move') cheer(m, a.side, -am!.cost); if (dc === 'move') cheer(m, d.side, -dm!.cost); m.stats[a.side].duels++; m.stats[d.side].duels++;
   if (win === 'a') { startGag(d, ac === 'meg' ? 'split' : ac === 'flick' ? 'bum' : 'spin', 1.5, 0, 0, side); a.immune = 1.8; cheer(m, a.side, 4); m.stats[a.side].won++; }
   else if (win === 'd') { startGag(a, dc === 'slide' ? 'flip' : dc === 'clamp' ? 'dream' : 'bounce', 1.6, Math.sin(a.heading) * (dc === 'stand' ? -4 : 3), Math.cos(a.heading) * (dc === 'stand' ? -4 : 3), side); b.owner = d.id; m.ballDir = d.heading; d.immune = 1.8; d.held = 0; cheer(m, d.side, 4); m.stats[d.side].won++; m.lastSide = d.side; m.lastBy = d.id; m.passTo = -1; m.ev.push({ type: 'gain', id: d.id, from: 'steal' }); }

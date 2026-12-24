@@ -61,6 +61,15 @@ export function aimKick(p: Player, ball: Ball, type: KickType, power: number, fo
   };
 }
 
+export type ShotStyle = 'drive' | 'curl' | 'chip';
+/** Nắn một cú sút đã nhắm khung thành theo kiểu: cứa lòng đi vòng từ ngoài vào góc xa, lốp thì bổng và chậm. `sd` là bên khung thành được nhắm. */
+export function styleShot(k: KickAction, ball: { x: number; z: number }, style: ShotStyle, sd: number): void {
+  if (!k.onGoal || style === 'drive') return;
+  const s = Math.sign(k.aimX - ball.x) || 1, d = Math.hypot(k.aimX - ball.x, k.aimZ - ball.z);
+  if (style === 'curl') { k.speed = lerp(18, 25, k.power); k.curl = (sd || 1) * s * lerp(26, 44, clamp(d / 28, 0, 1)); k.arc = 0.5; k.top = 4; k.aimY = clamp(k.aimY, 0.5, 2); }
+  else { k.speed = clamp(3.3 * Math.sqrt(d), 9, 19); k.curl = 0; k.arc = 0.85; k.top = -12; k.aimY = k.power > 0.95 ? 3.2 : 1.7; }
+}
+
 const probe = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0 };
 
 /**

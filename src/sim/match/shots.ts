@@ -2,11 +2,12 @@ import { KEEP, MOVES, PERSONA, SHOTS, BEATS, type Cmd } from '../../data/squads.
 import { flight } from '../ball.ts';
 import { BALL_R, GOAL, PITCH, stepLength } from '../constants.ts';
 import { clamp, clamp01, lerp, smooth, wrap } from '../math.ts';
+import { launchKick } from '../shot.ts';
 import { dribble, stepKick } from '../world.ts';
 import { stepFreeBall } from '../ball.ts';
-import { levelOf } from './ai.ts';
+import { levelOf, run } from './ai.ts';
 import { aiPick, moveOf, tellOf } from './duel.ts';
-import { cheer, dirOf, foe, goalDist, isGk, rate, startGag, type Man, type Match, type ShotEnd, type Side } from './state.ts';
+import { cheer, dirOf, foe, goalDist, isGk, rate, startGag, type LiveKind, type Man, type Match, type ShotEnd, type Side } from './state.ts';
 
 export const SHOT = { meet: 0.3, choose: 5, wind: 1.05, range: 33, sweet: [0.7, 0.9] as const, fine: [0.52, 0.97] as const };
 const IDLE = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
@@ -23,9 +24,9 @@ export function startShot(m: Match, p: Man): void {
   const s = dirOf(p.side), g = gkOf(m, foe(p.side)), dist = goalDist(p), user: Side | -1 = m.human, far = dist > 23, A = PERSONA[p.cap.persona], K = PERSONA[g.cap.persona];
   const sc = user === p.side ? null : aiPick(m, p, SHOTS, [A.shot[0], A.shot[1] * (dist < 9 ? 0.4 : 1), far ? 0 : A.shot[2]], KEEP), kc = user === g.side ? null : aiPick(m, g, KEEP, [K.keep[0], K.keep[1], far ? K.keep[2] * 0.3 : K.keep[2]], SHOTS);
   const say = user === p.side ? tellOf(m, g, kc, KEEP) : tellOf(m, p, sc, far ? SHOTS.slice(0, 2) : SHOTS);
-  m.shot = { by: p.id, gk: g.id, user, stage: 'choose', t: -SHOT.meet, wait: 0, sc, kc, sm: null, km: null, ...say, dist, blockers: wall(m, p), tap: -1, mark: 'none', p: 0, end: 'wide', blocker: -1, aimY: 1, aimZ: 0, eta: 9, flyT: 0, done: false, side: m.rng() < 0.5 ? 1 : -1, keepZ: clamp(p.z * 0.12, -1.4, 1.4) };
+  m.shot = { by: p.id, gk: g.id, user, stage: 'choose', t: -SHOT.meet, wait: 0, sc, kc, sm: null, km: null, ...say, dist, blockers: wall(m, p), tap: -1, mark: 'none', p: 0, end: 'wide', blocker: -1, aimY: 1, aimZ: 0, eta: 9, flyT: 0, done: false, side: m.rng() < 0.5 ? 1 : -1, keepZ: clamp(p.z * 0.12, -1.4, 1.4), live: null, open: false, pw: 0 };
   m.phase = 'shot'; m.phaseT = 0; m.pick = -1; m.tapped = false; m.wantShot = 0; m.stats[p.side].shots++; p.act = 'move'; p.kick = null; p.gag = null; g.gag = null; g.act = 'move';
-  const S = m.shot;
+  const S = m.shot; m.hold.key = null; m.want = null; m.aim = null;
   if (user !== p.side) { const v = moveOf(m, p, ['shot']); if (v && m.rng() < levelOf(m, p.side).move + 0.15) { S.sc = 'move'; S.sm = v.id; } }
   if (user !== g.side) { const v = moveOf(m, g, ['save']); if (v && m.rng() < levelOf(m, g.side).move * 0.7) { S.kc = 'move'; S.km = v.id; } }
   g.x = -dirOf(g.side) * (PITCH.hl - 0.7); m.ev.push({ type: 'shot' }); void s;
@@ -46,11 +47,17 @@ function chance(m: Match): number {
 }
 
 function fire(m: Match): void {
-  const S = m.shot!, p = m.men[S.by]!, g = m.men[S.gk]!, s = dirOf(p.side), gx = PITCH.hl * s, r = m.rng; S.p = chance(m);
+  const S = m.shot!, p = m.men[S.by]!, g = m.men[S.gk]!; S.p = chance(m);
   if (S.sm) cheer(m, p.side, -MOVES[S.sm].cost); if (S.km) cheer(m, g.side, -MOVES[S.km].cost);
+  decide(m, S.user === p.side && S.mark === 'miss' ? 2.4 : 1);
+}
+
+/** Bốc kết quả theo xác suất S.p, rồi tung cú sút bay đúng tới kết quả đó. `own` là mức dễ sút trật. */
+function decide(m: Match, own: number): void {
+  const S = m.shot!, p = m.men[S.by]!, g = m.men[S.gk]!, s = dirOf(p.side), gx = PITCH.hl * s, r = m.rng;
   const goal = r() < S.p; let end: ShotEnd = 'goal';
   if (!goal) {
-    const own = S.user === p.side && S.mark === 'miss' ? 2.4 : 1, w: [ShotEnd, number][] = [['save', S.km ? 3 : 0.85], ['parry', 0.7], ['block', S.blockers.length * 0.9], ['post', 0.28], ['wide', 0.45 * own * (S.dist > 20 ? 1.5 : 1)]]; let q = r() * w.reduce((a, b) => a + b[1], 0);
+    const w: [ShotEnd, number][] = [['save', S.km ? 3 : 0.85], ['parry', 0.7], ['block', S.blockers.length * 0.9], ['post', 0.28], ['wide', 0.45 * own * (S.dist > 20 ? 1.5 : 1)]]; let q = r() * w.reduce((a, b) => a + b[1], 0);
     for (const [e, k] of w) { q -= k; if (q <= 0) { end = e; break; } } if (S.sc === 'fake') end = 'save';
   }
   S.end = end; S.t = 0; S.done = false; m.ev.push({ type: 'fire' });
@@ -61,9 +68,42 @@ function fire(m: Match): void {
   else if (end === 'post') { if (r() < 0.4) { S.aimY = GOAL.h + 0.1; S.aimZ = sd * r() * 2.6; } else { S.aimZ = sd * (GOAL.hw + 0.03); S.aimY = lerp(0.6, 1.8, r()); } }
   else if (end === 'wide') { if (r() < 0.55) { S.aimY = lerp(3.3, 5.5, r()); S.aimZ = sd * r() * 3; } else { S.aimZ = sd * lerp(4.7, 7, r()); S.aimY = lerp(0.3, 2, r()); } }
   else { S.blocker = S.blockers[0]!; const q = m.men[S.blocker]!; S.aimY = 0.9; S.aimZ = q.z; }
+  if (S.live) { strike(m, S, p, g, end, d); return; }
   const ax = end === 'block' ? m.men[S.blocker]!.x : gx, big = S.sm ? 34 : 27 + (S.mark === 'perfect' ? 4 : 0), speed = chip ? clamp(3.3 * Math.sqrt(d), 9, 19) : slow ? clamp(3.1 * Math.sqrt(d), 8.5, 17) : Math.max(big, 15 + d * 0.5);
   p.kick = { type: 'shot', power: chip || slow ? 0.42 : 0.85, foot: p.foot, contact: 0.2, done: false, aimX: ax, aimY: S.aimY, aimZ: S.aimZ, onGoal: true, perfect: S.sm !== null || S.mark === 'perfect', dir: Math.atan2(gx - p.x, S.aimZ - p.z), speed, arc: chip || slow ? 0.85 : 0.6, curl: S.sm === 'giochuong' ? -sd * 62 * Math.sign(s) : S.sm === 'daumay' ? 0 : (p.foot === 'L' ? -1 : 1) * lerp(3, 16, clamp01(d / 30)), top: chip || slow ? -12 : 6 };
   p.act = 'kick'; p.actT = 0; S.stage = 'fly'; S.eta = 9;
+}
+
+// ---------- cú sút liền mạch ----------
+export interface LiveOpt { kind: LiveKind; /** Lực đã canh; vùng đẹp 0,72 tới 0,9, quá 1 là giữ lố tay. */ power: number; /** Cần đẩy lên hay xuống: chọn góc. */ mz: number }
+/** Sút ngay trong nhịp chạy, không dừng hình: ăn thua ở lực, góc, kiểu sút và chỗ đứng của thủ môn. */
+export function startLive(m: Match, p: Man, o: LiveOpt): void {
+  const s = dirOf(p.side), g = gkOf(m, foe(p.side)), gx = PITCH.hl * s, dist = goalDist(p), out = Math.abs(gx - g.x), wallMen = o.kind === 'chip' || o.kind === 'head' ? [] : wall(m, p);
+  const sd: 1 | -1 = Math.abs(o.mz) > 0.3 ? (o.mz > 0 ? 1 : -1) : g.z > 0.15 ? -1 : g.z < -0.15 ? 1 : m.rng() < 0.5 ? 1 : -1;
+  // Bóng cắt ngang mặt thủ môn cách anh ta bao xa; đã qua mặt thủ môn hoặc thủ môn đang nằm thì coi như lưới trống
+  const past = (g.x - p.x) * s < 0.8, k = past ? 1 : (g.x - p.x) / (gx - p.x), miss = Math.abs(lerp(p.z, sd * 2.6, k) - g.z), open = past || (g.gag !== null && g.gag.t < g.gag.dur - 0.25);
+  const pw = o.power, tone = o.kind === 'chip' ? (pw > 1 ? -0.14 : pw > 0.25 ? 0.05 : -0.06) : pw > 1 ? -0.16 : pw > 0.9 ? -0.05 : pw >= 0.72 ? 0.13 : pw >= 0.45 ? 0.05 : pw >= 0.25 ? -0.05 : -0.14;
+  let near = 9; for (const q of m.men) if (q.side !== p.side && !isGk(q) && !q.gag) near = Math.min(near, Math.hypot(q.x - p.x, q.z - p.z));
+  let P = 0.23 + (rate(p, 'sht') - rate(g, 'gk')) / 100 - 0.0125 * Math.max(0, dist - 12) - 0.1 * wallMen.length - clamp((Math.abs(p.z) / Math.max(1, PITCH.hl - Math.abs(p.x)) - 1) * 0.1, 0, 0.22) + tone + clamp((miss - 1.6) * 0.11, -0.12, 0.26) - (near < 1.7 ? 0.07 : 0);
+  // Mỗi kiểu có đất dụng võ riêng: cứa lòng ở rìa vòng cấm, lốp khi thủ môn bỏ vạch, đánh đầu khi thật gần
+  if (o.kind === 'curl') P += dist > 12 && dist < 26 ? 0.08 : -0.06; else if (o.kind === 'chip') P += out > 5 ? 0.34 : out > 2.6 ? 0.2 : -0.17; else if (o.kind === 'head') P += dist < 9 ? 0.02 : -0.12; else if (o.kind === 'volley') P += 0.05; else P -= out > 5 && !past ? 0.06 : 0;
+  if (open) P = Math.max(P, 0.86 - 0.008 * dist);
+  m.shot = { by: p.id, gk: g.id, user: -1, stage: 'fly', t: 0, wait: 0, sc: o.kind === 'chip' ? 'chip' : 'power', kc: !open && dist < 10 && out > 2 ? 'rush' : 'dive', sm: null, km: null, tell: 'power', honest: true, dist, blockers: wallMen, tap: -1, mark: 'none', p: clamp(P, 0.03, 0.95), end: 'wide', blocker: -1, aimY: 1, aimZ: 0, eta: 9, flyT: 0, done: false, side: sd, keepZ: g.z, live: o.kind, open, pw };
+  m.phase = 'shot'; m.phaseT = 0; m.wantShot = 0; m.stats[p.side].shots++; p.act = 'move'; p.kick = null; p.trick = null; m.hold.key = null; m.want = null; m.aim = null; m.ev.push({ type: 'live', id: p.id, kind: o.kind });
+  decide(m, pw > 1 ? 4 : pw > 0.9 ? 2.2 : pw < 0.45 ? 0.5 : 1);
+}
+
+/** Vẽ đường bóng cho cú sút liền mạch: kiểu nào ra tốc độ, độ xoáy, độ bổng của kiểu đó. */
+function strike(m: Match, S: NonNullable<Match['shot']>, p: Man, g: Man, end: ShotEnd, d: number): void {
+  const s = dirOf(p.side), gx = PITCH.hl * s, b = m.ball, kind = S.live!, pw = Math.min(1, S.pw), stopAt = (end === 'save' || end === 'parry') && !S.open ? g.x : end === 'block' ? m.men[S.blocker]!.x : gx;
+  if (end === 'goal' && kind === 'drive') S.aimY = lerp(0.3, 2.05, m.rng() * lerp(0.4, 1, pw)); if (end === 'goal' && kind === 'curl') S.aimY = lerp(0.6, 1.95, m.rng());
+  const speed = kind === 'chip' ? clamp(3.3 * Math.sqrt(d), 9, 19) : kind === 'curl' ? lerp(18, 25, pw) : kind === 'head' ? lerp(11, 16, pw) : kind === 'volley' ? lerp(24, 31, pw) : lerp(18, 33, pw), curl = kind === 'curl' ? S.side * s * lerp(26, 44, clamp01(d / 28)) : kind === 'drive' ? (p.foot === 'L' ? -1 : 1) * lerp(3, 14, clamp01(d / 30)) : 0;
+  const air = kind === 'head' || kind === 'volley', K = { type: 'shot' as const, power: kind === 'chip' ? 0.42 : lerp(0.4, 0.9, pw), foot: p.foot, contact: air ? 0.02 : kind === 'chip' ? 0.16 : 0.2, done: air, aimX: stopAt, aimY: S.aimY, aimZ: S.aimZ, onGoal: true, perfect: false, dir: Math.atan2(gx - p.x, S.aimZ - p.z), speed, arc: kind === 'chip' ? 0.85 : 0.6, curl, top: kind === 'chip' ? -12 : 5 };
+  S.stage = 'fly'; S.eta = 9;
+  if (!air) { p.kick = K; p.act = 'kick'; p.actT = 0; return; }
+  // Bóng đang ở trên không: chạm là đi luôn, không có nhịp lấy đà
+  p.heading = K.dir; Object.assign(b, launchKick(b, K)); b.owner = -1; b.live = true; b.inNet = false; p.lockout = 0.6; m.lastSide = p.side; m.lastBy = p.id; m.events.push({ type: 'kick', kick: K, speed });
+  if (kind === 'head') startGag(p, 'nod', 0.62, Math.sin(p.heading) * 1.6, Math.cos(p.heading) * 1.6, S.side); else { p.kick = K; p.act = 'kick'; p.actT = K.contact; }
 }
 
 export function stepShot(m: Match, dt: number, others: (skip: number[]) => void): void {
@@ -93,11 +133,12 @@ export function stepShot(m: Match, dt: number, others: (skip: number[]) => void)
   if (S.stage === 'walk') { walk(m, S, p, g, s, gx, dt, others); return; }
 
   // ---------- bóng bay ----------
+  // Cú sút liền mạch: đá xong thì người sút chạy tiếp như mọi người
   others(S.end === 'block' ? [p.id, g.id, S.blocker] : [p.id, g.id]);
-  if (p.act === 'kick') stepKick(m, p, IDLE, dt);
+  if (p.act === 'kick') stepKick(m, p, IDLE, dt); else if (S.live && !p.gag) { p.aiX = p.x + s * 6; p.aiZ = p.z * 0.9; run(m, p, dt); }
   if (b.owner === p.id) { dribble(m, p, dt); return; }
   if (S.eta > 8) {
-    const q = { ...b }, stop = S.end === 'block' ? Math.abs(m.men[S.blocker]!.x) - 0.3 : Math.abs(g.x) - 0.35; let t = 0; while (q.x * s < stop && t < 3.5) { flight(q, 1 / 120); if (q.y < BALL_R) q.y = BALL_R; t += 1 / 120; }
+    const q = { ...b }, stop = S.end === 'block' ? m.men[S.blocker]!.x * s - 0.3 : S.open || g.x * s - 0.35 < b.x * s + 0.6 ? PITCH.hl - 0.2 : g.x * s - 0.35; let t = 0; while (q.x * s < stop && t < 3.5) { flight(q, 1 / 120); if (q.y < BALL_R) q.y = BALL_R; t += 1 / 120; }
     S.eta = t; S.flyT = 0; b.live = true; b.inNet = false; m.lastSide = p.side; m.lastBy = p.id;
   }
   S.flyT += dt; if (!S.done || S.end === 'goal' || S.end === 'post' || S.end === 'wide') stepFreeBall(b, dt, m.events);
@@ -108,7 +149,8 @@ export function stepShot(m: Match, dt: number, others: (skip: number[]) => void)
 
 /** Thủ môn đổ người đúng lúc bóng tới; nếu thua thì đổ nhầm bên hoặc trễ nhịp. */
 function keeperMove(m: Match, S: NonNullable<Match['shot']>, g: Man, s: 1 | -1, dt: number): void {
-  if (g.gag) return; const left = S.eta - S.flyT; g.speed = 0;
+  if (g.gag) return; const left = S.eta - S.flyT; g.speed = 0; if (S.open) return;
+  if (S.live) g.z += clamp(S.aimZ * 0.4 - g.z, -1.5 * dt, 1.5 * dt); // nhích theo bóng trước khi đổ người
   if (S.kc === 'rush') { if (left < 0.3) startGag(g, S.end === 'goal' ? 'bum' : 'smother', S.end === 'goal' ? 1.7 : 1.2, 0, 0, S.side); return; }
   const early = S.sm === 'trechuyen' && S.end === 'goal' ? 0.95 : 0.44;
   if (S.kc === 'stay') { if (S.end === 'goal' ? left < 0.12 : left < 0.22) startGag(g, S.end === 'goal' ? 'palm' : S.end === 'save' ? 'smother' : 'dive', S.end === 'goal' ? 1.6 : 1.1, 0, 0, S.side); return; }
