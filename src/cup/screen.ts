@@ -1,4 +1,5 @@
-import { LADDER, MOVES, RIVALS, type RivalId } from '../data/squads.ts';
+import { paintFace, type Faces } from '../character/portrait.ts';
+import { LADDER, MOVES, RIVALS, type RivalId, type TeamId } from '../data/squads.ts';
 import type { Wrap } from '../match/show.ts';
 import { VOICE } from '../match/voices.ts';
 import type { Level, Match } from '../sim/match/state.ts';
@@ -10,6 +11,7 @@ import type { SkitId } from './skits.ts';
 interface Host {
   read: () => string | null; write: (s: string) => void;
   /** Diễn tiểu phẩm ở nền khi vừa tập xong. */ act: (id: SkitId, say: string) => void;
+  /** Chân dung một cầu thủ. */ snap: (team: TeamId, i: number) => Promise<Faces | null>;
   sound: (what: 'ok' | 'no' | 'tap') => void; play: () => void; home: () => void; /** Buổi tập mở thì máy quay chừa chỗ cho Hải diễn. */ stage: (on: boolean) => void;
 }
 const el = (tag: string, cls = '', html = ''): HTMLElement => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
@@ -44,12 +46,18 @@ export class CupScreen {
     return p.win ? { title: `Thắng ${foe}! Vào vòng ${at + 2}`, go: 'TIẾP TỤC', notes } : { title: `Thua ${foe}, đá lại vòng ${at + 1}`, go: 'ĐÁ LẠI NGAY', back: 'Về giải đấu, đi tập thêm', notes };
   }
 
+  private shown = '';
+  /** Đội trưởng của trường sắp gặp; vô địch rồi thì là Hải đang cười. */
+  private async mug(id: TeamId, i: number): Promise<void> {
+    if (this.shown === id) return; this.shown = id; $('nextC').innerHTML = crest(id, 52); const f = await this.h.snap(id, i); if (!f || this.shown !== id) return;
+    const c = document.createElement('canvas'); c.width = c.height = 144; c.className = 'face'; c.style.setProperty('--tone', TEAM[id].color); paintFace(c, id === 'bengio' ? f.win : f.plain); $('nextC').replaceChildren(c);
+  }
   private draw(): void {
     const c = this.cup, over = c.round >= 5, id = this.rival, V = VOICE[id], R = RIVALS[id]; $('cupT').textContent = c.season ? `Giải Mùa Hè, mùa ${c.season + 1}` : 'Giải Mùa Hè';
     $('cupS').textContent = over ? `Đã nâng ${c.cups} chiếc Cúp Trái Dừa Vàng` : `Thắng ${c.won}, thua ${c.lost}. Tranh Cúp Trái Dừa Vàng`; $('cupGo').textContent = over ? 'MÙA MỚI' : 'VÀO TRẬN';
     const list = $('ladder'); list.textContent = ''; LADDER.forEach((r, i) => { const st = i < c.round ? 'done' : i === c.round ? 'now' : 'wait', log = c.log[i], e = el('li', st, `${crest(r, 30)}<b>${RIVALS[r].name}</b><span>${st === 'done' ? (log ? `Thắng ${log[0]} – ${log[1]}` : 'Đã thắng') : st === 'now' ? `Vòng ${i + 1}` : i === 4 ? 'Chung kết' : ''}</span>`); list.append(e); });
-    if (over) { $('nextC').innerHTML = crest('bengio', 52); $('nextT').textContent = 'Bến Gió vô địch!'; $('nextA').textContent = 'Cúp đang để ở quán chè bà Bảy. Đạt xin canh cúp mỗi đêm.'; $('nextH').textContent = 'Mùa mới: năm trường kia tập cả hè, khá hơn hẳn. Bạn giữ nguyên chỉ số và chiêu.'; }
-    else { $('nextC').innerHTML = crest(id, 52); $('nextT').textContent = `Vòng ${c.round + 1}: ${R.name}`; $('nextA').textContent = V.about; $('nextH').textContent = V.hint; }
+    if (over) { void this.mug('bengio', 0); $('nextT').textContent = 'Bến Gió vô địch!'; $('nextA').textContent = 'Cúp đang để ở quán chè bà Bảy. Đạt xin canh cúp mỗi đêm.'; $('nextH').textContent = 'Mùa mới: năm trường kia tập cả hè, khá hơn hẳn. Bạn giữ nguyên chỉ số và chiêu.'; }
+    else { void this.mug(id, 8); $('nextT').textContent = `Vòng ${c.round + 1}: ${R.name}`; $('nextA').textContent = V.about; $('nextH').textContent = V.hint; }
     for (const b of $('cupLevel').querySelectorAll<HTMLElement>('button')) b.classList.toggle('on', b.dataset.v === c.level);
     const can = DRILLS.some((_, i) => (priceOf(c, i) ?? 999) <= c.points) || LESSONS.some((_, i) => canLearn(c, i) && c.points >= LESSON_PRICE); $('toTrain').textContent = `Buổi tập (${c.points} điểm)`; $('toTrain').classList.toggle('hot', can);
   }
