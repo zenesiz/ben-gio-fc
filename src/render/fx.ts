@@ -3,8 +3,8 @@ import { hex, type RGB } from '../character/loft.ts';
 import { TAU } from '../sim/math.ts';
 
 const MAX = 260;
-/** Hình vẽ của hạt: 0 cụm bụi tròn, 1 ngọn cỏ, 2 ngôi sao va chạm, 3 giấy màu, 4 vòng tròn loang. */
-type Shape = 0 | 1 | 2 | 3 | 4;
+/** Hình vẽ của hạt: 0 cụm bụi tròn, 1 ngọn cỏ, 2 ngôi sao va chạm, 3 giấy màu, 4 vòng tròn loang, 5 chiếc lá. */
+type Shape = 0 | 1 | 2 | 3 | 4 | 5;
 
 interface Particle { life: number; max: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; s0: number; s1: number; rot: number; vr: number; g: number; drag: number; shape: Shape; c: RGB; a: number }
 
@@ -31,9 +31,9 @@ export class Fx {
 attribute vec4 aPos, aCol; attribute vec2 aPar; varying vec4 vC; varying vec2 vP; varying float vS;
 void main() {
   vC = aCol; vP = position.xy * 2.; vS = aPar.y; float c = cos(aPar.x), s = sin(aPar.x);
-  vec2 q = position.xy; if (vS > 2.5 && vS < 3.5) q.y *= abs(cos(aPar.x * 1.7)) * .8 + .15;
+  vec2 q = position.xy; if ((vS > 2.5 && vS < 3.5) || vS > 4.5) q.y *= abs(cos(aPar.x * 1.7)) * .8 + .15;
   q = mat2(c, s, -s, c) * q * aPos.w;
-  vec4 v = vS > 3.5 ? viewMatrix * vec4(aPos.xyz + vec3(q.x, 0., q.y), 1.) : viewMatrix * vec4(aPos.xyz, 1.) + vec4(q, 0., 0.);
+  vec4 v = vS > 3.5 && vS < 4.5 ? viewMatrix * vec4(aPos.xyz + vec3(q.x, 0., q.y), 1.) : viewMatrix * vec4(aPos.xyz, 1.) + vec4(q, 0., 0.);
   gl_Position = projectionMatrix * v;
 }`,
       fragmentShader: /* glsl */ `
@@ -46,6 +46,7 @@ void main() {
     float t = atan(vP.y, vP.x), k = abs(fract(t / 6.28318 * 9.) - .5) * 2.; k = mix(.34, .98 - .3 * step(.5, fract(t / 6.28318 * 4.5)), pow(k, 2.2));
     if (r > k) discard; c = mix(vec3(1., .99, .92), vC.rgb, smoothstep(k * .62, k * .7, r));
   }
+  else if (vS > 4.5) { float w = .46 * (1. - vP.x * vP.x) * (1. + .25 * vP.x), e = abs(vP.y); a *= 1. - smoothstep(w, w + .05, e); c *= e < .05 ? .72 : vP.y > 0. ? 1.08 : .9; }
   else if (vS > 3.5) a *= smoothstep(.70, .78, r) * smoothstep(1., .92, r);
   if (a < .02) discard;
   gl_FragColor = vec4(c, a);
@@ -96,6 +97,11 @@ void main() {
     for (let i = 0; i < n; i++) this.emit({ x, y: 0.4, z, vx: dir * (2 + Math.random() * 5), vy: 5 + Math.random() * 6, vz: (Math.random() - 0.5) * 7, g: 5, drag: 1.1, max: 2.2 + Math.random() * 1.2, s0: 0.17, s1: 0.17, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 9, shape: 3, c: cols[i % cols.length]! });
   }
 
+  /** Lá bàng, lá phượng cuốn theo gió chướng. */
+  leaf(x: number, y: number, z: number): void {
+    this.emit({ x: x - 3, y, z, vx: 9 + Math.random() * 7, vy: (Math.random() - 0.3) * 2, vz: (Math.random() - 0.5) * 3, g: 0.6, drag: 0.4, max: 0.7 + Math.random() * 0.5, s0: 0.34, s1: 0.26, rot: Math.random() * 6, vr: 7 + Math.random() * 7, shape: 5, c: ([[0.85, 0.3, 0.16], [0.95, 0.62, 0.2], [0.52, 0.66, 0.24]] as RGB[])[Math.floor(Math.random() * 3)]! });
+  }
+
   splash(x: number, z: number): void {
     for (let i = 0; i < 34; i++) { const a = Math.random() * TAU, s = 1 + Math.random() * 3.4; this.emit({ x, y: -2.8, z, vx: Math.cos(a) * s, vy: 4 + Math.random() * 7, vz: Math.sin(a) * s, g: 11, max: 0.9 + Math.random() * 0.5, s0: 0.5, s1: 0.2, shape: 0, c: [0.93, 0.99, 0.97], a: 0.9 }); }
   }
@@ -106,6 +112,8 @@ void main() {
   }
 
   setLines(alpha: number, cx: number, cy: number, aspect: number, inner: number): void { this.lineTarget = alpha; this.lineU.uR.value = inner; this.lineU.uC.value.set(cx, cy); this.lineU.uAspect.value = aspect; }
+
+  clear(): void { this.pool.length = 0; }
 
   update(dt: number, real: number): void {
     let n = 0;
@@ -126,7 +134,7 @@ void main() {
 /** Vòng dưới chân người chơi, kiêm thanh lực khi giữ nút sút. */
 export class PlayerRing {
   readonly mesh: THREE.Mesh;
-  private readonly u = { uP: { value: 0 }, uOn: { value: 0 }, uT: { value: 0 }, uAim: { value: 0 } };
+  private readonly u = { uP: { value: 0 }, uOn: { value: 0 }, uT: { value: 0 }, uStam: { value: 1 } };
 
   constructor() {
     const g = new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2);
@@ -134,12 +142,14 @@ export class PlayerRing {
       transparent: true, depthWrite: false, uniforms: this.u,
       vertexShader: `varying vec2 vP; void main() { vP = vec2(position.x, position.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: /* glsl */ `
-uniform float uP, uOn, uT, uAim; varying vec2 vP;
+uniform float uP, uOn, uT, uStam; varying vec2 vP;
 float ring(float r, float a, float b) { float f = fwidth(r) + .004; return smoothstep(a - f, a + f, r) * (1. - smoothstep(b - f, b + f, r)); }
 void main() {
   float r = length(vP), t = atan(vP.x, vP.y) / 6.28318; // 0 ở phía trước mặt
   float base = ring(r, .50, .57) * (1. - uOn), notch = ring(r, .57, .74) * step(abs(t), .035 * (1. - (r - .57) / .17)) ;
-  vec4 c = vec4(1., .97, .88, max(base * .85, notch * .95 * (1. - uOn)));
+  // Vòng dưới chân vơi dần theo thể lực
+  float tired = step(uStam, abs(t) * 2.); vec3 ringC = mix(uStam < .3 ? vec3(1., .42, .26) : vec3(1., .97, .88), vec3(.30, .28, .36), tired);
+  vec4 c = vec4(mix(ringC, vec3(1., .97, .88), step(base, notch)), max(base * .88, notch * .95 * (1. - uOn)));
   float k = abs(t) * 2., gauge = ring(r, .78, 1.02) * uOn; // lực đầy dần từ trước ra sau
   vec3 g = uP < .72 ? mix(vec3(1., .95, .82), vec3(1., .80, .28), uP / .72) : uP <= .9 ? vec3(.20, .86, .62) : vec3(.96, .30, .20);
   float fill = step(k, uP), sweet = step(.72, k) * step(k, .9);
@@ -151,9 +161,9 @@ void main() {
     this.mesh.position.y = 0.025; this.mesh.renderOrder = 1;
   }
 
-  update(x: number, z: number, heading: number, charging: boolean, power: number, dt: number): void {
+  update(x: number, z: number, heading: number, charging: boolean, power: number, dt: number, stam = 1): void {
     this.mesh.position.x = x; this.mesh.position.z = z; this.mesh.rotation.y = heading;
-    this.u.uP.value = power; this.u.uOn.value += ((charging ? 1 : 0) - this.u.uOn.value) * Math.min(1, dt * 16); this.u.uT.value += dt;
+    this.u.uStam.value = stam; this.u.uP.value = power; this.u.uOn.value += ((charging ? 1 : 0) - this.u.uOn.value) * Math.min(1, dt * 16); this.u.uT.value += dt;
   }
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth, TAU } from '../sim/math.ts';
 
-export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal';
+export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal' | 'duel' | 'aim' | 'guard' | 'save' | 'talk';
 
 export interface CameraInput {
   px: number; pz: number; heading: number; speed: number; vx: number; vz: number;
@@ -27,6 +27,12 @@ export class CameraRig {
   private snap = true;
   private side = 1;
   calm = false;
+  /** Hai người trong khung hình đối mặt: a luôn ở bên trái. */
+  readonly pair = { ax: 0, az: 0, bx: 1, bz: 0, act: 0 };
+  /** Khung thành đang bị tấn công: +1 hoặc -1. */
+  end: 1 | -1 = 1;
+  /** Chỗ bóng sẽ tới trên vạch vôi, để góc quay cạnh khung thành ngắm đúng. */
+  aimZ = 0;
 
   cut(shot: Shot, side = 1): void { this.shot = shot; this.t = 0; this.snap = true; this.side = side; }
   /** Đổi góc nhưng trượt êm thay vì cắt cảnh. */
@@ -52,12 +58,25 @@ export class CameraRig {
     } else if (this.shot === 'goal') {
       // Người ghi bàn đứng một phần ba bên phải, chừa chỗ cho dòng chữ lớn bên trái
       const a = i.heading + this.t * 0.28 + 0.45, x = Math.sin(a), z = Math.cos(a); P.set(i.px + x * 3.9, 0.7, i.pz + z * 3.9); L.set(i.px - z * 0.95, 1.28, i.pz + x * 0.95); fov = 43; rate = 3.2;
+    } else if (this.shot === 'duel' || this.shot === 'talk') {
+      // Hai người ở hai mép khung hình, phía dưới chừa chỗ cho thẻ lệnh
+      const p = this.pair, dx = p.bx - p.ax, dz = p.bz - p.az, d = Math.hypot(dx, dz) || 1, rx = dx / d, rz = dz / d, talk = this.shot === 'talk', cx = (p.ax + p.bx) / 2, cz = (p.az + p.bz) / 2, dist = (talk ? 4.4 : 5.15) + Math.max(0, d - 1.9) * 0.75 - 0.35 * smooth(0, 4, this.t) + 0.1 * p.act;
+      // Vế phải của máy quay trùng hướng a → b nên máy đứng ở phía (-rz, rx)
+      P.set(cx - rz * dist, talk ? 1.35 : 1.45, cz + rx * dist); L.set(cx, talk ? 1.02 : lerp(0.56, 0.98, p.act), cz); fov = 38 * tall; rate = 7;
+    } else if (this.shot === 'aim') {
+      // Sau vai người sút, thấy trọn khung thành và thủ môn
+      const gx = 52.5 * this.end, dx = gx - i.px, dz = -i.pz * 0.9, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; P.set(i.px - ux * 3.1 - uz * 0.95, 1.95, i.pz - uz * 3.1 + ux * 0.95); L.set(i.px + ux * 7, 0.72, i.pz + uz * 7); fov = 42 * tall; rate = 7;
+    } else if (this.shot === 'guard') {
+      const gx = 52.5 * this.end, dx = i.px - gx, dz = i.pz * 0.9, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; P.set(gx - ux * 2.6 + uz * 1, 2.2, -uz * 2.6 - ux * 1); L.set(gx + ux * 7, 0.7, uz * 7); fov = 44 * tall; rate = 7;
+    } else if (this.shot === 'save') {
+      // Chếch cạnh cột dọc, nhìn thủ môn bay
+      const gx = 52.5 * this.end; P.set(gx - this.end * lerp(5.5, 4.7, smooth(0, 1.4, this.t)), 1.2, this.side * 3.5 + this.aimZ * 0.25); L.set(gx - this.end * 0.6, 1.05, this.aimZ * 0.42); fov = 46; rate = 9;
     } else {
       this.lead += (Math.sin(i.heading) * i.speed * 0.42 - this.lead) * damp(1.6, dt);
       // Càng gần khung thành càng xoay về phía cầu môn
       const deep = smooth(12, 44, Math.abs(i.px)) * Math.sign(i.px), c = smooth(0, 0.35, i.charging);
       this.yaw += (deep * (0.16 + 0.2 * c) - this.yaw) * damp(c > 0 ? 3.2 : 1.5, dt);
-      const dist = lerp(lerp(10.4, 9.4, c), 17, i.wide) * Math.sqrt(tall), h = lerp(lerp(4.1, 3.2, c), 7.8, i.wide), k = clamp(i.pz / 34, -1, 1);
+      const dist = lerp(lerp(10.4, 9.4, c), 16.6, i.wide) * Math.sqrt(tall), h = lerp(lerp(4.1, 3.2, c), 8.3, i.wide), k = clamp(i.pz / 34, -1, 1);
       const fx = lerp(i.px, i.bx, 0.35) + this.lead + deep * 1.6, fz = lerp(i.pz, i.bz, 0.25) - 0.6 - k * 0.8;
       L.set(fx, 1.25 + Math.min(3, Math.max(0, i.by - 1)) * 0.35, fz);
       P.set(fx - Math.sin(this.yaw) * dist, h, fz + Math.cos(this.yaw) * dist); fov = lerp(40, 37, c) * Math.sqrt(tall); rate = 5;

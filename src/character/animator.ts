@@ -4,7 +4,9 @@ import type { KickAction } from '../sim/types.ts';
 import { FOLLOW } from '../sim/world.ts';
 import type { Actor } from './actor.ts';
 import { LOB, PASS, sample, SHOT, LEAP } from './clips.ts';
+import type { Cmd } from '../data/squads.ts';
 import type { Expr } from './face.ts';
+import { gagPose, stancePose, type GagView, type Lift } from './gags.ts';
 import { idle, locomotion } from './locomotion.ts';
 import { blend, mirror, newPose, P, solve, type Pose } from './pose.ts';
 
@@ -21,9 +23,13 @@ export interface BodyState {
   cheer: number;
   /** Dáng chụp hình ở màn chính: gác chân lên bóng, tay chống hông. */
   pose: number;
+  /** Trò hài đang diễn, dáng khịa khi đối mặt, và tay ôm bóng của thủ môn. */
+  gag?: GagView | null; stance?: Cmd | null; hug?: number;
 }
 
 const D = Math.PI / 180;
+const HUG: [number, number][] = [[P.Lw, 42], [P.La, 6], [P.Le, 88], [P.Lt, 34], [P.Rw, 42], [P.Ra, 6], [P.Re, 88], [P.Rt, 34]];
+const L: Lift = { pitch: 0, roll: 0, yaw: 0, y: 0, z: 0 };
 const A = newPose(), I = newPose(), K = newPose(), M = newPose();
 
 export class Animator {
@@ -40,6 +46,8 @@ export class Animator {
   private blinkIn = 1.5;
   private blinkFor = 0;
   private cheerT = 0;
+  private stanceK = 0;
+  private stanceCmd: Cmd = 'stand';
   mood: Expr = 'neutral';
 
   constructor(seed = 0) { this.t = seed * 7.3; this.blinkIn = 0.6 + ((seed * 0.37) % 1) * 3; }
@@ -70,10 +78,15 @@ export class Animator {
     if (s.kick) this.kick(ch, o, s, s.kick, ball); else this.lock.on = false;
     if (s.cheer > 0) { this.cheer(ch, o, s.cheer, go); this.cheerT += dt * (1 - go); } else this.cheerT = 0;
     if (s.pose > 0) this.swagger(o, s.pose, ch.rig.ankleY - 0.085);
-    this.look(o, s, look, dt);
+    L.pitch = L.roll = L.yaw = L.y = L.z = 0; let g = 0;
+    this.stanceK += ((s.stance ? 1 : 0) - this.stanceK) * damp(12, dt); if (s.stance) this.stanceCmd = s.stance;
+    if (this.stanceK > 0.01) stancePose(rig, this.stanceCmd, this.t, this.stanceK, o, 1);
+    if (s.hug) { const h = s.hug; for (const [i, x] of HUG) o[i] = lerp(o[i]!, x * D, h); }
+    if (s.gag) { M.set(o); g = gagPose(rig, s.gag, this.t, M, L); blend(o, M, g > 0 ? 1 : 0, o); }
+    if (g < 0.5) this.look(o, s, look, dt);
 
-    ch.root.position.set(s.x, 0, s.z);
-    ch.root.rotation.set(0, s.heading, -this.roll, 'YXZ');
+    const c = Math.cos(s.heading), n = Math.sin(s.heading); ch.root.position.set(s.x + n * L.z, L.y, s.z + c * L.z);
+    ch.root.rotation.set(L.pitch, s.heading + L.yaw, -this.roll * (1 - g) - L.roll, 'YXZ');
     this.cloth(ch, s, dt);
     solve(rig, o, ch.u.uBones.value);
     this.face(ch, s, dt);

@@ -74,6 +74,23 @@ export class Sound {
   }
   groan(): void { if (!this.ready) return; for (let i = 0; i < 6; i++) { const b = 210 + Math.random() * 90; this.tone(b, b * 0.62, 0.8, 0.028, 'sawtooth', Math.random() * 0.1); } this.roar(0.32, 0.5); }
 
+  // ---------- tiếng hoạt hình ----------
+  boing(): void { if (!this.ready) return; for (let i = 0; i < 4; i++) this.tone(190 + i * 26, 430 - i * 40, 0.13, 0.26 * Math.pow(0.7, i), 'triangle', i * 0.1); }
+  bonk(): void { if (!this.ready) return; this.tone(880, 520, 0.09, 0.4, 'triangle'); this.tone(1320, 900, 0.05, 0.2, 'square'); this.tone(300, 150, 0.1, 0.35); }
+  slideUp(up = true, t = 0.42): void { if (!this.ready) return; this.tone(up ? 420 : 1250, up ? 1250 : 300, t, 0.16, 'sine'); this.tone(up ? 424 : 1262, up ? 1262 : 303, t, 0.05, 'triangle'); }
+  thud(): void { if (!this.ready) return; this.tone(130, 46, 0.17, 0.6); this.hiss(320, 0.7, 0.1, 0.35, 'lowpass'); }
+  pop(k = 0): void { if (!this.ready) return; this.tone(480 + k * 130, 900 + k * 160, 0.055, 0.14, 'sine'); }
+  card(): void { if (!this.ready) return; this.hiss(2600, 1.2, 0.05, 0.16); this.tone(620, 930, 0.07, 0.16, 'triangle', 0.015); }
+  sting(good: boolean): void { if (!this.ready) return; (good ? [523, 659, 784, 1047] : [392, 370, 349, 311]).forEach((f, i) => this.tone(f, good ? f : f * 0.96, good ? 0.13 : i === 3 ? 0.6 : 0.2, 0.17, good ? 'triangle' : 'sawtooth', i * (good ? 0.07 : 0.2))); }
+  tension(): void { if (!this.ready) return; for (let i = 0; i < 3; i++) this.tone(110 * Math.pow(1.06, i), 116 * Math.pow(1.06, i), 0.16, 0.24, 'sawtooth', i * 0.14); this.hiss(500, 0.6, 0.35, 0.12, 'bandpass', 0, 2400); }
+  horn(): void { if (!this.ready) return; for (const [a, t] of [[0, 0.22], [0.3, 0.55]] as const) for (const f of [311, 370, 466]) this.tone(f, f * 0.99, t, 0.1, 'sawtooth', a); this.hiss(1800, 0.5, 0.8, 0.1, 'highpass', 0.1); }
+  bigDrum(): void { if (!this.ready) return; this.tone(110, 42, 0.42, 0.95); this.hiss(200, 0.8, 0.1, 0.4, 'lowpass'); }
+  bell(): void { if (!this.ready) return; for (let i = 0; i < 6; i++) this.tone(i % 2 ? 1480 : 1180, i % 2 ? 1470 : 1172, 0.16, 0.13, 'triangle', i * 0.11); }
+  gust(): void { if (!this.ready) return; this.hiss(380, 0.9, 1.5, 0.42, 'bandpass', 0, 1500); this.hiss(900, 1.4, 1.1, 0.2, 'bandpass', 0.2, 300); }
+  bark(n = 2): void { if (!this.ready) return; for (let i = 0; i < n; i++) { this.tone(520, 210, 0.11, 0.3, 'sawtooth', i * 0.19); this.hiss(1100, 1.2, 0.08, 0.26, 'bandpass', i * 0.19); } }
+  clang(): void { if (!this.ready) return; this.hiss(1600, 0.7, 0.3, 0.55, 'bandpass', 0, 500); for (let i = 0; i < 6; i++) this.hiss(2400 - i * 160, 3, 0.05, 0.22, 'bandpass', i * 0.028); this.tone(150, 60, 0.24, 0.6); }
+  loa(): void { if (!this.ready) return; this.hiss(2100, 3, 0.09, 0.07); this.tone(740, 740, 0.09, 0.05, 'square', 0.06); this.tone(988, 988, 0.12, 0.05, 'square', 0.16); }
+
   /** Hải âu kêu thỉnh thoảng. */
   update(dt: number): void { if (!this.ready) return; this.gullIn -= dt; if (this.gullIn < 0) { this.gullIn = 9 + Math.random() * 14; for (let i = 0; i < 3; i++) this.tone(1500 + Math.random() * 200, 900, 0.22, 0.018, 'sawtooth', i * 0.3); } }
 }

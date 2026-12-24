@@ -7,6 +7,7 @@ import '@fontsource/be-vietnam-pro/latin-ext-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import './ui/styles.css';
 import { Game, type Quality } from './game.ts';
+import type { Level } from './sim/match/state.ts';
 import { InputHub } from './input/input.ts';
 import { $, Hud } from './ui/hud.ts';
 
@@ -30,28 +31,39 @@ async function boot(): Promise<void> {
   let showFps = store.get('fps') === '1';
   const touchy = matchMedia('(pointer: coarse)').matches; input.touch = touchy;
   $('keys').textContent = touchy ? 'Cầm ngang máy, chơi bằng hai ngón cái' : 'WASD chạy, Shift bứt tốc, K sút, J chuyền';
-  start.textContent = 'VÀO SÂN'; start.disabled = false;
+  start.textContent = 'ĐÁ TRẬN'; start.disabled = false; $('drill').classList.remove('hide');
 
-  start.addEventListener('click', () => {
+  const leaveTitle = () => {
     $('title').classList.add('gone'); setTimeout(() => $('title').classList.add('hide'), 400); $('hud').classList.remove('hide');
     const el = document.documentElement; // Android: toàn màn hình và khóa ngang; iPhone không hỗ trợ thì bỏ qua
     if (touchy && el.requestFullscreen) void el.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => undefined);
-    game.start();
-  });
+  };
+  const toTitle = () => { game.leaveMatch(); $('rest').classList.add('hide'); $('hud').classList.add('hide'); $('title').classList.remove('hide'); requestAnimationFrame(() => $('title').classList.remove('gone')); };
+  // Trước trận: chọn độ khó và thời lượng, nhớ cho lần sau
+  let level = (store.get('level') as Level | null) ?? 'easy', half = Number(store.get('half') ?? 150);
+  const seg = (id: string, now: string, fn: (v: string) => void) => { const all = document.querySelectorAll<HTMLElement>(`#${id} button`), on = (v: string) => { for (const b of all) b.classList.toggle('on', b.dataset.v === v); }; for (const b of all) b.addEventListener('click', () => { on(b.dataset.v!); fn(b.dataset.v!); }); on(now); };
+  seg('level', level, (v) => { level = v as Level; store.set('level', v); }); seg('length', String(half), (v) => { half = Number(v); store.set('half', v); });
+  const kick = $<HTMLButtonElement>('kick');
+  const enter = async () => { kick.disabled = true; game.sound.unlock(); await game.startMatch(level, half, (k) => { kick.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; }); kick.disabled = false; kick.textContent = 'RA SÂN'; $('setup').classList.add('hide'); $('rest').classList.add('hide'); leaveTitle(); };
+  start.addEventListener('click', () => { game.sound.unlock(); $('setup').classList.remove('hide'); }); kick.addEventListener('click', () => void enter());
+  $('setup').addEventListener('click', (e) => { if (e.target === e.currentTarget && !kick.disabled) $('setup').classList.add('hide'); });
+  $('drill').addEventListener('click', () => { leaveTitle(); game.start(); });
+  $('restGo').addEventListener('click', () => { game.sound.unlock(); $('rest').classList.add('hide'); if (game.show.go()) void enter(); }); $('restBack').addEventListener('click', toTitle);
+  $('quit').addEventListener('click', () => { open(false); if (game.match) toTitle(); else { game.toTitle(); toTitle(); } });
 
   const sheet = $('sheet'), report = $('report');
   const open = (on: boolean) => { sheet.classList.toggle('hide', !on); game.pause(on); };
   $('menu').addEventListener('click', () => open(true)); $('close').addEventListener('click', () => { game.sound.unlock(); open(false); });
   $('again').addEventListener('click', () => game.freshBall());
   $('fps').addEventListener('click', () => { showFps = !showFps; store.set('fps', showFps ? '1' : '0'); if (!showFps) $('meter').textContent = ''; });
-  input.onKey = (c) => { if (c === 'KeyR') game.freshBall(); if (c === 'KeyF') $('fps').click(); if (c === 'Escape' || c === 'KeyP') { if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) open(false); } };
+  input.onKey = (c) => { if (game.match && game.mode === 'play') { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(c); if (n >= 0) { const b = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (b && !b.disabled) game.show.ui.onPick(n); } if (c === 'KeyK' || c === 'KeyJ') game.show.tap(); } if (c === 'KeyR') game.freshBall(); if (c === 'KeyF') $('fps').click(); if (c === 'Escape' || c === 'KeyP') { if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) open(false); } };
 
   const bind = (id: string, key: string, def: boolean, fn: (v: boolean) => void) => { const e = $<HTMLInputElement>(id), v = store.get(key); e.checked = v === null ? def : v === '1'; fn(e.checked); e.addEventListener('change', () => { store.set(key, e.checked ? '1' : '0'); fn(e.checked); }); };
   bind('oCine', 'cine', true, (v) => { game.cineOn = v; }); bind('oKeep', 'keeper', true, (v) => { game.world.keeper.on = v; });
   bind('oSound', 'sound', true, (v) => { game.sound.on = v; }); bind('oShake', 'shake', !matchMedia('(prefers-reduced-motion: reduce)').matches, (v) => { game.rig.calm = !v; });
   $<HTMLInputElement>('oCrowd').addEventListener('change', (e) => { void game.crowd((e.target as HTMLInputElement).checked); });
-  const quality = (q: Quality) => { game.setQuality(q); store.set('quality', q); for (const b of document.querySelectorAll<HTMLElement>('.seg button')) b.classList.toggle('on', b.dataset.q === q); };
-  for (const b of document.querySelectorAll<HTMLElement>('.seg button')) b.addEventListener('click', () => quality(b.dataset.q as Quality));
+  const quality = (q: Quality) => { game.setQuality(q); store.set('quality', q); for (const b of document.querySelectorAll<HTMLElement>('.seg [data-q]')) b.classList.toggle('on', b.dataset.q === q); };
+  for (const b of document.querySelectorAll<HTMLElement>('.seg [data-q]')) b.addEventListener('click', () => quality(b.dataset.q as Quality));
   quality((store.get('quality') as Quality | null) ?? 'auto');
   const alone = matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
   $('home').textContent = alone || !touchy ? '' : 'Muốn hết thanh địa chỉ: bấm Chia sẻ trong Safari, chọn Thêm vào MH chính.';

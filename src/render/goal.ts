@@ -109,8 +109,11 @@ export class GoalView {
       const at = (u: number, v: number): [number, number, number] => [u * lerp(D1, D0, v), v * h, s * w];
       this.panels.push(new Panel(7, 8, at, (u, v) => [(u * lerp(D1, D0, v)) / CELL, (v * h) / CELL], new THREE.Vector3(0, 0, s), 1.03));
     }
-    for (const q of this.panels) { const m = new THREE.Mesh(q.geo, mat); m.renderOrder = 2; g.add(m); }
+    for (const q of this.panels) { const m = new THREE.Mesh(q.geo, mat); m.renderOrder = 2; g.add(m); this.nets.push(m); }
   }
+  private readonly nets: THREE.Mesh[] = [];
+  /** Máy quay đứng sau lưới thì tạm cất lưới cho thoáng tầm nhìn. */
+  veil(on: boolean): void { for (const m of this.nets) m.visible = on; }
 
   /** Bóng ở hệ trục thế giới; đổi về hệ trục khung thành rồi cho lưới phản ứng. */
   update(b: Ball, x: number, y: number, z: number, dt: number): void {

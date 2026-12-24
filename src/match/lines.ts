@@ -1,0 +1,130 @@
+import type { Cmd, MoveId } from '../data/squads.ts';
+import type { GagId } from '../sim/match/state.ts';
+
+/** Câu "khịa" nói ra trước khi vào pha. Nội dung câu ứng với một lệnh, còn thật hay xạo thì tùy tính người nói. */
+export const TELL: Record<Exclude<Cmd, 'move'>, string[]> = {
+  slide: ['Tao xoạc cái là mày bay ra biển!', 'Hôm nay tao uống hai hộp sữa rồi nha!', 'Tránh ra không tao ủi à!', 'Quần tao mới, nhưng vẫn xoạc!', 'Cỏ trơn vầy, trượt là sướng nhất!'],
+  clamp: ['Khép chân lại rồi, khỏi xỏ nha!', 'Má tao dặn: đứng phải khép chân.', 'Hai đầu gối tao thân nhau lắm!', 'Kẹp chặt hơn bánh mì kẹp thịt!', 'Đường hầm hôm nay đóng cửa.'],
+  stand: ['Tao là cột điện. Cột điện không nhúc nhích.', 'Đứng đây hóng gió, mày làm gì tao?', 'Có giỏi thì hất qua cái trán này!', 'Mỏi chân quá, đứng yên cho khỏe.', 'Tao đứng tấn từ hồi mẫu giáo rồi!'],
+  dribble: ['Nhìn chân tao nè, hoa mắt chưa?', 'Tao lách qua mày như lách quán nước!', 'Bên trái… à bên phải… à bên trái!', 'Chân tao mới tra dầu, dẻo lắm!'],
+  meg: ['Ê, dây giày mày tuột kìa!', 'Chân mày dạng đẹp ghê, giữ nguyên nha!', 'Cho tao gửi trái bóng qua cửa hầm!', 'Đứng rộng thêm chút… đó, đẹp!'],
+  flick: ['Nhìn kìa, máy bay!', 'Trời đẹp vầy, cho bóng ngắm mây!', 'Cúi xuống chút, bóng tao cần bay qua.', 'Đầu mày thấp hơn tao tưởng nha!'],
+  power: ['Cú này rách lưới tao không đền nổi!', 'Né đi, chân tao không có mắt!', 'Tao ăn ba tô phở để dành cho cú này!'],
+  chip: ['Bóng này tao thả nhẹ như thả diều.', 'Đừng vội ra, ngắm cầu vồng đã!', 'Nhẹ thôi, kẻo bóng nó đau.'],
+  fake: ['Tao sút thiệt đó nha! Thiệt á!', 'Sút nè! Sút nè! Chuẩn bị chưa?', 'Thề, lần này sút thật!'],
+  dive: ['Tao bay như chim hải âu!', 'Áo mới giặt cũng phải bay!', 'Góc nào tao cũng với tới!'],
+  stay: ['Cứ sút đi, tao đứng ngắm.', 'Tao chưa vội, mày sút trước đi.', 'Đứng đây mát, khỏi chạy.'],
+  rush: ['Khỏi sút, tao ra tận nơi lấy!', 'Đứng yên đó, tao tới liền!', 'Giao bóng tận tay, miễn phí ship!'],
+};
+
+/** Người thua nói gì, theo đúng trò đang diễn. */
+export const OUCH: Partial<Record<GagId, string[]>> = {
+  bum: ['Ui da… cái mông của tao!', 'Ai để mặt đất ở đây vậy?', 'Tao ngồi nghỉ chút thôi!'],
+  bounce: ['Húc nhầm cột điện rồi!', 'Bụng gì mà cứng dữ vậy!', 'Dội ngược luôn trời ơi!'],
+  face: ['Cỏ… vị hơi mặn…', 'Tao đang kiểm tra mặt sân!', 'Mũi tao còn không?'],
+  slip: ['Ai vứt vỏ chuối vậyyyy!', 'Bay… tao đang bay nè!'],
+  spin: ['Sao tao thấy ba trái bóng?', 'Trời xoay hay tao xoay?', 'Cho tao xuống, chóng mặt quá!'],
+  split: ['Ủa, bóng chui đâu rồi?', 'Nó… nó đi đường hầm!', 'Tao vừa thu phí chưa kịp!'],
+  flip: ['Lộn vòng! Mấy điểm? Mấy điểm?', 'Trời ở dưới, đất ở trên hả?', 'Tiếp đất hơi sớm!'],
+  bonk: ['CỐC!', 'Trán mày làm bằng gì vậy?', 'Ui… sao đầy trời luôn!'],
+  dream: ['Qua được ba đứa rồi! Bốn đứa! …Ủa?', 'Ngon quá, trống trơn! …Bóng đâu?', 'Tao lừa hay quá mà… ủa?'],
+  slide: ['Thắng gấp! Thắng gấpppp!', 'Ai đó chặn tao lại vớiiii!'],
+  read: ['"Gửi bạn hàng xóm…" ủa của ai?', 'Chữ đẹp ghê. Đọc lại lần nữa.'],
+  sleep: ['Zzz… năm phút nữa thôi má…'],
+  tiptoe: ['Dạ con xin lỗi, con đi nhẹ…', 'Đừng méc cô nha!'],
+  ticket: ['Vé… vé tao để đâu rồi?', 'Khoan, để tìm túi bên này!'],
+  shiver: ['Ma! Ma giữa ban ngày!', 'Lạnh sống lưng luôn…'],
+  row: ['Ơ kìa, cho tao qua sông với!', 'Hò dô ta… ủa tao làm gì vầy?'],
+  bow: ['Dạ, em nộp bóng ạ!', 'Dạ em biết lỗi rồi thầy!'],
+  pack: ['Bánh mì của tao! Không cho!', 'Hông! Còn có nửa ổ à!'],
+  palm: ['Trời ơi là trời!', 'Tao nhắm mắt có một giây!'],
+};
+
+/** Người thắng tự khen. */
+export const BRAG: Record<Exclude<Cmd, 'move'>, string[]> = {
+  dribble: ['Cảm ơn đã nhường đường!', 'Xin lỗi nha, tao đang vội!', 'Quẹo cái là xong!'],
+  meg: ['Cửa mở thì tao vô thôi!', 'Hầm này thoáng ghê!', 'Khỏi thu phí nha!'],
+  flick: ['Máy bay hạ cánh an toàn!', 'Đầu mày làm chuẩn đo luôn!', 'Bay qua nóc nhà!'],
+  slide: ['Dọn sân sạch bong!', 'Trượt chuẩn, mỗi tội xanh quần.', 'Bóng này tao giữ giùm!'],
+  clamp: ['Kẹp dính! Như cua luôn!', 'Hầm đóng cửa, đã nói rồi!', 'Bắt được rồi nha!'],
+  stand: ['Đã bảo là cột điện mà!', 'Đứng không cũng thắng, khỏe!', 'Đi đứng nhớ ngó trước ngó sau!'],
+  power: [], chip: [], fake: [], dive: [], stay: [], rush: [],
+};
+export const LOOSE = ['Của tao!', 'Của tao chứ!', 'Bóng ai? Bóng ai?'];
+
+/** Mỗi chiêu một màn đối đáp: câu hô của người tung chiêu, câu đáp của nạn nhân. */
+export const MOVE_SAY: Record<MoveId, { call: string; say: string[]; back: string[] }> = {
+  giochuong: { call: 'GIÓ CHƯỚNG!', say: ['Bà con giữ nón cho chặt nha!'], back: ['Bóng… quẹo giữa trời?!', 'Gió ở đâu ra vậy trời!'] },
+  giaybay: { call: 'GIÀY BAY!', say: ['Ủa… giày tao đâu?'], back: ['Bắt được rồi! …Ủa, giày?', 'Sao bóng có dây cột?!'] },
+  trongtruong: { call: 'TRỐNG TAN TRƯỜNG!', say: ['TÙNG! TÙNG! TÙNG! Tan học!'], back: ['Về thôi tụi bây!', 'Khoan, hôm nay chủ nhật mà!'] },
+  cheodo: { call: 'CHÈO ĐÒ!', say: ['Qua sông năm nghìn, khỏi thối!'], back: ['Ơ… cho tao đi với!'] },
+  vochuoi: { call: 'VỎ CHUỐI!', say: ['Ăn chuối không? Còn vỏ nè!'], back: ['Ai vứt rác bừa bãi vậyyyy!'] },
+  bongma: { call: 'BÓNG MA GIỜ RA CHƠI!', say: ['…'], back: ['Ma! Ma giữa ban ngày!', 'Nó vừa đi xuyên qua tao!'] },
+  thutay: { call: 'THƯ TAY!', say: ['Có thư cho bạn nè, ký nhận nha!'], back: ['Thư cho tao hả? Để coi…'] },
+  noinhieu: { call: 'NÓI NHIỀU!', say: ['Hôm qua nhà tao cúp điện, con mèo nó…'], back: ['Zzz… hay… quá…'] },
+  cuacuon: { call: 'CỬA CUỐN!', say: ['Quán nghỉ trưa! RẦM!'], back: ['Ui! Còn chưa mua gì mà!'] },
+  xinmieng: { call: 'XIN MIẾNG!', say: ['Cho xin miếng bánh mì!'], back: ['Hông! Còn có nửa ổ!'] },
+  dungluat: { call: 'ĐÚNG LUẬT!', say: ['Điều mười hai, khoản ba: nộp bóng!'], back: ['Dạ… dạ em nộp ạ.'] },
+  giuco: { call: 'CẤM GIẪM CỎ!', say: ['Ai cho giẫm lên cỏ của tao!'], back: ['Dạ, con đi nhẹ thôi chú!'] },
+  luoi: { call: 'LƯỚI ĐÁNH CÁ!', say: ['Lưới nhà tao bắt cả cá mập!'], back: ['Chơi vậy ai chơi lại!'] },
+  soatve: { call: 'SOÁT VÉ!', say: ['Cho xem vé! Không vé thì xuống!'], back: ['Vé… khoan, tao có mua mà!'] },
+  tausuot: { call: 'TÀU SUỐT!', say: ['Tàu suốt! Không dừng ga nào hết!'], back: ['Khoan! Tao muốn xuống ga này!'] },
+  chuyentau: { call: 'CHUYỂN TÀU!', say: ['Mời hành khách đổi sang đường ray số ba!'], back: ['Ủa, số ba là bên nào?'] },
+  trechuyen: { call: 'TRỄ CHUYẾN!', say: ['Bóng sẽ tới trễ mười lăm phút. Xin cảm ơn.'], back: ['Nó… nó chưa tới nữa hả?'] },
+  daumay: { call: 'ĐẦU MÁY!', say: ['TU TU! Xình xịch, xình xịch!'], back: ['Ai cho tàu chạy vô sân!'] },
+  barie: { call: 'HẠ BARIE!', say: ['Keng keng keng! Tàu sắp qua, cấm vượt!'], back: ['Lại kẹt tàu nữa trời!'] },
+};
+
+export const SHOT_SAY = {
+  goal: ['VÀOOOO! Tối nay ăn chè!', 'Thấy chưa! Thấy chưa!', 'Má ơi con ghi bàn!', 'Bóng nó tự biết đường về nhà!'],
+  save: ['Bắt gọn! Như bắt cá thu!', 'Bóng ấm ghê, để ôm chút.', 'Khỏi cảm ơn!', 'Hàng này không đổi trả nha!'],
+  parry: ['Đau tay quá má ơi!', 'Không vô là được, đẹp xấu tính sau!'],
+  block: ['Tao chặn… bằng cái này hả?', 'Mặt tao được việc ghê!'],
+  post: ['Cột dọc ơi, tao thương mày!', 'Cộc! Ai gõ cửa đó?'],
+  wide: ['Trái đó tao tặng khán giả.', 'Gió! Tại gió!', 'Tao canh đúng con hải âu đó chứ.'],
+  sad: ['Không sao, mới có chín mươi phút…', 'Ai canh nó vậy? …À, tao.'],
+};
+
+export const CHAT = [
+  'Chuyền tao! Tao trống nè!', 'Đói quá, sắp hết giờ chưa?', 'Ê, sau trận nước mía không?', 'Tao thấy mẹ tao trên khán đài!', 'Ai lấy chai nước của tao?', 'Chạy từ từ, tao xốc hông!', 'Mai kiểm tra Toán đó tụi bây!',
+  'Dây giày ơi đừng tuột!', 'Hải âu nhìn tao hoài.', 'Đá xong ai chở tao về?',
+];
+export const CHAT_FOE = ['Sân gì mà gió dữ vậy!', 'Tàu về lúc mấy giờ ta?', 'Biết vậy ở nhà ngủ trưa.', 'Đội trưởng, em muốn uống nước!', 'Nắng quá, da em đen hết!', 'Ở ga xép không có biển đẹp vầy.'];
+
+/** Loa phường Bến Gió: vừa tường thuật, vừa đọc tin vặt. */
+export const LOA = {
+  start: ['Alo, alo… một hai ba bốn. Bà con nghe rõ không? Bóng lăn rồi đó!', 'Loa phường xin kính chào! Trận đấu bắt đầu, mời bà con cất dép vào trong.'],
+  second: ['Hiệp hai bắt đầu. Loa vừa uống xong ly nước mía, giọng rất khỏe!'],
+  idle: [
+    'Thông báo: ai bỏ quên một chiếc dép trên khán đài, con Vện đang giữ giùm.', 'Bà Bảy nhắn: ly chè nào mượn thì trả, đừng mang về nhà.', 'Xe đạp xanh chắn cổng trường, chủ xe ra dắt giùm. Loa nhắc lần thứ năm.',
+    'Trọng tài hôm nay để quên luật việt vị ở nhà. Hai đội thông cảm.', 'Gió cấp ba, sóng nhẹ, nước mía Ô Dù giảm hai nghìn.', 'Tìm trẻ lạc: bé tự tìm được mẹ rồi. Loa đọc hơi chậm.', 'Chú Tư bánh mì hết pa-tê. Xin nhắc lại: hết pa-tê. Bà con bình tĩnh.',
+    'Mời em Tùng lớp 10A nói nhỏ lại. Loa phường nghe không kịp.', 'Con hải âu trên nóc khung thành không thuộc biên chế hai đội.', 'Ai cho cá mượn cần câu… à nhầm, ai mượn cần câu cá thì trả bác Ba.',
+  ],
+  goal: ['VÀO!!! Bà con ơi vào rồi! Ai cầm giùm cái loa, tôi ra ôm các cháu cái!', 'Bàn thắng đẹp như cơm tấm thêm trứng!', 'Lưới rung! Loa cũng rung! Vợ tôi cũng rung!'],
+  lost: ['Thủng lưới rồi. Loa xin phép im lặng một phút… Hết một phút.', 'Đội khách ghi bàn. Loa phường tạm mất sóng vì buồn.'],
+  save: ['Kiên bắt gọn! Tay dính như kẹo kéo!', 'Cản phá! Thủ môn hôm nay ăn sáng đầy đủ.'],
+  saved: ['Thủ môn bên kia bắt được. Tiếc như rớt nửa ổ bánh mì.'],
+  wide: ['Bóng bay về hướng chợ cá. Ai nhặt được xin trả lại trường.', 'Cú sút rất đẹp, chỉ có điều khung thành ở chỗ khác.'],
+  post: ['Cộc! Cột dọc đang dẫn đầu danh sách cầu thủ xuất sắc.'], sea: ['Bóng xuống biển! Bác Ba đò vớt giùm, tính giá hàng xóm nha bác!', 'BÕM! Cá hôm nay cũng muốn đá bóng.'],
+  win: ['Qua người rồi! Đối thủ đứng lại ngắm hoàng hôn luôn!', 'Lách như xe máy giờ tan tầm!'], lose: ['Mất bóng. Không sao, mất bóng chứ có mất dép đâu.', 'Bóng đổi chủ, không cần giấy tờ.'],
+  steal: ['Cướp được bóng! Nhanh như giành miếng cuối!'], corner: ['Phạt góc. Mời các cháu cao xếp hàng trước.'],
+  dogIn: ['Ấy! Con Vện! Ai mở cổng cho con Vện vậy?!'], dogGrab: ['Con Vện đang dẫn bóng! Kỹ thuật tốt nhất sân từ đầu trận!'], dogLost: ['Lấy lại được bóng rồi! Bóng hơi ướt, hai đội thông cảm.'], dogOut: ['Vện rời sân trong tiếng vỗ tay. Chú Tư, xích nó lại giùm!'],
+  half: ['Hết hiệp một! Mời hai đội ra uống nước mía, nhớ tự trả tiền.'], fullWin: ['Hết trận! Bến Gió thắng! Tối nay cả trường ăn chè, chè bà Bảy!'], fullLose: ['Hết trận. Thua keo này ta bày keo khác, nhưng bài tập về nhà vẫn phải làm.'], fullDraw: ['Hết trận, hòa! Hai đội bắt tay, chia nhau bịch bánh tráng.'],
+  tired: ['Có cháu thở bằng tai rồi. Đi bộ chút cho khỏe nha các cháu.'],
+};
+
+/** Màn cà khịa trước trận: [phe, câu]. Phe 0 là Bến Gió. */
+export const OPENING: [number, number, string][][] = [
+  [[1, 8, 'Tụi tao đi tàu ba tiếng xuống đây, không về tay không đâu!'], [0, 0, 'Tàu chạy ba tiếng, hay mày lên nhầm chuyến?'], [1, 8, '…Cả hai.']],
+  [[1, 10, 'Cú sút của tao mạnh như đầu tàu!'], [0, 10, 'Đầu tàu nhà mày hôm qua chết máy giữa đèo mà?'], [1, 10, '…Nó nghỉ mệt.']],
+  [[1, 5, 'Tao chạy nhanh nhất tỉnh!'], [0, 4, 'Vậy chạy ra cổng mua giùm ổ bánh mì đi.'], [1, 5, '…Có thêm trứng không?']],
+  [[0, 2, 'Hôm nay tao có chiến thuật mới, gồm bốn mươi hai bước, bước một…'], [1, 6, 'Khoan, để tao chép.'], [0, 0, 'Đừng chép! Tụi tao còn chưa hiểu bước một!']],
+];
+export const TALK_HALF: [number, number, string][][] = [
+  [[0, 4, 'Ai ăn bánh mì của tao?'], [0, 2, 'Tao đâu có biết… *nhồm nhoàm*'], [0, 0, 'Tập trung! Ra sân! Bánh mì tính sau!']],
+  [[1, 8, 'Hiệp hai tao mới đá thật nè.'], [0, 8, 'Hiệp một mày cũng nói hiệp hai vậy.'], [1, 8, '…Thì để dành.']],
+];
+
+const last = new Map<readonly string[], number>();
+/** Bốc ngẫu nhiên nhưng không lặp lại câu vừa nói. */
+export function pick(a: readonly string[]): string { if (a.length < 2) return a[0] ?? ''; const was = last.get(a) ?? -1; let i = Math.floor(Math.random() * a.length); if (i === was) i = (i + 1 + Math.floor(Math.random() * (a.length - 1))) % a.length; last.set(a, i); return a[i]!; }

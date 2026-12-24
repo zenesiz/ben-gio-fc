@@ -94,7 +94,7 @@ export interface Match extends World {
   duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog;
   lastSide: Side; lastBy: number; passTo: number; freeT: number;
   /** Giây còn lại trước khi được phép có pha đối đầu dừng hình kế tiếp. */
-  cool: number; stops: number;
+  cool: number; stops: number; stopAt: number;
   /** Lệnh người chơi vừa bấm: 0..2 là ba thẻ, 3 là tuyệt chiêu. */
   pick: number; tapped: boolean;
   wantShot: number; gkHold: number;
@@ -119,7 +119,7 @@ export function makeMatch(seed: number, opt: { level?: Level; halfLen?: number; 
     tally: [0, 0] as [number, number], stats: [stats(), stats()] as [Stats, Stats], scorers: [],
     active: 0, spirit: [30, 30] as [number, number], duel: null, shot: null, restart: null,
     dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
-    lastSide: 0 as Side, lastBy: 0, passTo: -1, freeT: 0, cool: 3, stops: 0, pick: -1, tapped: false, wantShot: 0, gkHold: 0, habit: {},
+    lastSide: 0 as Side, lastBy: 0, passTo: -1, freeT: 0, cool: 3, stops: 0, stopAt: -9, pick: -1, tapped: false, wantShot: 0, gkHold: 0, habit: {},
     plan: { t: 0, path: [], chase: [-1, -1] as [number, number], press: [-1, -1] as [number, number], cover: [-1, -1] as [number, number], line: [-20, -20] as [number, number] },
     ev: [], kickSide: 0 as Side, restT: 0,
   });

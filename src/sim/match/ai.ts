@@ -6,13 +6,16 @@ import type { KickType, SimEvent } from '../types.ts';
 import type { MoveId } from '../../data/squads.ts';
 import { cheer, dirOf, foe, goalDist, isGk, pace, type Level, type Man, type Match, type Side } from './state.ts';
 
-/** Độ khó chỉ đổi cách máy đọc trận: phản xạ, độ chuẩn đường chuyền, mức gian xảo, canh nhịp chuẩn tới đâu. Không cộng chỉ số ngầm. */
-export const LEVEL: Record<Level, { react: number; err: number; move: number; honest: number; rest: number; sharp: number }> = {
-  easy: { react: 0.56, err: 1.6, move: 0.28, honest: 0.14, rest: 5.6, sharp: 0.1 },
-  mid: { react: 0.36, err: 1, move: 0.5, honest: 0, rest: 4.4, sharp: 0.3 },
-  hard: { react: 0.2, err: 0.6, move: 0.75, honest: -0.14, rest: 3.3, sharp: 0.6 },
+/**
+ * edge: ở pha tranh nhanh không dừng hình, máy chọn lệnh khéo hơn tới đâu.
+ * Độ khó chỉ đổi cách máy đọc trận: phản xạ, độ chuẩn đường chuyền, mức gian xảo, canh nhịp chuẩn tới đâu. Không cộng chỉ số ngầm.
+ */
+export const LEVEL: Record<Level, { react: number; err: number; move: number; honest: number; rest: number; sharp: number; edge: number }> = {
+  easy: { react: 0.56, err: 1.6, move: 0.28, honest: 0.14, rest: 5.6, sharp: 0.1, edge: -0.06 },
+  mid: { react: 0.36, err: 1, move: 0.5, honest: 0, rest: 4.4, sharp: 0.3, edge: 0.05 },
+  hard: { react: 0.2, err: 0.6, move: 0.75, honest: -0.14, rest: 3.3, sharp: 0.6, edge: 0.16 },
 };
-const EVEN = { ...LEVEL.mid, sharp: 0.2, rest: 5 };
+const EVEN = { ...LEVEL.mid, sharp: 0.2, rest: 5, edge: 0 };
 export const levelOf = (m: Match, s: Side) => (m.human < 0 || m.human === s ? EVEN : LEVEL[m.level]);
 export const nearest = (m: Match, x: number, z: number, side: Side, skip = -1, gk = false): [Man, number] => {
   let best = m.men[side * 11 + 1 - side]!, bd = 1e9;

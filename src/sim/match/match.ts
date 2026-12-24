@@ -10,8 +10,8 @@ import { canShoot, gkOf, startShot, stepShot } from './shots.ts';
 import { cheer, dirOf, foe, goalDist, isGk, pace, startGag, type Man, type Match, type Phase, type Side } from './state.ts';
 
 const IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
-/** Số pha dừng hình chọn thẻ tối đa mỗi hiệp; quá ngưỡng thì giải quyết nhanh để trận không vụn. */
-export const MAX_STOPS = 16;
+/** Số pha dừng hình chọn thẻ tối đa mỗi hiệp: khoảng 12 giây một pha; quá ngưỡng thì giải quyết nhanh để trận không vụn. */
+export const maxStops = (m: Match): number => Math.round(m.halfLen / 12);
 export const minuteOf = (m: Match): number => Math.min(m.half === 1 ? 45 : 90, Math.floor((m.half - 1) * 45 + (m.clock / m.halfLen) * 45) + 1);
 
 /** Cả hai đội về vị trí, bóng giữa sân. */
@@ -62,7 +62,7 @@ function whistle(m: Match): void {
   else { m.phase = 'full'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'full' }); }
   m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false;
 }
-export function secondHalf(m: Match): void { m.half = 2; m.clock = 0; m.stops = 0; kickoff(m, 1); }
+export function secondHalf(m: Match): void { m.half = 2; m.clock = 0; m.stops = 0; m.stopAt = -9; kickoff(m, 1); }
 
 function take(m: Match, p: Man): void {
   m.ball.owner = p.id; m.ball.live = true; m.ball.inNet = false; m.ballDir = Math.atan2(m.ball.x - p.x, m.ball.z - p.z); m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.freeT = 0; p.held = 0; p.lockout = 0; p.trapT = 0;
@@ -166,10 +166,12 @@ function contact(m: Match): void {
   for (let k = D * 11; k < D * 11 + 11; k++) {
     const d = m.men[k]!; if (d.gag || d.lockout > 0 || d.act === 'kick') continue; const dx = d.x - a.x, dz = d.z - a.z, n = Math.hypot(dx, dz); if (n > 1.7 || n >= bd) continue;
     if (n > ((dx * Math.sin(a.heading) + dz * Math.cos(a.heading)) / n > 0.1 ? 1.65 : 1.1)) continue;
-    const star = mineD && k === m.active; if (star ? m.cool > 0.5 : m.cool > 0) continue; if (mineD && !star && goalDist(a) > 26) continue; bd = n; best = d;
+    const star = mineD && k === m.active; if (star ? m.cool > 0.5 : m.cool > 0) continue; if (mineD && !star && goalDist(a) > 22) continue; bd = n; best = d;
   }
   if (!best) return; const user: Side | -1 = m.human === a.side ? a.side : mineD && best.id === m.active ? D : -1;
-  if (user >= 0 && m.stops < MAX_STOPS) startDuel(m, a, best, user); else quickDuel(m, a, best);
+  // Hai pha dừng cách nhau ít nhất 5 giây, trừ khi đã sát khung thành
+  const due = m.clock - m.stopAt > 5 || m.clock < m.stopAt || goalDist(a) < 27;
+  if (user >= 0 && due && m.stops < maxStops(m)) { m.stopAt = m.clock; startDuel(m, a, best, user); } else quickDuel(m, a, best);
   if (m.phase === 'play') sync(m);
 }
 
