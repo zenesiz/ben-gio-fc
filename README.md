@@ -28,7 +28,7 @@ npm run build    # đóng gói vào dist/
 ### Thêm một trường mới
 
 1. Thêm đội hình (đúng thứ tự vị trí như `SQUAD_GAXEP`) và lối đá trong `squads.ts`, rồi thêm vào `RIVALS`, `LADDER`.
-2. Thêm giọng trong `voices.ts`, áo và bảng màu trong `look.ts`, huy hiệu trong `src/ui/crest.ts`, phụ kiện (nếu có) trong `GEAR_OF` của `src/game.ts`.
+2. Thêm giọng trong `voices.ts`, áo trong `look.ts`, mười một khuôn mặt trong `rivals.ts`, lời kỷ yếu trong `yearbook.ts`, phù hiệu trên áo trong `kit.ts`, huy hiệu trong `src/ui/crest.ts`, phụ kiện (nếu có) trong `GEAR_OF` của `src/game.ts`.
 3. Chiêu mới: khai báo trong `MOVES`, câu hô trong `MOVE_SAY`, màn diễn trong `stunts.ts`, kiểu té của nạn nhân trong `loserGag` của `duel.ts`. Chạy `npm test`: thiếu gì bài thử sẽ báo.
 
 ## Điều khiển
@@ -38,14 +38,19 @@ npm run build    # đóng gói vào dist/
 - Bảng nút cho người chơi đọc: `src/ui/guide.ts`. Đổi thao tác thì sửa cả bảng này.
 - Cân bằng có thao tác nâng cao: `node tools/league.ts 40 150 mid 0.5 0.6 off` (tay nghề, mức dùng thao tác nâng cao, kiểu dừng hình).
 
-## Thêm hoặc sửa nhân vật
+## Tạo hình nhân vật
 
-1. Tạo hình trong VRoid Studio (nền Masc, áo phông trắng, quần đùi, giày Basketball Sneakers), xuất VRM 1.0, giữ nguyên các mục giảm đa giác ở 0.
-2. Khai báo màu da, tóc, mắt, số áo trong `src/character/look.ts` với một mã riêng, ví dụ `hai`.
-3. Đổi sang tệp của game: `node tools/vrm/convert.ts duong/dan/Hai.vrm hai`. Kết quả nằm trong `public/char/`.
-4. Xem nhanh bằng `viewer2.html` khi đang chạy `npm run dev`.
+Chỉ Hải có tóc làm trong VRoid. 65 người còn lại dùng chung khuôn mặt gốc rồi được nặn và làm tóc bằng mã lúc nạp, nên không phải tải thêm tệp nào.
 
-VRoid chỉ quyết định hình khối. Màu da, tóc, mắt, áo đấu, tất, giày do mã tô, nên đổi đội không cần xuất lại.
+- Khai báo từng người: Bến Gió trong `src/character/look.ts` (`BENGIO`), các trường bạn trong `src/character/rivals.ts` (bảng `ROWS`, một dòng một người).
+- `src/character/groom.ts`: thợ làm tóc. `lock` là lọn mọc tự do theo hướng và trọng lực, `trail` là lọn đi qua các mốc [kinh độ, vĩ độ, cách da đầu], `shell`, `ball`, `loft` là khối liền. Kiểu tóc nằm trong `hairs.ts` (Bến Gió) và `hairsRival.ts`.
+- `src/character/mold.ts`: nặn mặt (hàm, cằm, má, mắt, mày, mũi, miệng, tai). Biểu cảm tính lại theo khuôn mặt mới. `temper` pha sẵn nét mặt mặc định theo tính cách.
+- `src/character/fringe.ts`: vẽ bóng mái tóc đổ lên trán của từng người, một lần lúc nạp.
+- `src/character/wear.ts`: phụ kiện (khăn rằn, dây tỏi, kính, còi, mũ trưởng tàu...) và miếng dán trên mặt. Màu nằm trong đỉnh nên không tốn thêm lượt vẽ.
+- `src/character/portrait.ts`: chụp chân dung từ mô hình 3D cho bảng tên, thẻ đối đầu và trang Kỷ yếu. Lời kỷ yếu: `src/data/yearbook.ts`.
+- `src/character/photo.ts`: dáng đứng của cả đội ở màn hình chính.
+
+Đổi mẫu gốc trong VRoid (nền Masc, áo phông trắng, quần đùi, giày Basketball Sneakers, xuất VRM 1.0, các mục giảm đa giác để 0): `node tools/vrm/convert.ts duong/dan/Hai.vrm hai`, kết quả nằm trong `public/char/`. Xem nhanh bằng `viewer2.html` khi đang chạy `npm run dev`.
 
 ## Cấu trúc
 
