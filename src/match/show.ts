@@ -106,7 +106,7 @@ export class MatchShow {
       const was = this.stage; this.stage = key; ui.duel(key !== '', key === 'goal');
       if (key === 'dchoose') { const mine = m.men[D!.a]!.side === D!.user, me = m.men[mine ? D!.a : D!.d]!, it = m.men[mine ? D!.d : D!.a]!; this.taunt(it, D!.tell); this.deal(me, mine ? ATK : DEF, mine ? ['dribble', 'pass'] : ['guard']); this.st.sound.tension(); }
       if (key === 'schoose') { const mine = m.men[S!.by]!.side === S!.user, me = m.men[mine ? S!.by : S!.gk]!, it = m.men[mine ? S!.gk : S!.by]!; if (S!.user >= 0) { this.taunt(it, S!.tell); this.deal(me, mine ? SHOTS : KEEP, mine ? ['shot'] : ['save'], mine && S!.dist > 23); this.st.sound.tension(); } }
-      if (was.endsWith('choose')) { ui.hideCards(); $foe(false); } if (key === '') ui.gauge(null);
+      if (was.endsWith('choose')) { ui.hideCards(); $foe(false); } if (key !== 'swind' && key !== 'sfly' && key !== 'swalk') ui.gauge(null);
     }
     if (key === 'dchoose') ui.time(1 - D!.t / DUEL.choose); if (key === 'schoose' && S!.user >= 0) ui.time(1 - Math.max(0, S!.t) / SHOT.choose);
     if (key === 'swind' && S!.user >= 0) { const mine = m.men[S!.by]!.side === S!.user; ui.gauge(S!.tap >= 0 ? S!.tap : clamp01(S!.t / SHOT.wind), S!.tap >= 0 ? { perfect: 'CHUẨN!', good: 'ĐƯỢC!', miss: 'TRẬT…', none: '' }[S!.mark] : mine ? 'ĐÁ!' : 'BẮT!', S!.tap >= 0 ? '' : 'Chạm màn hình ở vùng xanh'); }

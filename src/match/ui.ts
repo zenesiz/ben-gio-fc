@@ -69,7 +69,8 @@ export class MatchUi {
     const placed: { x: number; y: number; w: number; h: number }[] = [];
     for (const b of [...this.bubbles]) {
       b.left -= real; if (b.left <= 0) { this.drop(b); continue; } const p = b.at(); b.el.style.visibility = p.on ? '' : 'hidden'; if (!p.on) continue;
-      let x = Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); for (const q of placed) if (x < q.x + q.w + 6 && x + b.w + 6 > q.x && y < q.y + q.h + 4 && y + b.h + 4 > q.y) y = Math.max(4, q.y - b.h - 6);
+      const side = p.y - b.h - 12 < -6; b.el.classList.toggle('side', side); // sát mép trên thì nép sang bên, không che mặt
+      let x = side ? Math.min(w - b.w - 10, p.x + h * 0.13) : Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = side ? Math.max(8, p.y + 4) : Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); for (const q of placed) if (x < q.x + q.w + 6 && x + b.w + 6 > q.x && y < q.y + q.h + 4 && y + b.h + 4 > q.y) y = Math.max(4, q.y - b.h - 6);
       placed.push({ x, y, w: b.w, h: b.h }); b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.el.style.setProperty('--tail', `${Math.max(-b.w / 2 + 22, Math.min(b.w / 2 - 22, p.x - x - b.w / 2)).toFixed(0)}px`);
     }
   }

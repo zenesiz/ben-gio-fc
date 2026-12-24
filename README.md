@@ -11,6 +11,12 @@ npm test         # kiểm tra lõi mô phỏng
 npm run build    # đóng gói vào dist/
 ```
 
+## Trận đấu
+
+- Luật, chỉ số, tính cách, tuyệt chiêu: `src/data/squads.ts`. Lời thoại và loa phường: `src/match/lines.ts`. Sửa hai tệp này là đổi được phần lớn chất hài.
+- Lõi trận (không hình): `src/sim/match`. Đạo diễn góc máy, đạo cụ, phản ứng: `src/match/show.ts`. Động tác té ngã: `src/character/gags.ts`.
+- Cân bằng: `node tools/league.ts 100` cho máy đá với máy; `node tools/league.ts 60 150 mid 0.4` có người chơi giả (độ khó, tay nghề).
+
 ## Thêm hoặc sửa nhân vật
 
 1. Tạo hình trong VRoid Studio (nền Masc, áo phông trắng, quần đùi, giày Basketball Sneakers), xuất VRM 1.0, giữ nguyên các mục giảm đa giác ở 0.
@@ -22,7 +28,7 @@ VRoid chỉ quyết định hình khối. Màu da, tóc, mắt, áo đấu, tấ
 
 ## Cấu trúc
 
-- `src/sim`: lõi mô phỏng 60 nhịp mỗi giây, không dính đồ họa.
+- `src/sim`: lõi mô phỏng 60 nhịp mỗi giây, không dính đồ họa; `src/sim/match` là trận 11 đấu 11.
 - `src/character`: xương, động tác, mặt mũi, áo đấu.
 - `src/render`: sân, trời, bến cảng, camera, vật liệu hoạt hình.
 - `tools`: bộ đổi VRM và các kịch bản chụp ảnh kiểm tra.
