@@ -214,7 +214,7 @@ export class Game {
     this.mode = 'play'; this.input.enabled = true; this.acc = 0; this.slow = 1; this.perf.reset(); this.hud.hint('');
   }
   leaveMatch(): void {
-    if (!this.match) return; for (const g of this.goals) g.veil(true); this.mark.set(null); this.show.stop(); this.net = null; this.turn(false); this.ring2.mesh.visible = false; this.match = null; void this.travel('bengio'); if (this.ref) this.ref.ch.root.visible = false; this.world = this.drill; this.training.group.visible = true; this.fx.clear(); for (let i = 0; i < this.men.length; i++) { this.men[i]!.ch.root.visible = i === 0 || this.drill.players.length > 1; this.men[i]!.soot = 0; }
+    if (!this.match) return; for (const g of this.goals) g.veil(true); this.mark.set(null); this.show.stop(); this.net = null; this.turn(false); this.ring2.mesh.visible = false; this.match = null; void this.travel('bengio'); this.sound.place('bengio'); if (this.ref) this.ref.ch.root.visible = false; this.world = this.drill; this.training.group.visible = true; this.fx.clear(); for (let i = 0; i < this.men.length; i++) { this.men[i]!.ch.root.visible = i === 0 || this.drill.players.length > 1; this.men[i]!.soot = 0; }
     this.capture(); this.capture(); this.hud.cine(false); this.mode = 'title'; this.rig.cut('title'); this.ring.mesh.visible = false; this.input.enabled = false; this.input.release(); this.applyQuality();
   }
 

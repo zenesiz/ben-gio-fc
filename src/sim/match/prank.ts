@@ -16,7 +16,7 @@ export interface Prank {
 }
 export const PRANK_OF: Record<TeamId, PrankId | null> = { bengio: null, gaxep: 'train', doiche: 'buffalo', mothan: 'blackout', anhden: 'spray', dinhthap: 'gust' };
 /** Mỗi trò kéo dài bao lâu; tàu và trâu thì tới khi đi khuất. */
-export const PRANK = { train: { bell: 2.2, v: 26, from: 178 }, blackout: 6.6, spray: 9, gust: 8.5, graze: 2.3, gate: BOARD.z };
+export const PRANK = { train: { bell: 2.2, v: 26, from: 178 }, blackout: 6.6, spray: 9, gust: 8.5, graze: 2, gate: BOARD.z };
 
 export function makePrank(venue: TeamId, rng: () => number, half: number): Prank | null { const id = PRANK_OF[venue]; return id ? { id, on: false, t: 0, due: half * (0.16 + rng() * 0.16), k: 0, dir: 1, x: -400, z: 0, y: 0, heading: 0, speed: 0, phase: 0, lane: 0, stop: 0, hits: 0, wait: 0 } : null; }
 /** Trò này đang mạnh tới đâu; không có trò đó thì là 0. */
@@ -44,7 +44,7 @@ export function stepPrank(m: Match, dt: number): void {
   }
   // Ghi bàn thì phải có đèn mà ăn mừng
   if (m.phase === 'goal' && (q.id === 'blackout' || q.id === 'spray' || q.id === 'gust')) over = true;
-  if (over) { q.on = false; q.k = 0; q.due = m.clock + m.halfLen * (0.42 + m.rng() * 0.24); m.ev.push({ type: 'prank', id: q.id, what: 'end' }); }
+  if (over) { q.on = false; q.k = 0; q.due = m.clock + m.halfLen * ((q.id === 'buffalo' ? 0.6 : 0.46) + m.rng() * 0.28); m.ev.push({ type: 'prank', id: q.id, what: 'end' }); }
 }
 
 /** Gió, đất rung và cỏ ướt tác động lên bóng tự do. Gọi ngay trước khi bóng bay một bước. */
@@ -64,7 +64,7 @@ export function sway(m: Match, dt: number): void {
 /** Cỏ ướt: đang chạy nhanh mà ngoặt gấp là trượt chân. Người chơi tự quyết có dám ngoặt hay không, máy thì lâu lâu trượt một đứa. */
 function slip(m: Match, q: Prank, dt: number): void {
   for (const p of m.men) {
-    if (p.gag || isGk(p) || p.speed < 5.8 || p.act === 'kick' || p.trick) continue; const led = m.pads.some((P) => P && P.active === p.id), sharp = Math.abs(p.turn) > 3.1, risk = (led ? (sharp ? 1.5 : 0) : sharp ? 0.42 : 0.03) * q.k;
+    if (p.gag || isGk(p) || p.speed < 5.8 || p.act === 'kick' || p.trick) continue; const led = m.pads.some((P) => P && P.active === p.id), sharp = Math.abs(p.turn) > 3.1, risk = (led ? (sharp ? 1.4 : 0) : sharp ? 0.26 : 0.014) * q.k;
     if (m.rng() < risk * dt) { startGag(p, 'slip', 1.25, sin(p.heading) * p.speed * 0.7, cos(p.heading) * p.speed * 0.7, m.rng() < 0.5 ? 1 : -1); if (m.ball.owner === p.id) { m.ball.owner = -1; m.ball.vx = sin(p.heading) * 5; m.ball.vz = cos(p.heading) * 5; m.ball.vy = 0.6; } m.ev.push({ type: 'prank', id: 'spray', what: 'slip', who: p.id }); }
   }
 }
@@ -74,7 +74,7 @@ function slip(m: Match, q: Prank, dt: number): void {
 const flank = (q: Prank, s: 1 | -1): [number, number] => [q.x + sin(q.heading) * 0.72 * s, q.z + cos(q.heading) * 0.72 * s];
 /** Đi ngang sân, giữa đường đứng lại gặm cỏ, tới bảng quảng cáo thì nhảy qua. Bị bóng đập thì nó chạy. */
 function roam(m: Match, q: Prank, dt: number): boolean {
-  const far = q.dir * (q.z - q.stop), grazing = q.hits === 0 && q.wait < PRANK.graze && far > 0; if (grazing) q.wait += dt; const want = grazing ? 0 : Math.min(7.4, 3.2 + q.hits * 1.7); q.speed += (want - q.speed) * Math.min(1, 4 * dt);
+  const far = q.dir * (q.z - q.stop), grazing = q.hits === 0 && q.wait < PRANK.graze && far > 0; if (grazing) q.wait += dt; const want = grazing ? 0 : Math.min(7.6, 3.6 + q.hits * 1.7); q.speed += (want - q.speed) * Math.min(1, 4 * dt);
   const lane = q.lane + 4.6 * sin(q.z * 0.085 + q.lane), h = atan2((lane - q.x) * 0.7, q.dir * 5); q.heading = wrap(q.heading + clamp(wrap(h - q.heading), -2.6 * dt, 2.6 * dt)); q.x += sin(q.heading) * q.speed * dt; q.z += cos(q.heading) * q.speed * dt; q.phase = (q.phase + q.speed * dt * 0.36) % 1;
   const u = (Math.abs(q.z) - (PRANK.gate - 1.9)) / 3.8; q.y = u > 0 && u < 1 ? 1.35 * sin(Math.PI * u) : 0;
   // Ai đâm sầm vào thì bật ra; đang bứt tốc thì xoay mòng mòng

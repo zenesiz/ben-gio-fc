@@ -1,5 +1,6 @@
 import { clamp01 } from '../sim/math.ts';
 
+type Drone = 'rumble' | 'wind' | 'spray';
 /** Toàn bộ âm thanh tổng hợp bằng mã, không tải tệp nào. */
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -7,7 +8,8 @@ export class Sound {
   private noise!: AudioBuffer;
   private crowd!: GainNode;
   private crowdTone!: BiquadFilterNode;
-  private gullIn = 4;
+  private gullIn = 4; private sea!: GainNode; private cicada!: GainNode; private site = 'bengio';
+  /** Tiếng kéo dài của trò quậy trên sân: tàu rầm rập, gió rít, vòi phun. */ private bed: Partial<Record<Drone, { g: GainNode; f: BiquadFilterNode; k: number }>> = {}; private clackIn = 0;
   private _on = true;
 
   get on(): boolean { return this._on; }
@@ -27,18 +29,20 @@ export class Sound {
 
   pause(p: boolean): void { if (this.ctx) void (p ? this.ctx.suspend() : this.ctx.resume()); }
 
-  private loop(freq: number, q: number, type: BiquadFilterType, gain: number, rate = 1): { g: GainNode; f: BiquadFilterNode } {
+  private loop(freq: number, q: number, type: BiquadFilterType, gain: number, rate = 1, to: AudioNode = this.out): { g: GainNode; f: BiquadFilterNode } {
     const c = this.ctx!, s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = rate;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = gain;
-    s.connect(f).connect(g).connect(this.out); s.start(0, Math.random()); return { g, f };
+    s.connect(f).connect(g).connect(to); s.start(0, Math.random()); return { g, f };
   }
 
   /** Nền: sóng vỗ, ve sầu mùa hè, tiếng rì rầm trên khán đài. */
   private ambience(): void {
-    const c = this.ctx!, wave = this.loop(420, 0.4, 'lowpass', 0.05, 0.6), l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.11; lg.gain.value = 0.035; l.connect(lg).connect(wave.g.gain); l.start();
-    const cic = this.loop(5200, 9, 'bandpass', 0.012), t = c.createOscillator(), tg = c.createGain(); t.type = 'sawtooth'; t.frequency.value = 23; tg.gain.value = 0.008; t.connect(tg).connect(cic.g.gain); t.start();
-    const cr = this.loop(720, 0.8, 'bandpass', 0.028, 0.9); this.crowd = cr.g; this.crowdTone = cr.f;
+    const c = this.ctx!; this.sea = c.createGain(); this.cicada = c.createGain(); this.sea.connect(this.out); this.cicada.connect(this.out); const wave = this.loop(420, 0.4, 'lowpass', 0.05, 0.6, this.sea), l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.11; lg.gain.value = 0.035; l.connect(lg).connect(wave.g.gain); l.start();
+    const cic = this.loop(5200, 9, 'bandpass', 0.012, 1, this.cicada), t = c.createOscillator(), tg = c.createGain(); t.type = 'sawtooth'; t.frequency.value = 23; tg.gain.value = 0.008; t.connect(tg).connect(cic.g.gain); t.start();
+    const cr = this.loop(720, 0.8, 'bandpass', 0.028, 0.9); this.crowd = cr.g; this.crowdTone = cr.f; this.place(this.site);
   }
+  /** Đổi tiếng nền theo sân: sóng vỗ chỉ có ở Bến Gió, ve sầu thì thêm Ga Xép. */
+  place(id: string): void { this.site = id; if (!this.ctx) return; const t = this.ctx.currentTime; this.sea.gain.setTargetAtTime(id === 'bengio' ? 1 : id === 'dinhthap' ? 0.45 : 0, t, 0.3); this.cicada.gain.setTargetAtTime({ bengio: 1, gaxep: 1.25, doiche: 0.4 }[id] ?? 0, t, 0.3); this.gullIn = 3; for (const k of ['rumble', 'wind', 'spray'] as const) this.drone(k, 0); }
 
   private tone(f0: number, f1: number, t: number, g: number, type: OscillatorType = 'sine', at = 0): void {
     const c = this.ctx!, o = c.createOscillator(), a = c.createGain(), s = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), s + t);
@@ -91,6 +95,33 @@ export class Sound {
   clang(): void { if (!this.ready) return; this.hiss(1600, 0.7, 0.3, 0.55, 'bandpass', 0, 500); for (let i = 0; i < 6; i++) this.hiss(2400 - i * 160, 3, 0.05, 0.22, 'bandpass', i * 0.028); this.tone(150, 60, 0.24, 0.6); }
   loa(): void { if (!this.ready) return; this.hiss(2100, 3, 0.09, 0.07); this.tone(740, 740, 0.09, 0.05, 'square', 0.06); this.tone(988, 988, 0.12, 0.05, 'square', 0.16); }
 
-  /** Hải âu kêu thỉnh thoảng. */
-  update(dt: number): void { if (!this.ready) return; this.gullIn -= dt; if (this.gullIn < 0) { this.gullIn = 9 + Math.random() * 14; for (let i = 0; i < 3; i++) this.tone(1500 + Math.random() * 200, 900, 0.22, 0.018, 'sawtooth', i * 0.3); } }
+  // ---------- tiếng riêng của từng sân ----------
+  /** Chỉnh độ lớn của một tiếng kéo dài, 0 là tắt. Gọi mỗi khung hình được, chỉ ghi khi có đổi. */
+  drone(id: Drone, k: number): void {
+    if (!this.ready) return; let b = this.bed[id]; if (!b) { if (k <= 0) return; const L = { rumble: ['lowpass', 105, 0.9, 0.45], wind: ['bandpass', 480, 1.7, 0.8], spray: ['bandpass', 5400, 0.8, 1] }[id] as [BiquadFilterType, number, number, number]; b = this.bed[id] = { ...this.loop(L[1], L[2], L[0], 0, L[3]), k: 0 }; }
+    const t = this.ctx!.currentTime; if (Math.abs(b.k - k) > 0.02 || (k === 0 && b.k !== 0)) { b.k = k; b.g.gain.setTargetAtTime(k * { rumble: 0.95, wind: 0.3, spray: 0.055 }[id], t, 0.14); } if (id === 'wind' && k > 0) b.f.frequency.setTargetAtTime(330 + 380 * k + 130 * Math.sin(t * 1.9) * k, t, 0.1);
+    // Bánh tàu nghiến qua mối nối ray: tà tà, tà tà
+    if (id === 'rumble' && k > 0.1 && t > this.clackIn) { this.clackIn = t + 0.46; for (const a of [0, 0.11]) { this.tone(150, 62, 0.08, 0.26 * k, 'triangle', a); this.hiss(1300, 1.1, 0.035, 0.12 * k, 'bandpass', a); } }
+  }
+  /** Trâu rống. */
+  moo(): void { if (!this.ready) return; const c = this.ctx!, n = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); for (const [x, d] of [[o, 1], [o2, 1.007]] as const) { x.type = 'sawtooth'; x.frequency.setValueAtTime(104 * d, n); x.frequency.linearRampToValueAtTime(148 * d, n + 0.35); x.frequency.linearRampToValueAtTime(116 * d, n + 1.15); x.connect(f); x.start(n); x.stop(n + 1.25); } f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(260, n); f.frequency.linearRampToValueAtTime(760, n + 0.4); f.frequency.linearRampToValueAtTime(300, n + 1.15); g.gain.setValueAtTime(0.0001, n); g.gain.linearRampToValueAtTime(0.2, n + 0.16); g.gain.setValueAtTime(0.2, n + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, n + 1.2); f.connect(g).connect(this.out); }
+  /** Mõ gỗ đeo cổ trâu. */
+  knock(): void { if (!this.ready) return; this.tone(690, 610, 0.07, 0.1, 'triangle'); this.tone(1240, 1080, 0.04, 0.035, 'square'); }
+  /** Điện tắt cái phụp, hoặc sáng lại. */
+  power(on: boolean): void { if (!this.ready) return; if (on) { this.hiss(2600, 1, 0.05, 0.3); this.tone(58, 118, 0.55, 0.16, 'sawtooth'); this.tone(880, 1320, 0.14, 0.12, 'triangle', 0.34); } else { this.hiss(1900, 0.8, 0.08, 0.4); this.tone(330, 36, 0.95, 0.26, 'sawtooth'); this.tone(120, 48, 0.3, 0.45, 'sine', 0.02); } }
+  /** Chuông lớn trên gác, ngân thật lâu. */
+  bong(): void { if (!this.ready) return; for (const [f, g, t] of [[104, 0.34, 3.4], [209, 0.22, 2.8], [250, 0.13, 2.2], [313, 0.1, 1.8], [418, 0.07, 1.3], [562, 0.045, 0.8]] as const) this.tone(f, f * 0.997, t, g); this.hiss(500, 0.8, 0.07, 0.2); }
+
+  /** Tiếng vặt thỉnh thoảng vọng tới: hải âu, chim sẻ, chim đồi, sắt thép, máy ảnh, chuông gió. */
+  update(dt: number): void {
+    if (!this.ready) return; this.gullIn -= dt; if (this.gullIn >= 0) return; const R = Math.random; this.gullIn = 9 + R() * 14;
+    switch (this.site) {
+      case 'gaxep': this.gullIn = 5 + R() * 9; for (let i = 0; i < 4; i++) this.tone(3300 + R() * 900, 2700 + R() * 500, 0.07, 0.014, 'sine', i * 0.13); break;
+      case 'doiche': { this.gullIn = 4 + R() * 7; const b = 1900 + R() * 500; [1, 1.26, 1.12, 1.5].forEach((k, i) => this.tone(b * k, b * k * 1.06, 0.13, 0.017, 'sine', i * 0.17)); break; }
+      case 'mothan': this.gullIn = 6 + R() * 9; for (const a of [0, 0.34]) { this.tone(196, 168, 0.5, 0.03, 'triangle', a); this.hiss(900, 3, 0.12, 0.03, 'bandpass', a); } break;
+      case 'anhden': this.gullIn = 2 + R() * 4; for (const a of [0, 0.07]) this.hiss(4600, 2, 0.025, 0.05, 'bandpass', a); break;
+      case 'dinhthap': this.gullIn = 5 + R() * 8; [1175, 1568, 1319, 1760].sort(() => R() - 0.5).slice(0, 3).forEach((f, i) => this.tone(f, f, 1.1, 0.014, 'triangle', i * 0.21)); break;
+      default: for (let i = 0; i < 3; i++) this.tone(1500 + R() * 200, 900, 0.22, 0.018, 'sawtooth', i * 0.3);
+    }
+  }
 }

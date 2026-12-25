@@ -148,6 +148,9 @@ export const CHAT = [
   'Dây giày ơi đừng tuột!', 'Hải âu nhìn tao hoài.', 'Đá xong ai chở tao về?',
 ];
 
+/** Đá sân khách thì không có hải âu, nhưng có cái để ngó nghiêng. */
+export const CHAT_AWAY = [...CHAT.filter((s) => !s.startsWith('Hải âu')), 'Nhà người ta rộng ghê!', 'Đi xa vầy, má có biết không?', 'Ê, nhớ đường về không đó?'];
+
 /** Loa phường Bến Gió: vừa tường thuật, vừa đọc tin vặt. */
 export const LOA = {
   start: ['Alo, alo… một hai ba bốn. Bà con nghe rõ không? Bóng lăn rồi đó!', 'Loa phường xin kính chào! Trận đấu bắt đầu, mời bà con cất dép vào trong.'],
@@ -161,7 +164,7 @@ export const LOA = {
   again: ['Chiếu chậm cho cô bác coi! Loa tả thêm: đẹp!', 'Coi lại lần nữa! Lần này loa hứa không khóc.', 'Chậm thôi, cho bà Bảy tìm cái kính!', 'Ai lỡ chớp mắt thì coi lại nè, miễn phí!'],
   never: ['Bàn thua đây… Cô bác nhắm mắt lại dùm.', 'Coi để rút kinh nghiệm, chớ loa hổng ham!', 'Ai bấm chiếu lại vậy? Loa đang cố quên mà!'],
   goal: ['VÀO!!! Bà con ơi vào rồi! Ai cầm giùm cái loa, tôi ra ôm các cháu cái!', 'Bàn thắng đẹp như cơm tấm thêm trứng!', 'Lưới rung! Loa cũng rung! Vợ tôi cũng rung!'],
-  lost: ['Thủng lưới rồi. Loa xin phép im lặng một phút… Hết một phút.', 'Đội khách ghi bàn. Loa phường tạm mất sóng vì buồn.'],
+  lost: ['Thủng lưới rồi. Loa xin phép im lặng một phút… Hết một phút.', 'Bên kia ghi bàn. Loa phường tạm mất sóng vì buồn.'],
   save: ['Kiên bắt gọn! Tay dính như kẹo kéo!', 'Cản phá! Thủ môn hôm nay ăn sáng đầy đủ.'],
   saved: ['Thủ môn bên kia bắt được. Tiếc như rớt nửa ổ bánh mì.'],
   wide: ['Bóng bay về hướng chợ cá. Ai nhặt được xin trả lại trường.', 'Cú sút rất đẹp, chỉ có điều khung thành ở chỗ khác.'],
@@ -169,7 +172,7 @@ export const LOA = {
   win: ['Qua người rồi! Đối thủ đứng lại ngắm hoàng hôn luôn!', 'Lách như xe máy giờ tan tầm!'], lose: ['Mất bóng. Không sao, mất bóng chứ có mất dép đâu.', 'Bóng đổi chủ, không cần giấy tờ.'],
   steal: ['Cướp được bóng! Nhanh như giành miếng cuối!'], corner: ['Phạt góc. Mời các cháu cao xếp hàng trước.'],
   dogIn: ['Ấy! Con Vện! Ai mở cổng cho con Vện vậy?!'], dogGrab: ['Con Vện đang dẫn bóng! Kỹ thuật tốt nhất sân từ đầu trận!'], dogLost: ['Lấy lại được bóng rồi! Bóng hơi ướt, hai đội thông cảm.'], dogOut: ['Vện rời sân trong tiếng vỗ tay. Chú Tư, xích nó lại giùm!'],
-  pens: ['Vẫn hòa! Đá luân lưu! Bà con ai yếu tim thì quay mặt ra biển!', 'Luân lưu! Loa nín thở từ giờ, có gì bà con gõ vào cột.'], sudden: ['Năm lượt vẫn ngang! Từ giờ ai trật trước là thua nha!'],
+  pens: ['Vẫn hòa! Đá luân lưu! Bà con ai yếu tim thì quay mặt chỗ khác!', 'Luân lưu! Loa nín thở từ giờ, có gì bà con gõ vào cột.'], sudden: ['Năm lượt vẫn ngang! Từ giờ ai trật trước là thua nha!'],
   penIn: ['Vào! Thở được rồi bà con ơi!', 'Ngọt! Như chè thêm nước cốt dừa!', 'Vào rồi! Ai đó đỡ tôi với!'], penOut: ['Trời ơi hỏng… Ly chè trên tay loa cũng nguội.', 'Không vào… Loa xin phép ngồi xuống chút.'],
   penLost: ['Nó đá vào. Loa đọc nhỏ thôi: vào.', 'Vào lưới mình rồi. Không sao, còn lượt mà.'], penSafe: ['Nó đá hỏng! Cảm ơn gió biển!', 'Hỏng rồi! Bên mình vỗ tay nhỏ thôi, lịch sự nha!'],
   wall: ['Nó đá vào là mình về! Kiên ơi, cả bến cảng nhìn Kiên đó!'], hope: ['Nó hỏng quả này là mình thắng! Bà con thổi mạnh vô, tạo gió!'],
@@ -179,7 +182,7 @@ export const LOA = {
   behind: ['Xoạc từ phía sau! Trọng tài để quên thẻ ở tiệm tạp hóa, thôi bỏ qua.', 'Pha này đúng ra phải thổi. Còi đang bận thổi nước mía cho nguội.'],
   foul: ['Có còi! Thầy Nghiêm chạy tới, nhanh hơn lúc bắt học trò trốn tiết!', 'Thầy Nghiêm mở sổ rồi! Cả sân tự nhiên ngồi ngay ngắn.', 'Thầy Nghiêm thổi còi! Còi này thầy mua hồi con Vện chưa mọc răng.'],
   direct: ['Sút phạt! Hàng rào ba người, đứa nào cũng nhắm mắt!'], punish: ['Một cháu ra góc sân đứng khoanh tay. Con Vện tới ngồi cạnh cho đỡ buồn.'],
-  penOurs: ['Phạt đền cho Bến Gió! Người đứng trước ngồi xuống cho người sau coi với!'], penTheirs: ['Phạt đền cho đội khách… Loa sẽ làm đơn kiện lên ban quản lý chợ!'],
+  penOurs: ['Phạt đền cho Bến Gió! Người đứng trước ngồi xuống cho người sau coi với!'], penTheirs: ['Phạt đền cho bên kia… Loa sẽ làm đơn kiện lên ban quản lý chợ!'],
   up: ['Bến Gió dâng lên như nước triều!'], down: ['Bến Gió lùi về giữ nhà, nhớ khóa cửa sau!'], even: ['Bến Gió đá thong thả lại.'],
   head: ['Đánh đầu! Tiếng nghe như gõ dừa!'],
   tired: ['Có cháu thở bằng tai rồi. Đi bộ chút cho khỏe nha các cháu.'],
