@@ -68,7 +68,7 @@ function whistle(m: Match): void {
   m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false;
 }
 /** Vào hiệp kế tiếp: hiệp hai, hoặc hiệp phụ khi trận bắt buộc phân thắng bại mà đang hòa. Hiệp phụ thì khí thế hai bên đầy hơn cho dễ có bàn. */
-export function secondHalf(m: Match): void { const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { cheer(m, 0, 30); cheer(m, 1, m.human === 2 ? 30 : 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
+export function secondHalf(m: Match): void { const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { m.extras++; cheer(m, 0, 30); cheer(m, 1, m.human === 2 ? 30 : 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
 
 function take(m: Match, p: Man): void {
   m.ball.owner = p.id; m.ball.live = true; m.ball.inNet = false; m.ballDir = atan2(m.ball.x - p.x, m.ball.z - p.z); m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.freeT = 0; p.held = 0; p.lockout = 0; p.trapT = 0;

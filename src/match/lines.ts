@@ -149,6 +149,7 @@ export const LOA = {
   win: ['Qua người rồi! Đối thủ đứng lại ngắm hoàng hôn luôn!', 'Lách như xe máy giờ tan tầm!'], lose: ['Mất bóng. Không sao, mất bóng chứ có mất dép đâu.', 'Bóng đổi chủ, không cần giấy tờ.'],
   steal: ['Cướp được bóng! Nhanh như giành miếng cuối!'], corner: ['Phạt góc. Mời các cháu cao xếp hàng trước.'],
   dogIn: ['Ấy! Con Vện! Ai mở cổng cho con Vện vậy?!'], dogGrab: ['Con Vện đang dẫn bóng! Kỹ thuật tốt nhất sân từ đầu trận!'], dogLost: ['Lấy lại được bóng rồi! Bóng hơi ướt, hai đội thông cảm.'], dogOut: ['Vện rời sân trong tiếng vỗ tay. Chú Tư, xích nó lại giùm!'],
+  again: ['Lại hòa! Thủ môn hai đội mỏi tay lắm rồi, thấy khung thành là cứ sút!', 'Vẫn chưa ai chịu ghi bàn! Găng tay thủ môn vắt ra được nửa ly nước rồi kìa!'],
   extra: ['Hòa rồi! Hiệp phụ, ai ghi trước là thắng. Bà con khoan về, chè còn nóng!'], third: ['Hiệp phụ bắt đầu! Bàn thắng vàng! Loa hồi hộp quá, cho loa uống miếng nước!'],
   half: ['Hết hiệp một! Mời hai đội ra uống nước mía, nhớ tự trả tiền.'], fullWin: ['Hết trận! Bến Gió thắng! Tối nay cả trường ăn chè, chè bà Bảy!'], fullLose: ['Hết trận. Thua keo này ta bày keo khác, nhưng bài tập về nhà vẫn phải làm.'], fullDraw: ['Hết trận, hòa! Hai đội bắt tay, chia nhau bịch bánh tráng.'],
   behind: ['Xoạc từ phía sau! Trọng tài để quên thẻ ở tiệm tạp hóa, thôi bỏ qua.', 'Pha này đúng ra phải thổi. Còi đang bận thổi nước mía cho nguội.'],

@@ -37,13 +37,16 @@ export const markOf = (k: number): 'perfect' | 'good' | 'miss' => (k >= SHOT.swe
 const TIMING = { perfect: 0.15, good: 0.05, miss: -0.1, none: -0.05 };
 const auto = (m: Match, s: Side): Mark => { const r = m.rng(), k = levelOf(m, s).sharp; return r < k ? 'perfect' : r < k + 0.45 ? 'good' : 'miss'; };
 
+/** Đá phụ mãi không xong thì thủ môn hai bên mỏi tay dần: từ hiệp phụ thứ hai, mỗi hiệp dễ thủng lưới thêm một bậc. */
+const weary = (m: Match): number => clamp((m.extras - 1) * 0.12, 0, 0.42);
+
 function chance(m: Match): number {
   const S = m.shot!, p = m.men[S.by]!, g = m.men[S.gk]!, sm = S.sm ? MOVES[S.sm] : null, km = S.km ? MOVES[S.km] : null;
   let P = 0.27 + (rate(p, 'sht') * (sm?.k ?? 1) - rate(g, 'gk')) / 100 - 0.0125 * Math.max(0, S.dist - 12) - 0.1 * (sm?.id === 'trongtruong' ? 0 : S.blockers.length) - clamp((Math.abs(p.z) / Math.max(1, PITCH.hl - Math.abs(p.x)) - 1) * 0.1, 0, 0.22);
   if (S.sc !== 'move' && S.kc !== 'move') P += BEATS[S.sc as Exclude<Cmd, 'move'>] === S.kc ? 0.24 : BEATS[S.kc as Exclude<Cmd, 'move'>] === S.sc ? -0.22 : 0;
   if (sm?.weak?.cmd === S.kc) P -= sm.weak!.by; if (sm?.id === 'giaybay' && m.rng() < 0.5) P += 0.24; if (sm?.id === 'trechuyen' && (S.kc === 'dive' || S.kc === 'rush')) P += 0.16; if (km) P -= km.k;
   // Nhịp chân của người sút cộng vào, nhịp tay của thủ môn trừ đi; bên máy thì canh chuẩn theo độ khó
-  P += TIMING[S.mark[0]] - TIMING[S.mark[1]] * 0.8; return clamp(P, 0.03, 0.94);
+  P += TIMING[S.mark[0]] - TIMING[S.mark[1]] * 0.8 + weary(m); return clamp(P, 0.03, 0.94);
 }
 
 function fire(m: Match): void {
@@ -84,7 +87,7 @@ export function startLive(m: Match, p: Man, o: LiveOpt): void {
   const past = (g.x - p.x) * s < 0.8, k = past ? 1 : (g.x - p.x) / (gx - p.x), miss = Math.abs(lerp(p.z, sd * 2.6, k) - g.z), open = past || (g.gag !== null && g.gag.t < g.gag.dur - 0.25);
   const pw = o.power, tone = o.kind === 'chip' ? (pw > 1 ? -0.14 : pw > 0.25 ? 0.05 : -0.06) : pw > 1 ? -0.16 : pw > 0.9 ? -0.05 : pw >= 0.72 ? 0.13 : pw >= 0.45 ? 0.05 : pw >= 0.25 ? -0.05 : -0.14;
   let near = 9; for (const q of m.men) if (q.side !== p.side && !isGk(q) && !q.gag) near = Math.min(near, hypot(q.x - p.x, q.z - p.z));
-  let P = 0.23 + (rate(p, 'sht') - rate(g, 'gk')) / 100 - 0.0125 * Math.max(0, dist - 12) - 0.1 * wallMen.length - clamp((Math.abs(p.z) / Math.max(1, PITCH.hl - Math.abs(p.x)) - 1) * 0.1, 0, 0.22) + tone + clamp((miss - 1.6) * 0.11, -0.12, 0.26) - (near < 1.7 ? 0.07 : 0);
+  let P = 0.23 + (rate(p, 'sht') - rate(g, 'gk')) / 100 - 0.0125 * Math.max(0, dist - 12) - 0.1 * wallMen.length - clamp((Math.abs(p.z) / Math.max(1, PITCH.hl - Math.abs(p.x)) - 1) * 0.1, 0, 0.22) + tone + clamp((miss - 1.6) * 0.11, -0.12, 0.26) - (near < 1.7 ? 0.07 : 0) + weary(m);
   // Mỗi kiểu có đất dụng võ riêng: cứa lòng ở rìa vòng cấm, lốp khi thủ môn bỏ vạch, đánh đầu khi thật gần
   if (o.kind === 'curl') P += dist > 12 && dist < 26 ? 0.08 : -0.06; else if (o.kind === 'chip') P += out > 5 ? 0.34 : out > 2.6 ? 0.2 : -0.17; else if (o.kind === 'head') P += dist < 9 ? 0.02 : -0.12; else if (o.kind === 'volley') P += 0.05; else P -= out > 5 && !past ? 0.06 : 0;
   if (open) P = Math.max(P, 0.86 - 0.008 * dist);

@@ -356,8 +356,8 @@ export class MatchShow {
   }
 
   private interval(why: 'half' | 'full' | 'extra'): void {
-    const m = this.m, ui = this.ui, us = m.tally[this.me], them = m.tally[foe(this.me)], [h, a] = m.tally, duo = this.duo !== null; ui.quiet(); this.loa(why === 'half' ? LOA.half : why === 'extra' ? LOA.extra : h > a ? LOA.fullWin : h < a ? LOA.fullLose : LOA.fullDraw); this.label = why;
-    if (why !== 'full') { setTimeout(() => { if (this.m === m && this.label === why) ui.rest(why === 'half' ? 'Hết hiệp một' : 'Hòa! Ai ghi trước là thắng', why === 'half' ? 'HIỆP HAI' : 'HIỆP PHỤ', m, null, [], this.me); }, 1500); return; }
+    const m = this.m, ui = this.ui, us = m.tally[this.me], them = m.tally[foe(this.me)], [h, a] = m.tally, duo = this.duo !== null; ui.quiet(); this.loa(why === 'half' ? LOA.half : why === 'extra' ? (m.extras ? LOA.again : LOA.extra) : h > a ? LOA.fullWin : h < a ? LOA.fullLose : LOA.fullDraw); this.label = why;
+    if (why !== 'full') { setTimeout(() => { if (this.m === m && this.label === why) ui.rest(why === 'half' ? 'Hết hiệp một' : m.extras ? 'Vẫn hòa! Thủ môn mỏi tay rồi, sút đi' : 'Hòa! Ai ghi trước là thắng', why === 'half' ? 'HIỆP HAI' : 'HIỆP PHỤ', m, null, [], this.me); }, 1500); return; }
     this.ended = true; const W = this.st.done(m); if (us > them) { this.st.sound.drums(); this.st.sound.roar(1, 2.5); this.st.heat(2); }
     const title = duo ? (us > them ? 'Bạn thắng rồi!' : us < them ? 'Thua rồi, phục thù không?' : 'Hòa nhau!') : us > them ? 'Bến Gió thắng!' : us < them ? 'Thua rồi, đá lại nha?' : 'Hòa nhau!';
     const board = () => { if (this.m !== m) return; ui.rest(W?.title ?? title, W?.go ?? 'ĐÁ LẠI', m, W ? W.back ?? null : duo ? 'Về phòng chờ' : 'Về màn hình chính', W?.notes ?? [], this.me); };

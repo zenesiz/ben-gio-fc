@@ -81,3 +81,8 @@ test('cùng hạt giống thì cả trận giống hệt', () => {
   const run = () => { const m = makeMatch(77, { human: -1, halfLen: 60 }); whole(m, () => IDLE); return JSON.stringify([m.tally, m.men.map((p) => [p.x, p.z]), m.stats]); };
   assert.equal(run(), run());
 });
+
+test('hiệp phụ kéo dài: thủ môn mỏi tay dần nên cùng một cú sút càng về sau càng dễ vào', () => {
+  const rate = (extras: number): number => { let goals = 0; for (let k = 0; k < 160; k++) { const m = makeMatch(7000 + k, { human: -1, golden: true, halfLen: 60 }); kickoff(m, 0); m.extras = extras; m.phase = 'play'; const p = m.men[0]!; p.x = 38; p.z = 1; m.ball.owner = 0; startShot(m, p); for (let t = 0; t < 8 && m.phase === 'shot'; t += 1 / 60) { stepMatch(m, { mx: 0, mz: 0, sprint: false, shoot: false, pass: false }, 1 / 60); if (m.tally[0] > 0) break; } goals += m.tally[0]; } return goals / 160; };
+  const one = rate(1), three = rate(3), five = rate(5); assert.ok(three > one + 0.1 && five > three, `hiệp phụ 1: ${one}, 3: ${three}, 5: ${five}`);
+});

@@ -38,6 +38,22 @@ npm run build    # đóng gói vào dist/
 - Bảng nút cho người chơi đọc: `src/ui/guide.ts`. Đổi thao tác thì sửa cả bảng này.
 - Cân bằng có thao tác nâng cao: `node tools/league.ts 40 150 mid 0.5 0.6 off` (tay nghề, mức dùng thao tác nâng cao, kiểu dừng hình).
 
+## Đá 2 người trên hai điện thoại
+
+Mỗi máy tự chạy trọn một trận giống hệt nhau, hai máy chỉ gửi cho nhau nút bấm (8 byte mỗi nhịp). Vì vậy đường truyền rất nhẹ, và trận không bao giờ "mỗi máy thấy một kiểu".
+
+- Gặp nhau: máy thứ nhất tạo phòng, hiện mã QR và bốn số; máy thứ hai quét hoặc gõ số. Hai máy được máy chủ phòng giới thiệu cho nhau rồi nối thẳng bằng WebRTC. Không nối thẳng được thì mọi thứ đi vòng qua máy chủ phòng. Mã: `src/net/link.ts` (đường nối), `server/rooms.js` (phòng), `api/ws.js` (hàm Vercel).
+- Chạy khớp: `src/net/lockstep.ts`. Bước nào có đủ nút của cả hai người mới chạy; nút bấm được dời trễ 2 tới 16 nhịp, tự chỉnh theo mạng. Cứ 120 nhịp hai máy so dấu vân tay của trận, lệch thì máy vào phòng lấy lại trận của chủ phòng (`src/sim/match/copy.ts`).
+- Vì hai máy phải tính ra cùng một số, mọi thứ trong `src/sim` chỉ được dùng `sin`, `cos`, `atan2`, `hypot`, `exp` của `src/sim/math.ts` và số ngẫu nhiên của `m.rng`. Không gọi `Math.sin`, `Math.random` hay đồng hồ ở đó: hai trình duyệt có thể ra số khác nhau ở chữ số cuối.
+- Người chơi làm gì mà đổi được trận đấu thì phải đi qua `Order` trong `src/net/frame.ts`. Màn diễn, âm thanh, lời thoại thì mỗi máy tự diễn.
+- Mỗi người cầm một bàn điều khiển `m.pads[0]` và `m.pads[1]`. Máy cầm đội khách xoay cả sân nửa vòng để đội mình luôn đá sang phải.
+- Luật riêng: cả hai cùng chọn thẻ kín, chọn xong được khịa một câu; cú sút thì cả người sút lẫn thủ môn đều phải canh nhịp; hòa thì đá hiệp phụ bàn thắng vàng. Chỉ số hai đội được kéo lại ngang nhau trong `src/data/even.ts`.
+- Thử tại máy: `npm run build` rồi `node tools/serve.mjs 5300`, mở hai cửa sổ. Cân sức: `node tools/duo.ts 100`. Bài thử mạng xấu nằm trong `tests/duo.test.ts`.
+
+## Đưa lên Vercel
+
+`vercel.json` đã khai báo đủ: dựng bằng Vite, máy chủ phòng đặt ở Singapore. Nối kho mã với Vercel là mỗi lần đẩy mã sẽ tự lên bản mới. Đổi tên miền thì sửa `SITE` trong `src/duo/screen.ts`.
+
 ## Tạo hình nhân vật
 
 Chỉ Hải có tóc làm trong VRoid. 65 người còn lại dùng chung khuôn mặt gốc rồi được nặn và làm tóc bằng mã lúc nạp, nên không phải tải thêm tệp nào.

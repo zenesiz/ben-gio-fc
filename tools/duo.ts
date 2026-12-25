@@ -1,4 +1,4 @@
-/** Cho hai người chơi giả ngang tay đá với nhau để cân sức các trường: node tools/duo.ts <số trận> [giây mỗi hiệp] [tay nghề] [thao tác nâng cao] [full|few|off] */
+/** Cho hai người chơi giả ngang tay đá với nhau để cân sức các trường: node tools/duo.ts <số trận> [giây mỗi hiệp] [tay nghề] [thao tác nâng cao] [full|few|off] [trường] */
 import { LADDER, RIVALS, SQUAD_BENGIO } from '../src/data/squads.ts';
 import { even } from '../src/data/even.ts';
 import { makeRng } from '../src/sim/math.ts';
@@ -6,7 +6,7 @@ import { kickoff, secondHalf, stepMatch } from '../src/sim/match/match.ts';
 import { makeMatch, type StopMode } from '../src/sim/match/state.ts';
 import { Bot } from './bot.ts';
 const N = Number(process.argv[2] ?? 60), half = Number(process.argv[3] ?? 90), skill = Number(process.argv[4] ?? 0.6), pro = Number(process.argv[5] ?? 0.5), stops = (process.argv[6] ?? 'full') as StopMode, dt = 1 / 60;
-for (const foe of LADDER) {
+for (const foe of LADDER.filter((f) => !process.argv[7] || f === process.argv[7])) {
   let w = 0, extra = 0, g0 = 0, g1 = 0, duel = 0, shot = 0, time = 0, hang = 0; const [home, away] = even(SQUAD_BENGIO, RIVALS[foe]);
   for (let k = 0; k < N; k++) {
     const m = makeMatch(4000 + k, { human: 2, halfLen: half, home, away, stops, golden: true }), r = makeRng(k * 7 + 3), bots = [new Bot(skill, r, pro, 0), new Bot(skill, r, pro, 1)]; kickoff(m, k % 2 ? 1 : 0); let t = 0;

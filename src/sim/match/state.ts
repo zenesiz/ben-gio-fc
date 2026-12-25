@@ -140,7 +140,7 @@ export interface Match extends World {
   human: Seat; pads: [Pad | null, Pad | null];
   phase: Phase; phaseT: number;
   /** Hiệp 3 là hiệp phụ bàn thắng vàng, chỉ có ở trận bắt buộc phân thắng bại. */
-  half: 1 | 2 | 3; golden: boolean; clock: number; halfLen: number;
+  half: 1 | 2 | 3; /** Đã đá bao nhiêu hiệp phụ. */ extras: number; golden: boolean; clock: number; halfLen: number;
   tally: [number, number]; stats: [Stats, Stats]; scorers: { name: string; side: Side; min: number }[];
   spirit: [number, number];
   duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog;
@@ -179,7 +179,7 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
   });
   const human = opt.human ?? 0, m: Match = Object.assign(w, {
     men, squads, level: opt.level ?? 'mid', human, pads: [sits(human, 0) ? pad(0) : null, sits(human, 1) ? pad(1) : null] as [Pad | null, Pad | null],
-    phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
+    phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, extras: 0, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
     tally: [0, 0] as [number, number], stats: [stats(), stats()] as [Stats, Stats], scorers: [],
     spirit: [30, 30] as [number, number], duel: null, shot: null, restart: null,
     dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
