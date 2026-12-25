@@ -241,7 +241,7 @@ export class MatchShow {
     switch (e.type) {
       case 'touch': if (b.owner === this.pad.active) s.touch(e.hard * 0.7); if (e.hard > 0.8) fx.grass(b.x, b.z, 2, 1.1); break;
       case 'trap': s.touch(clamp(e.hard / 14, 0.3, 1)); break;
-      case 'kick': { const k = e.kick, p = k.type === 'shot' ? k.power : 0.32; s.kick(p); fx.impact(b.x, b.y + 0.05, b.z, p * 0.9, k.perfect && k.type === 'shot'); if (k.type === 'shot') { const L = this.m.shot?.live; this.st.freeze(L ? 0.05 : 0.1); rig.kick(L ? 0.3 : 0.5); this.st.rumble(0.7, 130); } break; }
+      case 'kick': { if (!this.shot) this.feat = ''; /* đá bồi hay sút liền mạch thì không còn là quả phạt hay tuyệt chiêu trước đó */ const k = e.kick, p = k.type === 'shot' ? k.power : 0.32; s.kick(p); fx.impact(b.x, b.y + 0.05, b.z, p * 0.9, k.perfect && k.type === 'shot'); if (k.type === 'shot') { const L = this.m.shot?.live; this.st.freeze(L ? 0.05 : 0.1); rig.kick(L ? 0.3 : 0.5); this.st.rumble(0.7, 130); } break; }
       case 'bounce': s.bounce(e.hard); if (e.hard > 5) fx.grass(e.x, e.z, 4, 1.5); break;
       case 'post': s.post(e.hard); if (e.hard > 4) { rig.kick(0.55); this.st.freeze(0.07); fx.impact(e.x, e.y, e.z, 0.4, false); if (this.m.phase !== 'goal') { this.st.hud.call(e.y > 2.2 ? 'TRÚNG XÀ!' : 'TRÚNG CỘT!', 'coral'); this.loa(LOA.post); s.roar(0.5, 0.5); } } break;
       case 'net': s.net(e.hard); break; case 'board': s.board(e.hard); break; default: break;
