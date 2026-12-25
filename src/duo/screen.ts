@@ -25,8 +25,10 @@ export class DuoScreen {
   constructor(h: DuoHost) {
     this.h = h; this.deal = { n: 0, host: 0, foe: (h.read('duoFoe') as RivalId | null) ?? 'gaxep', half: Number(h.read('duoHalf') ?? 90), stops: (h.read('duoStops') as StopMode | null) ?? 'full' }; if (!LADDER.includes(this.deal.foe)) this.deal.foe = 'gaxep'; if (![90, 150, 180].includes(this.deal.half)) this.deal.half = 90; if (!['full', 'few', 'off'].includes(this.deal.stops)) this.deal.stops = 'full';
     const click = (id: string, f: () => void) => $(id).addEventListener('click', () => { h.tap(); f(); });
-    click('duoMake', () => this.make()); click('duoJoin', () => this.join($<HTMLInputElement>('duoIn').value)); click('duoScan', () => void this.scan()); click('duoBack', () => this.back()); click('duoGo', () => this.setReady(!this.mine)); click('duoSwap', () => this.wish({ host: this.deal.host === 0 ? 1 : 0 })); click('duoStraight', () => void this.straight()); click('lostQuit', () => { this.leaveMatch(false); this.back(); });
-    const input = $<HTMLInputElement>('duoIn'); input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); if (input.value.length === 4) { input.blur(); this.join(input.value); } }); $<HTMLAnchorElement>('duoSite').href = SITE; $('duoAt').textContent = location.host || 'trang này';
+    click('duoMake', () => this.make()); click('duoScan', () => void this.scan()); click('duoBack', () => this.back()); click('duoGo', () => this.setReady(!this.mine)); click('duoSwap', () => this.wish({ host: this.deal.host === 0 ? 1 : 0 })); click('duoStraight', () => void this.straight()); click('lostQuit', () => { this.leaveMatch(false); this.back(); });
+    // Bàn số riêng của game: bàn phím của điện thoại cầm ngang sẽ che gần hết màn hình
+    for (const k of '12345x67890') { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = k === 'x' ? '⌫' : k; if (k === 'x') b.setAttribute('aria-label', 'Xóa một số'); b.addEventListener('click', () => { h.tap(); this.press(k); }); $('duoKeys').append(b); }
+    addEventListener('keydown', (e) => { if (this.view !== 'pick' || this.stopScan || $('duo').classList.contains('hide')) return; if (/^\d$/.test(e.key)) this.press(e.key); else if (e.key === 'Backspace') this.press('x'); }); $<HTMLAnchorElement>('duoSite').href = SITE; $('duoAt').textContent = location.host || 'trang này';
     for (const id of LADDER) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = id; b.innerHTML = `${crest(id, 26)}<b>${RIVALS[id].name}</b>`; b.addEventListener('click', () => { h.tap(); this.wish({ foe: id }); }); $('duoFoes').append(b); }
     for (const [id, key] of [['duoLen', 'half'], ['duoStops', 'stops']] as const) for (const b of document.querySelectorAll<HTMLElement>(`#${id} button`)) b.addEventListener('click', () => { h.tap(); this.wish(key === 'half' ? { half: Number(b.dataset.v) } : { stops: b.dataset.v as StopMode }); });
     addEventListener('pagehide', () => this.link?.tell({ t: 'bye' }));
@@ -36,7 +38,7 @@ export class DuoScreen {
   private get side(): Side { return this.link?.host ? this.deal.host : this.deal.host === 0 ? 1 : 0; }
 
   // ---------- vào phòng ----------
-  open(): void { $('duo').classList.remove('hide'); $('title').classList.add('under'); this.show(AWAY ? 'away' : this.link ? this.view : 'pick'); }
+  open(): void { this.typed = ''; this.slots(); $('duo').classList.remove('hide'); $('title').classList.add('under'); this.show(AWAY ? 'away' : this.link ? this.view : 'pick'); }
   private show(v: View): void { this.view = v; for (const k of ['pick', 'wait', 'room', 'away'] as const) $(`duo-${k}`).classList.toggle('hide', k !== v); $('duoGo').classList.toggle('hide', v !== 'room'); $('duoBack').textContent = v === 'pick' || v === 'away' ? 'Màn chính' : 'Rời phòng'; if (v !== 'pick') this.endScan(); if (v === 'pick') this.say(''); this.draw(); }
   private say(text: string, bad = false): void { const e = $('duoS'); e.textContent = text; e.classList.toggle('bad', bad); }
   private dial(): Link {
@@ -44,10 +46,14 @@ export class DuoScreen {
     return (this.link = new Link(url, { state: (s, why) => this.linked(s, why), word: (o) => this.word(o), packet: (b) => this.net?.receive(b), via: (v) => this.road(v) }));
   }
   make(): void { this.show('wait'); this.code('····'); this.say('Đang mở phòng…'); this.dial().create(); }
-  join(text: string): void { const c = text.replace(/\D/g, ''); if (c.length !== 4) { this.say('Mã phòng gồm bốn số.', true); return; } this.show('pick'); this.say(`Đang vào phòng ${c}…`); this.dial().join(c); }
+  private typed = '';
+  /** Bấm một phím trên bàn số: đủ bốn số là vào phòng luôn, xóa giữa chừng là thôi không vào nữa. */
+  private press(k: string): void { if (k === 'x') { if (this.link) { this.link.close(); this.link = null; } this.typed = this.typed.slice(0, -1); this.say(''); } else if (this.typed.length < 4) { this.typed += k; if (this.typed.length === 4) this.join(this.typed); else this.say(''); } this.slots(); }
+  private slots(): void { $('duoIn').querySelectorAll('i').forEach((e, n) => { e.textContent = this.typed[n] ?? ''; e.className = n === this.typed.length ? 'next' : ''; }); }
+  join(text: string): void { const c = text.replace(/\D/g, ''); if (c.length !== 4) { this.say('Mã phòng gồm bốn số.', true); return; } this.typed = c; this.slots(); this.show('pick'); this.say(`Đang vào phòng ${c}…`); this.dial().join(c); }
   private back(): void { if (this.view === 'pick' || this.view === 'away') { this.endScan(); this.link?.close(); this.link = null; $('duo').classList.add('hide'); $('title').classList.remove('under'); return; } this.link?.tell({ t: 'bye' }); this.drop(''); }
   /** Bỏ đường nối, về lại bước đầu với một lời giải thích. */
-  private drop(text: string, bad = true): void { const l = this.link; this.link = null; if (l) setTimeout(() => l.close(), 150); if (location.hash) history.replaceState(null, '', location.pathname + location.search); $('lost').classList.add('hide'); if (this.live) this.leaveMatch(false); $('duo').classList.remove('hide'); $('title').classList.add('under'); this.show('pick'); this.say(text, bad); }
+  private drop(text: string, bad = true): void { const l = this.link; this.link = null; if (l) setTimeout(() => l.close(), 150); if (location.hash) history.replaceState(null, '', location.pathname + location.search); $('lost').classList.add('hide'); if (this.live) this.leaveMatch(false); $('duo').classList.remove('hide'); $('title').classList.add('under'); this.typed = ''; this.slots(); this.show('pick'); this.say(text, bad); }
   private linked(s: LinkState, why?: string): void {
     const l = this.link; if (!l) return;
     if (s === 'waiting') { this.show('wait'); this.code(l.code); this.say('Đang chờ máy kia vào…'); drawCode($<HTMLCanvasElement>('duoQr'), `${location.origin}${location.pathname}#${l.code}`); void this.awake(true); }

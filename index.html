@@ -85,7 +85,7 @@
       <header><div><h2>Đá 2 người</h2><p id="duoS" role="status"></p></div><button id="duoBack" class="line" type="button">Màn chính</button><button id="duoGo" class="big hide" type="button">SẴN SÀNG</button></header>
       <div id="duo-pick" class="cols">
         <div class="way"><h3>Máy thứ nhất</h3><button id="duoMake" class="big" type="button">TẠO PHÒNG</button><p>Hiện mã QR và bốn số để máy kia vào. Hai máy ngồi chung một Wi-Fi thì mượt nhất; không có Wi-Fi thì một máy bật điểm phát sóng cho máy kia.</p></div>
-        <div class="way"><h3>Máy thứ hai</h3><div class="codebox"><input id="duoIn" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" placeholder="Bốn số" aria-label="Mã phòng bốn số"><button id="duoJoin" class="line" type="button">Vào phòng</button></div><button id="duoScan" class="line" type="button">Quét mã QR</button><div id="duoCam" class="hide"><video id="duoVideo" playsinline muted></video></div></div>
+        <div class="way"><h3>Máy thứ hai</h3><div class="codebox"><output id="duoIn" aria-label="Mã phòng bốn số"><i></i><i></i><i></i><i></i></output><button id="duoScan" class="line" type="button">Quét mã QR</button></div><div id="duoKeys" role="group" aria-label="Bàn số"></div><div id="duoCam" class="hide"><video id="duoVideo" playsinline muted></video></div></div>
       </div>
       <div id="duo-wait" class="cols hide"><canvas id="duoQr" width="560" height="560" aria-label="Mã QR vào phòng"></canvas>
         <div class="way"><h3>Mã phòng</h3><output id="duoCode">····</output><ol><li>Máy kia mở <b>Camera</b>, quét mã bên cạnh.</li><li>Hoặc mở <b id="duoAt">trang này</b>, bấm Đá 2 người rồi gõ bốn số.</li><li>Giữ màn hình này mở cho tới khi máy kia vào.</li></ol></div></div>
