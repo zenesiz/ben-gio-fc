@@ -129,6 +129,8 @@ export class MatchUi {
     const el = document.createElement('div'); el.className = `say ${kind}`; const box = document.createElement('div'), p = document.createElement('p'); p.textContent = text; box.append(p); el.append(box); $('talk').append(el); this.bubbles.push({ el, at, left: s, id, w: el.offsetWidth, h: el.offsetHeight });
   }
   private drop(b: Bubble): void { const i = this.bubbles.indexOf(b); if (i >= 0) this.bubbles.splice(i, 1); b.el.classList.add('out'); setTimeout(() => b.el.remove(), 200); }
+  /** Khung chiếu lại bàn thắng: tên người ghi bàn và thông số cú sút; null là tắt. */
+  reel(name: string | null, info = ''): void { const e = $('reel'); e.classList.toggle('on', name !== null); if (name === null) return; e.querySelector('b')!.textContent = name; e.querySelector('span')!.textContent = info; }
   quiet(): void { for (const b of [...this.bubbles]) this.drop(b); }
 
   update(real: number, w: number, h: number): void {

@@ -78,6 +78,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #stage.cine #bars i { transform: none; } #stage.cine #hud { opacity: 0; } #stage.cine #hud * { pointer-events: none; }
 #skip { position: absolute; right: calc(18px + var(--sr)); bottom: 3%; color: var(--cream); font-size: 13px; opacity: 0; pointer-events: none; }
 #stage.cine #skip { opacity: .8; }
+#reel { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .12s; } #reel.on { opacity: 1; }
+#reel em { position: absolute; left: calc(20px + var(--sl)); top: calc(11% + 12px); display: flex; align-items: center; gap: 8px; font: 400 17px/1 var(--title); color: var(--cream); background: var(--coral, #f4603c); border: 2.5px solid var(--ink); border-radius: 8px; padding: 6px 12px 7px 10px; transform: rotate(-2deg); }
+#reel em::before { content: ""; width: 0; height: 0; border: solid transparent; border-width: 6px 9px 6px 0; border-right-color: var(--cream); filter: drop-shadow(8px 0 0 var(--cream)); margin-right: 8px; }
+#reel p { position: absolute; left: calc(20px + var(--sl)); bottom: calc(11% + 12px); margin: 0; display: flex; align-items: baseline; gap: 12px; } #reel b { font: 400 25px/1 var(--title); color: var(--gold); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+#reel span { font: 600 14px/1.2 var(--text); color: var(--cream); background: rgba(24, 38, 60, .86); border-radius: 7px; padding: 5px 10px 6px; }
 
 #title { position: absolute; inset: 0; pointer-events: none; padding: calc(18px + var(--st)) calc(20px + var(--sr)) calc(18px + var(--sb)) calc(34px + var(--sl)); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 16px; transition: opacity .35s, transform .35s; }
 #title.gone { opacity: 0; transform: translateX(-40px); }

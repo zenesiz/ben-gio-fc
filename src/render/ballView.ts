@@ -70,6 +70,8 @@ void main() {
     this.marker.position.y = 0.02; this.marker.renderOrder = 1; this.group.add(this.marker);
   }
 
+  /** Bóng vừa nhảy chỗ: bỏ vệt bay cũ. */
+  jump(x: number, y: number, z: number): void { for (const h of this.hist) h.set(x, y, z); this.heat = 0; }
   update(b: Ball, x: number, y: number, z: number, cam: THREE.Camera, dt: number): void {
     this.pos.set(x, y, z);
     const w = Math.hypot(b.sx, b.sy, b.sz);

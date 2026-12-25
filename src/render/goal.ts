@@ -43,6 +43,8 @@ class Panel {
     this.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 9);
   }
 
+  /** Căng lại như chưa có bóng nào bay vào. */
+  reset(): void { this.p.set(this.rest); this.old.set(this.rest); this.geo.attributes.position!.needsUpdate = true; }
   step(dt: number, b: { x: number; y: number; z: number } | null): number {
     const { p, old, pin, links, len, n } = this, g = -9.8 * dt * dt, damp = Math.exp(-2.6 * dt);
     let move = 0;
@@ -114,6 +116,9 @@ export class GoalView {
   private readonly nets: THREE.Mesh[] = [];
   /** Máy quay đứng sau lưới thì tạm cất lưới cho thoáng tầm nhìn. */
   veil(on: boolean): void { for (const m of this.nets) m.visible = on; }
+
+  /** Trả lưới về dáng nghỉ, khi chiếu lại từ đầu. */
+  reset(): void { for (const q of this.panels) q.reset(); this.awake = 0; }
 
   /** Bóng ở hệ trục thế giới; đổi về hệ trục khung thành rồi cho lưới phản ứng. */
   update(b: Ball, x: number, y: number, z: number, dt: number): void {

@@ -22,9 +22,10 @@ import { light } from './render/toon.ts';
 import { Training } from './render/training.ts';
 import { DT, PITCH } from './sim/constants.ts';
 import { clamp, damp, lerp, lerpAngle, smooth } from './sim/math.ts';
-import type { Input, KickAction, SimEvent } from './sim/types.ts';
+import type { Ball, Input, KickAction, SimEvent } from './sim/types.ts';
 import { giveBall, makeWorld, resetTargets, setCrowd, stepWorld, type World } from './sim/world.ts';
 import { Referee, REF_ID } from './match/referee.ts';
+import type { Cell, Reel } from './match/replay.ts';
 import { MatchShow, type Bill, type Wrap } from './match/show.ts';
 import { skitPose, skitProps, type Skit, type SkitId } from './cup/skits.ts';
 import type { RivalId, TeamId } from './data/squads.ts';
@@ -33,7 +34,7 @@ import { Gear, PropBox, type GearId } from './render/gagProps.ts';
 import type { Lockstep } from './net/lockstep.ts';
 import { stepMatch } from './sim/match/match.ts';
 import { powerOf } from './sim/match/human.ts';
-import { isGk, type Match } from './sim/match/state.ts';
+import { CHEER, isGk, type Match } from './sim/match/state.ts';
 import type { Hud } from './ui/hud.ts';
 import { Perf, type Sample } from './ui/perf.ts';
 
@@ -301,7 +302,7 @@ export class Game {
         if (N && this.match && !N.ready) { this.acc = Math.min(this.acc, DT); break; }
         this.acc -= DT; const M = this.match;
         // Lấy sự kiện ra khỏi hàng đợi trước khi diễn: lỡ một màn diễn hỏng thì chỉ mất màn đó, trận vẫn chạy tiếp
-        if (M) { if (N) { this.show.beat(); N.step(M); } else stepMatch(M, inp, DT); this.capture(); const hits = M.events.splice(0), ev = M.ev.splice(0); for (const e of hits) this.show.physics(e); this.show.react(ev); } else { stepWorld(w, inp, DT); this.capture(); this.react(w.events); w.events.length = 0; }
+        if (M) { if (N) { this.show.beat(); N.step(M); } else stepMatch(M, inp, DT); this.capture(); const hits = M.events.splice(0), ev = M.ev.splice(0); this.show.record(hits); for (const e of hits) this.show.physics(e); this.show.react(ev); } else { stepWorld(w, inp, DT); this.capture(); this.react(w.events); w.events.length = 0; }
       }
     }
     N?.flush(); this.present(clamp(this.acc / DT, 0, 1), dt, real);
@@ -324,10 +325,25 @@ export class Game {
     if (this.ballPrev.distanceToSquared(this.ballCur) > 9) this.ballPrev.copy(this.ballCur);
   }
 
+  /** Chiếu chậm: dựng lại dáng người và đường bóng từ cuộn băng, trận thật vẫn lặng lẽ trôi phía sau. */
+  private rerun(R: Reel, t: number, b: THREE.Vector3): Ball {
+    for (const c of R.seek(t)) { if (c.kick) { this.sound.kick(c.kick * 0.7); this.fx.impact(c.ball.x, c.ball.y + 0.05, c.ball.z, c.kick * 0.6, false); } if (c.net) this.sound.net(c.net * 0.6); }
+    if (R.fresh) { for (const g of this.goals) g.reset(); for (const c of R.lead(10)) this.still(c, c, 0, DT, b.set(c.ball.x, c.ball.y, c.ball.z)); }
+    const [p, c, f] = R.pair; b.set(lerp(p.ball.x, c.ball.x, f), lerp(p.ball.y, c.ball.y, f), lerp(p.ball.z, c.ball.z, f)); this.still(p, c, f, R.dt, b); if (R.fresh) this.ball.jump(b.x, b.y, b.z); return p.ball;
+  }
+  private still(p: Cell, c: Cell, f: number, dt: number, b: THREE.Vector3): void {
+    for (let i = 0; i < p.men.length; i++) {
+      const m = this.men[i]!, q = p.men[i]!, r = c.men[i]!, g = q.gag, h = r.gag, same = q.kick === r.kick, star = this.show.starring(i), has = p.ball.owner === i, cam = this.rig.cam.position;
+      const s: BodyState = { x: lerp(q.x, r.x, f), z: lerp(q.z, r.z, f), heading: lerpAngle(q.heading, r.heading, f), speed: lerp(q.speed, r.speed, f), phase: (q.phase + (r.phase - q.phase + (r.phase < q.phase - 0.5 ? 1 : 0)) * f) % 1, turn: lerp(q.turn, r.turn, f), accel: lerp(q.accel, r.accel, f), kick: q.kick, kickT: same ? lerp(q.actT, r.actT, f) : q.actT, trapT: q.trapT, hasBall: has && !g, charge: 0, alert: 1, cheer: 0, pose: 0, hug: q.hug ? 1 : 0, gag: g ? { ...g, t: h && h.id === g.id && h.t >= g.t ? lerp(g.t, h.t, f) : g.t } : null };
+      if (has) this.look.set(s.x + Math.sin(s.heading) * 7, 0.8, s.z + Math.cos(s.heading) * 7); else this.look.copy(b); m.an.mood = q.mood; m.an.update(m.ch, s, this.look, b, dt); m.ch.root.visible = star || Math.hypot(cam.x - s.x, cam.z - s.z) > 2.2; if (m.ch instanceof Hero) m.ch.fit(this.rig.cam, this.size.h, star);
+    }
+  }
+
   private present(a: number, dt: number, real: number): void {
-    const w = this.world, M = this.match, star = M ? this.show.pad.active : 0, b = this.ballPrev.clone().lerp(this.ballCur, a), title = this.mode === 'title';
+    const R = this.match ? this.show.reel : null, w = this.world, M = this.match, star = M ? this.show.pad.active : 0, b = this.ballPrev.clone().lerp(this.ballCur, a), title = this.mode === 'title';
     this.cheerFor = Math.max(0, this.cheerFor - dt); this.sadFor = Math.max(0, this.sadFor - dt); this.cornerT += dt;
-    for (let i = 0; i < w.players.length && i < this.men.length; i++) {
+    const B = R ? this.rerun(R, M!.phaseT + a * DT - CHEER.joy, b) : w.ball, step = R ? R.dt : dt;
+    for (let i = 0; !R && i < w.players.length && i < this.men.length; i++) {
       const m = this.men[i]!, p = m.prev, c = m.cur, same = p.kick === c.kick;
       const s: BodyState = {
         x: lerp(p.x, c.x, a), z: lerp(p.z, c.z, a), heading: lerpAngle(p.heading, c.heading, a), speed: lerp(p.speed, c.speed, a),
@@ -349,10 +365,10 @@ export class Game {
       m.an.update(m.ch, s, this.look, b, dt);
       if (m.ch instanceof Hero) m.ch.fit(this.rig.cam, this.size.h, i === 0);
     }
-    if (M) { this.stageMatch(M, b, a); const T = this.ref; if (T) { T.update(M, this.show.talking, dt, this.look, b); const c = this.rig.cam.position, near = this.rig.shot !== 'play' && this.rig.shot !== 'talk' && Math.hypot(c.x - T.x, c.z - T.z) < 4; T.ch.root.visible = !near; if (T.ch instanceof Hero) T.ch.fit(this.rig.cam, this.size.h, this.rig.shot === 'talk'); } } else if (title) this.group(dt);
+    if (R) { if (this.ref) this.ref.ch.root.visible = false; this.props.dog.root.visible = false; } else if (M) { this.stageMatch(M, b, a); const T = this.ref; if (T) { T.update(M, this.show.talking, dt, this.look, b); const c = this.rig.cam.position, near = this.rig.shot !== 'play' && this.rig.shot !== 'talk' && Math.hypot(c.x - T.x, c.z - T.z) < 4; T.ch.root.visible = !near; if (T.ch instanceof Hero) T.ch.fit(this.rig.cam, this.size.h, this.rig.shot === 'talk'); } } else if (title) this.group(dt);
     this.dress(dt); if (title) this.playSkit(dt, real);
-    this.ball.update(w.ball, b.x, b.y, b.z, this.rig.cam, dt);
-    for (const g of this.goals) g.update(w.ball, b.x, b.y, b.z, dt);
+    this.ball.update(B, b.x, b.y, b.z, this.rig.cam, step);
+    for (const g of this.goals) g.update(B, b.x, b.y, b.z, step);
     this.training.update(w, this.time); this.stadium.update(this.time); this.sky.update(real);
     this.crowdHeat = Math.max(0, this.crowdHeat - real * 0.42); this.stadium.cheer.value += (Math.min(1, this.crowdHeat) - this.stadium.cheer.value) * damp(7, real);
     this.lineFor = Math.max(0, this.lineFor - real);
@@ -396,7 +412,7 @@ export class Game {
     const p = sh.subject(), r = this.men[p.id]!.ch.root.position, b = this.ball.pos, play = this.rig.shot === 'play', v = Math.hypot(B.vx, B.vz); if (v > 5) { this.fly.x = B.vx / v; this.fly.z = B.vz / v; }
     const free = B.owner < 0, h = play && free && v > 2 ? Math.atan2(B.vx, B.vz) : p.heading, k = play ? (free ? 0.75 : 0.5) : 0;
     this.rig.update({ px: lerp(r.x, b.x, k), pz: lerp(r.z, b.z, k), heading: h, speed: play ? Math.min(7, free ? v * 0.5 : p.speed) : p.speed, vx: this.fly.x, vz: this.fly.z, bx: b.x, by: Math.min(b.y, play ? 5 : 20), bz: b.z, charging: 0, wide: 1 }, real, this.size.w / this.size.h);
-    for (const g of this.goals) g.veil(this.rig.shot !== 'guard'); this.keyLight(real); const on = sh.streak || (this.lineFor > 0 ? 0.42 : 0); if (on) S.copy(b).project(this.rig.cam); if (this.rig.shot === 'strike') S.set(-0.05, 0.1, 0); this.fx.setLines(on, clamp(S.x, -0.6, 0.6), clamp(S.y, -0.5, 0.5), this.size.w / this.size.h, this.rig.shot === 'strike' ? 1.02 : 0.66);
+    for (const g of this.goals) g.veil(this.rig.shot !== 'guard' && !(this.rig.shot === 'replay' && this.rig.take === 'net' && g.side !== this.rig.end)); this.keyLight(real); const on = sh.streak || (this.lineFor > 0 ? 0.42 : 0); if (on) S.copy(b).project(this.rig.cam); if (this.rig.shot === 'strike') S.set(-0.05, 0.1, 0); this.fx.setLines(on, clamp(S.x, -0.6, 0.6), clamp(S.y, -0.5, 0.5), this.size.w / this.size.h, this.rig.shot === 'strike' ? 1.02 : 0.66);
   }
 
   // ---------- đạo diễn ----------
@@ -432,7 +448,7 @@ export class Game {
 
   /** Cảnh thường: nắng thật. Cảnh cận: đèn chính đứng chếch bên vai máy quay, tắt bóng tự đổ. */
   private keyLight(real: number): void {
-    const close = this.rig.shot === 'strike' || this.rig.shot === 'goal' || this.rig.shot === 'title' || this.rig.shot === 'duel' || this.rig.shot === 'talk' || this.rig.shot === 'corner', cam = this.rig.cam;
+    const close = this.rig.shot === 'strike' || this.rig.shot === 'goal' || this.rig.shot === 'title' || this.rig.shot === 'duel' || this.rig.shot === 'talk' || this.rig.shot === 'corner' || (this.rig.shot === 'replay' && this.rig.take !== 'side' && this.rig.take !== 'crane'), cam = this.rig.cam;
     if (close) { cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; K.set(e[8]! * 0.62 - e[0]! * 0.62, 0.55, e[10]! * 0.62 - e[2]! * 0.62).normalize(); } else K.set(-0.56, 0.62, 0.55).normalize(), this.turned && K.set(-K.x, K.y, -K.z);
     light.uKey.value.lerp(K, this.rig.shot === 'play' ? damp(6, real) : 1).normalize(); light.uSelf.value = close ? 0 : 1;
   }

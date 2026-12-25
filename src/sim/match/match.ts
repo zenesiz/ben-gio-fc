@@ -12,7 +12,7 @@ import { scold } from './foul.ts';
 import { closePen, startPens, stepPens } from './pens.ts';
 import { canShoot, gkOf, startLive, startShot, stepShot } from './shots.ts';
 import { stepTackles, stepWind } from './skill.ts';
-import { cheer, dirOf, drop, foe, goalDist, isGk, pace, post, solo, startGag, type FormId, type Man, type Match, type Phase, type Seat, type Side } from './state.ts';
+import { CHEER, cheer, dirOf, drop, foe, goalDist, isGk, pace, post, solo, startGag, type FormId, type Man, type Match, type Phase, type Seat, type Side } from './state.ts';
 
 const IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pass: false };
 /** Số pha dừng hình chọn thẻ tối đa mỗi hiệp: khoảng 12 giây một pha; quá ngưỡng thì giải quyết nhanh để trận không vụn. */
@@ -44,7 +44,7 @@ export function stepMatch(m: Match, input: Input | readonly [Input, Input], dt: 
     case 'duel': stepDuel(m, dt); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
     case 'pens': stepPens(m, dt); break;
     case 'shot': stepShot(m, dt, (skip) => { if (!m.pens) crowd(m, dt, skip); }); if (m.pens) { const S = m.shot; if (S?.done && S.flyT > S.eta + 0.45) closePen(m); break; } goals(m); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
-    case 'goal': celebrate(m, dt); if (m.phaseT > 5) { if (over(m) || m.half === 3) whistle(m); else kickoff(m, m.kickSide); } break;
+    case 'goal': celebrate(m, dt); if (m.phaseT > CHEER.end) { if (over(m) || m.half === 3) whistle(m); else kickoff(m, m.kickSide); } break;
     case 'dead': dead(m, dt); break;
   }
   if (m.phase === 'play' || m.phase === 'dead') dog(m, dt);
@@ -179,7 +179,7 @@ function goals(m: Match): void {
 
 function celebrate(m: Match, dt: number): void {
   // Ai đang chơi cũng xin bỏ qua thì tua tới lúc giao bóng
-  if (m.phaseT > 1.4 && m.phaseT < 4.5 && m.human >= 0 && m.pads.every((P) => !P || P.skip)) m.phaseT = 4.5;
+  if (m.phaseT > CHEER.skip && m.phaseT < CHEER.end - 0.5 && m.human >= 0 && m.pads.every((P) => !P || P.skip)) m.phaseT = CHEER.end - 0.5;
   const h = m.men[m.lastBy]!, b = m.ball; if (b.owner >= 0) b.owner = -1; stepFreeBall(b, dt, m.events); m.events = m.events.filter((e) => e.type !== 'goal');
   for (const p of m.men) {
     if (p.act === 'kick') { stepKick(m, p, IDLE, dt); continue; } if (p.gag) continue;

@@ -110,6 +110,8 @@ export interface Pad {
   prev: Input;
 }
 
+/** Sau bàn thắng: ăn mừng tới `joy`, chiếu chậm lại tới `end` rồi giao bóng. Từ `skip` trở đi được xin bỏ qua. */
+export const CHEER = { skip: 1.4, joy: 3.6, end: 9 };
 /** `free` là phạt gián tiếp, `direct` là sút phạt có hàng rào, `pen` là phạt đền. */
 export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff' | 'free' | 'direct' | 'pen'; side: Side; x: number; z: number; taker: number; t: number; /** Lỗi vừa bị thổi: ai phạm với ai; 1 là ghi sổ, 2 là phạt đứng góc sân. */ foul?: { by: number; on: number; card: 0 | 1 | 2; /** Có màn hỏi tội hay chỉ thổi rồi đá tiếp. */ long: boolean } | null }
 

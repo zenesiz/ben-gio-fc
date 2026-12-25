@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth, TAU } from '../sim/math.ts';
 
-export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal' | 'duel' | 'aim' | 'guard' | 'save' | 'talk' | 'corner';
+export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal' | 'duel' | 'aim' | 'guard' | 'save' | 'talk' | 'corner' | 'replay';
+/** Góc quay chiếu lại: ngang sân, trên cao sau lưng người sút, sau lưới, sát cột dọc, từ trên trời. */
+export type Take = 'side' | 'crane' | 'net' | 'post' | 'top';
 
 export interface CameraInput {
   px: number; pz: number; heading: number; speed: number; vx: number; vz: number;
@@ -41,6 +43,8 @@ export class CameraRig {
   end: 1 | -1 = 1;
   /** Chỗ bóng sẽ tới trên vạch vôi, để góc quay cạnh khung thành ngắm đúng. */
   aimZ = 0;
+  /** Đang chiếu lại từ góc nào, và chỗ cú sút bắt đầu. */
+  take: Take = 'side'; readonly spot = { x: 0, z: 0 };
 
   cut(shot: Shot, side = 1): void { this.shot = shot; this.t = 0; this.snap = true; this.side = side; }
   /** Đổi góc nhưng trượt êm thay vì cắt cảnh. */
@@ -75,6 +79,13 @@ export class CameraRig {
     } else if (this.shot === 'corner') {
       // Đứa bị phạt đứng úp mặt vào bảng quảng cáo, nhìn từ sau lưng
       const p = this.pair; P.set(p.ax - 1.5 + this.t * 0.12, 1.15, p.az + 3.7); L.set(p.ax + 0.55, 0.82, p.az); fov = 40 * tall; rate = 7;
+    } else if (this.shot === 'replay') {
+      const s = this.end, gx = 52.5 * s, z0 = this.aimZ, k = smooth(0, 3.4, this.t);
+      if (this.take === 'side') { const w = this.spot.z > 0 ? -1 : 1, x = clamp(i.bx, -50, 50); P.set(x - s * 2.2, 1.7, clamp(i.bz + w * 7.6, -33, 33)); L.set(x + s * 1.4, 0.95 + Math.max(0, i.by - 1) * 0.5, i.bz); fov = 40; rate = 9; }
+      else if (this.take === 'crane') { const dx = gx - this.spot.x, dz = -this.spot.z, d = Math.hypot(dx, dz) || 1, b = lerp(8.5, 6.5, k); P.set(this.spot.x - (dx / d) * b, lerp(5.6, 4.4, k), this.spot.z - (dz / d) * b); L.set(lerp(this.spot.x, gx, 0.62), 0.7, lerp(this.spot.z, z0, 0.55)); fov = 40; rate = 6; }
+      else if (this.take === 'net') { P.set(gx + s * lerp(4.3, 3.7, k), 1.35, z0 * 0.45 - Math.sign(z0 || 1) * 0.9); L.set(lerp(gx, i.bx, 0.55), Math.min(1.5, 0.7 + i.by * 0.4), lerp(z0 * 0.3, i.bz, 0.5)); fov = 52; rate = 9; }
+      else if (this.take === 'post') { const w = -Math.sign(z0 || 1); P.set(gx - s * lerp(1.6, 2.6, k), 0.42, w * lerp(5.6, 4.9, k)); L.set(gx - s * 0.7, 1.15, z0 * 0.4); fov = 50; rate = 9; }
+      else { P.set(gx - s * lerp(6.6, 5.6, k), lerp(8.2, 7, k), z0 * 0.2); L.set(gx - s * 0.1, 0.4, z0 * 0.35); fov = 44; rate = 9; }
     } else if (this.shot === 'aim') {
       // Sau vai người sút, thấy trọn khung thành và thủ môn
       const gx = 52.5 * this.end, dx = gx - i.px, dz = -i.pz * 0.9, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; P.set(i.px - ux * 3.1 - uz * 0.95, 1.95, i.pz - uz * 3.1 + ux * 0.95); L.set(i.px + ux * 7, 0.72, i.pz + uz * 7); fov = 42 * tall; rate = 7;
