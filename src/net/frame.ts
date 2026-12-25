@@ -27,6 +27,6 @@ export function read(b: Uint8Array, at: number): [Input, Order] {
 
 /** Áp lệnh của một người vào trận, ngay trước bước mô phỏng của khung đó. */
 export function obey(m: Match, side: Side, o: Order): void {
-  const P = m.pads[side]; if (!P) return; if (o.pick >= 0) P.pick = o.pick; if (o.tap >= 0) P.tap = o.tap; if (o.skip && m.phase === 'goal') P.skip = true;
+  const P = m.pads[side]; if (!P) return; if (o.pick >= 0) P.pick = o.pick; if (o.tap >= 0) P.tap = o.tap; if (o.skip && (m.phase === 'goal' || m.restart?.foul)) P.skip = true;
   if (o.push !== null && o.push !== m.push[side]) { m.push[side] = o.push; m.ev.push({ type: 'push', side, v: o.push }); }
 }

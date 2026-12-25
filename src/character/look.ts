@@ -14,6 +14,7 @@ export interface Kit {
   /** Họa tiết thân áo vẽ lên ảnh. */
   pattern: 'wave' | 'rail' | 'keeper' | 'plain' | 'terrace' | 'coal' | 'spot' | 'grid';
   word: string; /** Phù hiệu trên ngực áo. */ crest: TeamId;
+  /** Áo không số, không phù hiệu, chỉ có dòng chữ này sau lưng. */ back?: string;
 }
 
 export interface Look {
@@ -122,3 +123,11 @@ export function rivalLook(i: number, team: RivalId = 'gaxep'): Look {
     skin: SKIN[skinName ?? pick(P.skin, i * 3)], kit: keeper ? gk : out, ...(keeper ? { gloves: hex(P.gloves) } : {}), boots: hex(pick(P.boots, i)), captain: c.num === 10,
   };
 }
+
+/** Thầy giám thị Nghiêm: thổi còi cả trận. Tóc vuốt che chỗ hói, kính dày, cà vạt đi với quần đùi. */
+export const REF: Look = {
+  ...base, id: 'thaynghiem', name: '', number: 0, build: { height: 1.05, width: 1.1, belly: 0.75, shoulders: 1.03 }, skin: SKIN.tan, hairColor: hex('#3a3436'), hairTip: hex('#6d6668'), fade: 0.93, coif: 'combover',
+  iris: '#3b2f2a', brow: '#2f2a2e', browSize: 1.5, eyeTilt: 2, eyeSize: 0.9, boots: hex('#3a2a22'), bootSole: hex('#c9b38c'),
+  mold: { jaw: 1.07, square: 0.42, chin: 0.45, cheek: 0.35, eyeW: 0.9, eyeH: 0.78, lid: 0.25, browT: 1.9, browA: 9, nose: 1.3, noseW: 1.35, mouth: 1.15 }, mood: { mouth: { sad: 0.55 }, eyes: { focus: 0.45 } }, wear: ['specs', 'tie', 'whistle', 'pens'],
+  kit: { shirt: hex('#efe6cf'), sleeve: hex('#efe6cf'), trim: hex('#d8c9a3'), collar: hex('#fff8e8'), shorts: hex('#4f4138'), stripe: hex('#4f4138'), sock: hex('#2f2a33'), sockBand: hex('#8a2f33'), number: '#4a3226', numberEdge: '#efe6cf', pattern: 'plain', word: '', crest: 'bengio', back: 'GIÁM THỊ' },
+};

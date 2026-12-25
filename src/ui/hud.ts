@@ -34,6 +34,9 @@ export class Hud {
     clearTimeout(this.callT); this.callT = window.setTimeout(() => { c.className = ''; c.textContent = ''; }, 1300);
   }
 
+  /** Cất dòng chữ lớn đi ngay, khi vừa cắt cảnh. */
+  hush(): void { clearTimeout(this.callT); const c = $('call'); c.className = ''; c.textContent = ''; }
+
   hint(text: string, ms = 0): void { const h = $('hint'); clearTimeout(this.hintT); h.textContent = text || h.textContent; h.classList.toggle('on', text !== ''); if (ms) this.hintT = window.setTimeout(() => h.classList.remove('on'), ms); }
   cine(on: boolean): void { this.stage.classList.toggle('cine', on); }
 

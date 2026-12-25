@@ -61,7 +61,7 @@ export function stick(face: Piece, list: readonly Sticker[]): Piece {
   return { ...face, n, pos: Float32Array.from(pos), nor: Int8Array.from(nor), uv: Uint16Array.from(uv), bone: Uint8Array.from(bone), wt: Uint8Array.from(wt), ext: Uint8Array.from(ext), lod: lod.map((l) => Uint16Array.from(l)), live: Uint16Array.from(live), expr };
 }
 
-export type WearId = 'scarf' | 'band' | 'garlic' | 'bread' | 'string' | 'goggles' | 'whistle' | 'flower' | 'pencil' | 'paper' | 'charm' | 'drumstick' | 'kneePatch' | 'cap' | 'watch' | 'bandana' | 'sprout' | 'stache' | 'brush' | 'cross' | 'towel' | 'pick' | 'fringe';
+export type WearId = 'scarf' | 'band' | 'garlic' | 'bread' | 'string' | 'goggles' | 'whistle' | 'flower' | 'pencil' | 'paper' | 'charm' | 'drumstick' | 'kneePatch' | 'cap' | 'watch' | 'bandana' | 'sprout' | 'stache' | 'brush' | 'cross' | 'towel' | 'pick' | 'fringe' | 'specs' | 'tie' | 'pens';
 export interface Fit { s: Skull; body: Piece; /** Màu tóc và hai màu chính của áo đội. */ hair: RGB; team: readonly [RGB, RGB] }
 const flower = (w: Wear, c: V, n: V, r: number, petal: string, heart: string): void => {
   const z = unit(n), x = unit(cross([0, 1, 0], z)), y = cross(z, x);
@@ -155,6 +155,30 @@ export const WEARS: Record<WearId, (w: Wear, f: Fit) => void> = {
     for (const s of [1, -1]) { w.on(s > 0 ? B.clavL : B.clavR, 220, 250); const at = (x: number, z: number, up: number): V => { const h = hit(body, [x * s, 1.7, z], [0, -1, 0], [0]); return [x * s, (h ? h.at[1] : 1.45) + up, z]; }, N = 14, C = at(0.142, -0.032, 0.012), ring = (rx: number, rz: number, up: number): V[] => Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; return at(0.142 + Math.cos(a) * rx, -0.032 + Math.sin(a) * rz, up); });
       w.paint('#ffd35a'); const o = ring(0.044, 0.052, 0.009).map((p) => w.p(p, [0, 1, 0])), m = w.p(add(C, [0, 0.006, 0]), [0, 1, 0]); for (let i = 0; i < N; i++) w.tri(m, o[i]!, o[(i + 1) % N]!, ALL); w.paint('#e0962c').tube(ring(0.046, 0.054, 0.008), 0.0062, 5, { closed: true, lods: ALL }); w.paint('#fff6e6').egg(add(C, [0, 0.006, 0]), [0.012, 0, 0], [0, 0.005, 0], [0, 0, 0.012], 8, 4, NEAR);
       for (let i = 0; i < 9; i++) { const a = lerp(-88, 88, i / 8) * D, p = at(0.142 + Math.cos(a) * 0.046, -0.032 + Math.sin(a) * 0.054, 0.006), d: V = [Math.cos(a) * s, -0.35, Math.sin(a) * 0.5]; w.sway = 60; w.paint(i % 2 ? '#ffd35a' : '#f2b53c').tube([p, add(p, d, 0.02), add(add(p, d, 0.034), [0, -0.024, 0])], (t) => 0.0052 - 0.0014 * t, 4, { lods: MID }); } w.sway = 0; }
+  },
+  // Kính dày gọng vuông của thầy giám thị, xệ xuống sống mũi
+  specs: (w, { s }) => {
+    w.on(B.head, 215, 255); const y = 1.5985, L = [1, -1].map((k) => ({ k, c: [0.0425 * k, y, 0.087] as V, n: unit([0.16 * k, -0.06, 1]) }));
+    for (const { k, c, n } of L) {
+      const x = unit(cross([0, 1, 0], n)), u = cross(n, x); w.paint('#2a2228').tube(Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2, p = Math.cos(a), q = Math.sin(a), r = (Math.abs(p) ** 5 + Math.abs(q) ** 5) ** (-1 / 5); return add(add(c, x, p * r * 0.0305), u, q * r * 0.0205); }), (t) => 0.0036 + (t > 0.08 && t < 0.42 ? 0.0016 : 0), 6, { closed: true, up: n, lods: ALL });
+      // Hai vệt sáng chéo trên mặt kính, đáy chai chính hiệu
+      w.line = 0; w.paint('#ffffff'); for (const [o, h] of [[-0.012, 0.0042], [-0.0025, 0.0019]] as const) { const d = unit(add(u, x, 0.62)), e = cross(n, d), m = add(add(c, n, 0.001), x, o - 0.004), q = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => w.p(add(add(add(m, u, 0.005), e, a * h), d, b * 0.0075), n)); w.quad(q[0]!, q[1]!, q[2]!, q[3]!, NEAR); } w.line = 215;
+      w.paint('#2a2228').tube([add(c, x, 0.031 * k), [0.0815 * k, y + 0.006, 0.055], [0.0945 * k, y + 0.012, 0.005], s.on(k * 100, -14, 0.006)], 0.0031, 5, { lods: MID });
+    }
+    w.tube([[0.0125, y + 0.004, 0.0905], [0, y + 0.0085, 0.0935], [-0.0125, y + 0.004, 0.0905]], 0.0034, 5, { lods: ALL });
+  },
+  // Cà vạt bã trầu, thắt hơi lệch
+  tie: (w, { body }) => {
+    w.on(B.chest, 215, 250); const at = (x: number, y: number, up = 0.007): V => { const h = hit(body, [x, y, 0.5], [0, 0, -1], [0]); return [x, y, (h ? h.at[2] : 0.08) + up]; };
+    w.paint('#8a2f33').egg(add(at(0.002, 1.434), [0, 0, 0.004]), [0.0165, 0, 0], [0, 0.0155, 0], [0, 0, 0.0105], 8, 6, ALL);
+    const P = Array.from({ length: 10 }, (_, i) => { const t = i / 9; return at(0.002 - 0.012 * t, 1.424 - t * 0.262, 0.0085 + 0.002 * Math.sin(t * 5)); }), half = (t: number): number => (t < 0.86 ? 0.0125 + 0.0165 * t : 0.0267 * (1 - (t - 0.86) / 0.145)); w.sway = 40; w.sheet(P, (t) => [half(t), 0, 0], [0, 0, 1], ALL);
+    w.paint('#e8c56a'); for (const t of [0.24, 0.44, 0.64, 0.84]) { const c = P[Math.round(t * 9)]!, h = half(t) * 0.94, q = ([[-1, -0.008], [1, 0.003], [1, 0.011], [-1, 0]] as const).map(([a, b]) => w.p([c[0] + a * h, c[1] + b, c[2] + 0.0018], [0, 0, 1])); w.quad(q[0]!, q[1]!, q[2]!, q[3]!, MID); } w.sway = 0;
+  },
+  // Hai cây bút giắt túi áo: xanh để ký, đỏ để ghi sổ
+  pens: (w, { body }) => {
+    w.on(B.chest, 200, 250); const at = (x: number, y: number, up: number): V => { const h = hit(body, [x, y, 0.5], [0, 0, -1], [0]); return [x, y, (h ? h.at[2] : 0.08) + up]; };
+    w.paint('#ddceaa'); const q = ([[0.058, 1.285], [0.112, 1.285], [0.112, 1.345], [0.058, 1.345]] as const).map(([x, y]) => w.p(at(x, y, 0.004), [0.15, 0, 1])); w.quad(q[0]!, q[1]!, q[2]!, q[3]!, ALL);
+    for (const [x, c] of [[0.077, '#2f63b0'], [0.094, '#d8332b']] as const) w.paint(c).tube([at(x, 1.33, 0.009), at(x, 1.37, 0.009)], 0.0048, 6, { lods: ALL });
   },
   // Miếng dán đầu gối
   kneePatch: (w, { body }) => { w.on(B.shinL, 0, 255); const at = (x: number, y: number): V => { const h = hit(body, [0.085 + x, y, 0.5], [0, 0, -1], [1]); return add(h ? h.at : [0.085 + x, y, 0.03], h ? h.n : [0, 0, 1], 0.0022); }; for (const [turn, c] of [[34, '#f3c9a0'], [-34, '#ffe0bd']] as const) { const ca = Math.cos(turn * D), sa = Math.sin(turn * D), g = Array.from({ length: 6 }, (_, i) => [-1, 1].map((k) => { const a = -0.03 + 0.012 * i, b = k * 0.0105, p = at(a * ca - b * sa, 0.535 + a * sa + b * ca); return w.paint(i === 2 || i === 3 ? '#fff6e6' : c).p(p, [0, 0.1, 1]); })); for (let i = 0; i < 5; i++) w.quad(g[i]![0]!, g[i]![1]!, g[i + 1]![1]!, g[i + 1]![0]!, MID); } },

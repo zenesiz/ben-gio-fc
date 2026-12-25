@@ -66,6 +66,7 @@ function decals(look: Look, size: number): THREE.CanvasTexture {
     g.save(); g.translate(x, y); g.scale(wide, 1); g.font = `400 ${h}px "Dela Gothic One", "Arial Black", sans-serif`;
     g.lineWidth = h * edge; g.strokeStyle = k.numberEdge; g.strokeText(s, 0, 0); g.fillStyle = k.number; g.fillText(s, 0, 0); g.restore();
   };
+  if (k.back) { text(k.back, 150, 32, 17, 0.86, 0.1); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = 8; return t; }
   text(k.word, 50, 47, 13.5, 0.84); text(String(look.number), 33, 25, 14, 0.9);
   g.save(); g.translate(67, 24);
   g.fillStyle = k.numberEdge; g.beginPath(); g.moveTo(-7, -8.5); g.lineTo(7, -8.5); g.lineTo(7, 1.5); g.quadraticCurveTo(6, 7.5, 0, 10); g.quadraticCurveTo(-6, 7.5, -7, 1.5); g.closePath(); g.fill();

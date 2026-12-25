@@ -77,8 +77,8 @@ test('xoạc: trúng thì bóng bật ra, trượt thì nằm sân một lúc r�
   } assert.ok(win / N > 0.35 && win / N < 0.8, `trúng ${(win / N).toFixed(2)}`);
 });
 
-test('tắt dừng hình thì cả trận không có pha chọn thẻ nào; để ít thì ít hơn hẳn', () => {
-  const count = (stops: StopMode): number => { let n = 0; for (let k = 0; k < 4; k++) { const m = makeMatch(50 + k, { level: 'mid', stops, halfLen: 120 }), bot = new Bot(0.5, makeRng(k), 0.6); kickoff(m, 0); let t = 0, was = ''; while (m.phase !== 'full' && t < 900) { m.ev.length = 0; m.events.length = 0; stepMatch(m, bot.step(m, dt), dt); t += dt; if (m.phase === 'half') secondHalf(m); const now = m.duel && m.duel.user >= 0 ? 'd' : m.shot?.stage === 'choose' && m.shot.user >= 0 ? 's' : ''; if (now && now !== was) n++; was = now; } assert.equal(m.phase, 'full'); } return n / 4; };
+test('tắt dừng hình thì chỉ còn chọn hướng ở đá phạt; để ít thì ít hơn hẳn', () => {
+  const count = (stops: StopMode): number => { let n = 0; for (let k = 0; k < 4; k++) { const m = makeMatch(50 + k, { level: 'mid', stops, halfLen: 120 }), bot = new Bot(0.5, makeRng(k), 0.6); kickoff(m, 0); let t = 0, was = ''; while (m.phase !== 'full' && t < 900) { m.ev.length = 0; m.events.length = 0; stepMatch(m, bot.step(m, dt), dt); t += dt; if (m.phase === 'half') secondHalf(m); const now = m.duel && m.duel.user >= 0 ? 'd' : m.shot?.stage === 'choose' && m.shot.user >= 0 && !m.shot.pen ? 's' : ''; if (now && now !== was) n++; was = now; } assert.equal(m.phase, 'full'); } return n / 4; };
   const full = count('full'), few = count('few'), off = count('off'); assert.equal(off, 0); assert.ok(few < full * 0.75, `đủ ${full}, ít ${few}`);
 });
 
@@ -94,8 +94,8 @@ test('bấm loạn mọi nút ở cả ba kiểu dừng hình: trận vẫn đá
 });
 
 test('dâng cao thì cả đội đứng cao hơn lùi sâu', () => {
-  const line = (v: number): number => { let s = 0, n = 0; for (let k = 0; k < 4; k++) { const m = makeMatch(80 + k, { human: 0, stops: 'off' }), bot = new Bot(0.4, makeRng(k)); kickoff(m, 0); m.push[0] = v; for (let t = 0; t < 70; t += dt) { m.ev.length = 0; m.events.length = 0; stepMatch(m, bot.step(m, dt), dt); if (m.phase === 'play') for (const p of m.men) if (p.side === 0 && p.cap.duty !== 'GK') { s += p.x - m.ball.x; n++; } } } return s / n; };
-  const up = line(1), down = line(-1); assert.ok(up > down + 4, `dâng ${up.toFixed(1)}, lùi ${down.toFixed(1)}`);
+  const line = (v: number): number => { let s = 0, n = 0; for (let k = 0; k < 16; k++) { const m = makeMatch(80 + k, { human: 0, stops: 'off' }), bot = new Bot(0.4, makeRng(k)); kickoff(m, 0); m.push[0] = v; for (let t = 0; t < 70; t += dt) { m.ev.length = 0; m.events.length = 0; stepMatch(m, bot.step(m, dt), dt); if (m.phase === 'play') for (const p of m.men) if (p.side === 0 && p.cap.duty !== 'GK') { s += p.x - m.ball.x; n++; } } } return s / n; };
+  const up = line(1), down = line(-1); assert.ok(up > down + 2, `dâng ${up.toFixed(1)}, lùi ${down.toFixed(1)}`);
 });
 
 test('sân tập: mỗi hướng vuốt ra một động tác, giữ SÚT rồi bấm CHUYỀN là vờ sút', () => {

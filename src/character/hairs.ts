@@ -19,11 +19,21 @@ export const nape = (g: Groom, o: { from?: number; ph?: number[]; per?: number[]
 /** Mái: mỗi dòng là [kinh độ, vĩ độ lúc mọc, kinh độ, vĩ độ ở ngọn, bề ngang, độ phồng]. */
 export function fringe(g: Groom, M: readonly (readonly number[])[]): void { for (const [a, b, c, d, w, h] of M as [number, number, number, number, number, number][]) g.trail([[a, b, 0.008], [lerp(a, c, 0.3), lerp(b, d, 0.2), h], [lerp(a, c, 0.74), lerp(b, d, 0.62), h * 0.94], [c, d, h * 0.62]], { w, t: w * 0.42, n: 9, taper: 2, root: 0.55, v: [0, 0.85], ao: [205, 255] }); }
 
-export type Coif = RivalCoif | 'buzz' | 'flame' | 'bowl' | 'tuft' | 'part' | 'tail' | 'curls' | 'burst' | 'veil' | 'knot';
+export type Coif = RivalCoif | 'buzz' | 'flame' | 'bowl' | 'tuft' | 'part' | 'tail' | 'curls' | 'burst' | 'veil' | 'knot' | 'combover';
 
 /** Mỗi kiểu tóc dựng các lọn vào thợ `g` rồi trả về cách phủ lớp tóc sát da đầu. */
 export const COIFS: Record<Coif, (g: Groom) => Scalp> = {
   ...RIVAL_COIFS,
+
+  // Thầy Nghiêm: hói từ trán tới đỉnh, nuôi dài mấy sợi bên trái vắt ngang qua cho đỡ trống
+  combover: (g) => {
+    rows(g, { ph: [-26, -15, -5, 5], from: 68, to: 292, per: [13, 15, 17, 17], dir: (th) => out(th, 0.1, -1), len: 0.044, w: 0.033, t: 0.011, hug: 0.8, h: 0.0025, lift: 3, v: [0, 0.5], ao: [185, 245], jit: 0.6 });
+    // Từng sợi cách nhau đủ xa để thấy rõ da đầu ở giữa
+    for (let i = 0; i < 6; i++) { const f = i / 5, a = -80 - f * 18, top = 44 + f * 44, back = f > 0.85; g.trail([[a, 6 + f * 3, 0.005], [a * 0.88, 34 + f * 14, 0.0085], [back ? -170 : -6, top, 0.0075 + g.j(0.0008)], [-a * 0.8, 38 + f * 12, 0.007], [-a * 0.97, 16 + f * 5, 0.004 + g.j(0.0015)]], { w: 0.0072, t: 0.0036, n: 16, taper: 3, root: 0.8, v: [0.05, 0.8], ao: [225, 255] }); }
+    // Một sợi không chịu nằm yên
+    g.lock({ th: 14, ph: 72, to: (t) => add([0.5, 1, 0.3], [t * 1.1, -t * 1.7, 0], 1), len: 0.09, w: 0.0075, t: 0.0035, h: 0.004, lift: 60, pull: 2.4, taper: 2.2, root: 0.8, v: [0.1, 0.9], ao: [230, 255] });
+    return { h: 0.0012, drop: 3 };
+  },
 
   // Kiên: đầu đinh vuông vức, chân tóc trước trán nhọn giữa
   buzz: () => ({ h: 0.005, drop: 7, peak: 7 }),

@@ -9,7 +9,7 @@ const D = Math.PI / 180;
 /** Chuyển động của cả thân người ngoài phần khớp xương: chúi, lật nghiêng, xoay, nhấc khỏi mặt đất. */
 export interface Lift { pitch: number; roll: number; yaw: number; y: number; z: number }
 /** Các trò của lõi, cộng thêm động tác qua người chỉ để vẽ. */
-export type PoseId = GagId | 'step' | 'roul' | 'drag' | 'fake' | 'ride' | 'strut' | 'offer' | 'snap' | 'hush' | 'point' | 'twirl' | 'lift';
+export type PoseId = GagId | 'step' | 'roul' | 'drag' | 'fake' | 'ride' | 'strut' | 'offer' | 'snap' | 'hush' | 'point' | 'twirl' | 'lift' | 'blow';
 export interface GagView { id: PoseId; t: number; dur: number; side: number; seed: number }
 
 let o: Pose = newPose(), w = 1;
@@ -172,6 +172,12 @@ export function gagPose(rig: Rig, g: GagView, clock: number, out: Pose, l: Lift)
     case 'offer': w = smooth(0, 0.16, t) * end; set({ hy: -0.04, hp: 20, sp: 12, np: 2, Lx: 0.08, Ly: up, Lz: 0.03, Rx: 0.08, Ry: up, Rz: -0.02, Lw: 78, La: 2, Le: 26, Lt: 12, Rw: 78, Ra: 2, Re: 26, Rt: 12 }); break;
     case 'snap': w = smooth(0, 0.14, t) * end; set({ hy: -0.12, hp: 16, sp: 10, np: 4, nr: -6, Lx: 0.2, Ly: up, Lz: 0.12, Rx: 0.2, Ry: up, Rz: -0.1, Lw: 84, La: 14, Le: 116, Lt: 34, Rw: 84, Ra: 14, Re: 116, Rt: 34 }); break;
     case 'hush': w = smooth(0, 0.14, t) * end; set({ hy: -0.03, hp: 14, sp: 10, np: -8, Lx: 0.1, Ly: up, Lz: 0.03, Rx: 0.1, Ry: up, Rz: -0.02, Rw: 74, Ra: -2, Re: 134, Rt: 44, Lw: -4, La: 40, Le: 78, Lt: -50 }); break;
+    // Thổi còi: má phồng, tay kia giơ thẳng lên trời
+    case 'blow': w = smooth(0, 0.1, t) * end; l.y += 0.03 * Math.max(0, Math.sin(clock * 21)) * smooth(0.5, 0.1, t); set({ hy: -0.02, hp: 2, sp: -4, np: -10, Lx: 0.12, Ly: up, Lz: 0.03, Rx: 0.12, Ry: up, Rz: -0.03, Rw: 74, Ra: -2, Re: 134, Rt: 44, Lw: 164, La: 14, Le: 6 }); break;
+    // Đứng khoanh tay úp mặt, thỉnh thoảng lén liếc lại
+    case 'punish': { const peek = Math.max(smooth(0.9, 0.97, Math.sin(clock * 0.9 + g.seed)), smooth(0.7, 0.95, t) * smooth(1.75, 1.5, t)); w = smooth(0, 0.3, t) * end; set({ hp: 3, sp: 7, np: lerp(24, 4, peek), nyaw: 62 * peek * side, Lx: 0.07, Ly: up, Lz: 0.02, Rx: 0.07, Ry: up, Rz: 0, Lw: 44, La: 8, Le: 98, Lt: -66, Rw: 34, Ra: 8, Re: 100, Rt: -66 }); break; }
+    // Hàng rào: tay che chỗ hiểm, mắt nhắm tịt; bóng đi là nhảy lên
+    case 'wall': { const rest = dur - t, u = rest < 0.9 ? 1 - rest / 0.9 : 0, j = Math.sin(Math.PI * clamp01(u * 1.25)); w = smooth(0, 0.12, t); l.y += 0.52 * j; set({ hy: -0.05 - 0.05 * Math.sin(Math.PI * clamp01(u * 5)), hp: 7, sp: 6, np: 8 + 2 * q, nr: 5 * Math.sin(clock * 3 + g.seed), Lx: 0.09, Ly: up + 0.05 * j, Lz: 0.02 - 0.1 * j, Lp: 40 * j, Rx: 0.09, Ry: up + 0.05 * j, Rz: 0 - 0.14 * j, Rp: 46 * j, Lw: 24, La: -9, Le: 44, Lt: 46, Rw: 27, Ra: -9, Re: 46, Rt: 46 }); break; }
     case 'point': w = smooth(0, 0.14, t) * end; set({ hy: -0.03, hp: 2, sp: -2, np: -4, Lx: 0.14, Ly: up, Lz: 0.03, Rx: 0.14, Ry: up, Rz: -0.02, Rw: 96, Ra: 22, Re: 6, Lw: -4, La: 40, Le: 78, Lt: -50 }); break;
     case 'lift': { const r = Math.abs(Math.sin(clock * 7)); w = smooth(0, 0.2, t) * end; l.y += 0.07 * r; set({ hy: -0.03 * (1 - r), hp: -2, sp: -8, cp: -6, np: -22, Lx: 0.13, Ly: up, Lz: 0.03, Rx: 0.13, Ry: up, Rz: -0.02, Lw: 170, La: 10, Le: 8, Rw: 170, Ra: 10, Re: 8 }); break; }
     // Quay như compa: đứng trên một mũi chân, một chân duỗi ngang vạch vòng tròn

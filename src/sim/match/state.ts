@@ -23,7 +23,7 @@ export type GagId =
   | 'bum' | 'face' | 'spin' | 'split' | 'flip' | 'bonk' | 'dream' | 'bounce' | 'slip'
   | 'read' | 'sleep' | 'tiptoe' | 'ticket' | 'shiver' | 'row' | 'bow' | 'pack' | 'palm'
   | 'sip' | 'cough' | 'pose' | 'count' | 'blind' | 'grope' | 'sign' | 'clap'
-  | 'slide' | 'clamp' | 'stand' | 'dive' | 'early' | 'smother' | 'joy' | 'nod';
+  | 'slide' | 'clamp' | 'stand' | 'dive' | 'early' | 'smother' | 'joy' | 'nod' | 'punish' | 'wall';
 export interface Gag { id: GagId; t: number; dur: number; vx: number; vz: number; /** Bên đổ người hoặc chiều xoay. */ side: 1 | -1 }
 
 export interface Man extends Player {
@@ -41,6 +41,8 @@ export interface Man extends Player {
   tackle: { ux: number; uz: number; hit: boolean } | null;
   /** Máy lấy đà trước khi xoạc, đủ lâu để người chơi kịp né. */
   wind: number;
+  /** Bao nhiêu lần có tên trong sổ của thầy giám thị. */
+  book: number;
 }
 
 export type Phase = 'intro' | 'kickoff' | 'play' | 'duel' | 'shot' | 'goal' | 'dead' | 'half' | 'full' | 'pens';
@@ -73,7 +75,7 @@ export interface ShotPlay {
   aimY: number; aimZ: number; eta: number; flyT: number; done: boolean; side: 1 | -1; keepZ: number;
   /** Cú sút liền mạch: không dừng hình, không đổi góc máy. */
   live: LiveKind | null; open: boolean; /** Lực đã canh, 0..1, quá 1 là giữ lố. */ pw: number;
-  /** Quả sút từ chấm phạt đền, và phía bóng đi, phía thủ môn bay theo trục ngang của sân (-1, 0, 1). */ pen: boolean; bz: number; gz: number;
+  /** Quả sút từ chấm phạt đền, và phía bóng đi, phía thủ môn bay theo trục ngang của sân (-1, 0, 1). */ pen: boolean; bz: number; gz: number; /** Góc bị hàng rào che khi sút phạt; 0 là không có hàng rào. */ wz: number;
 }
 type Tally = [number, number, number];
 /** Loạt luân lưu: mỗi bên năm lượt, hết năm lượt còn ngang thì đá từng cặp tới khi lệch. */
@@ -108,10 +110,12 @@ export interface Pad {
   prev: Input;
 }
 
-export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff'; side: Side; x: number; z: number; taker: number; t: number }
+/** `free` là phạt gián tiếp, `direct` là sút phạt có hàng rào, `pen` là phạt đền. */
+export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff' | 'free' | 'direct' | 'pen'; side: Side; x: number; z: number; taker: number; t: number; /** Lỗi vừa bị thổi: ai phạm với ai; 1 là ghi sổ, 2 là phạt đứng góc sân. */ foul?: { by: number; on: number; card: 0 | 1 | 2 } | null }
 
 export type MatchEvent =
   | { type: 'whistle'; why: 'start' | 'half' | 'full' | 'out' | 'extra' | 'pens' }
+  | { type: 'foul'; by: number; on: number; kind: Restart['kind']; card: 0 | 1 | 2; behind: boolean }
   | { type: 'pens'; what: 'walk' | 'sudden'; side: Side; by: number }
   | { type: 'pen'; side: Side; by: number; goal: boolean; done: boolean }
   | { type: 'kickoff'; side: Side }
@@ -185,7 +189,7 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
   const w = makeWorld(seed), squads: [Squad, Squad] = [opt.home ?? SQUAD_BENGIO, opt.away ?? SQUAD_GAXEP], men: Man[] = [];
   for (const side of [0, 1] as const) squads[side].men.forEach((cap, i) => {
     const s = dirOf(side), id = side * 11 + i;
-    men.push({ ...makePlayer(id, side, s * Math.min(cap.u, -2), s * cap.w, side === 0 ? Math.PI / 2 : -Math.PI / 2, cap.id === 'hai' || w.rng() < 0.2 ? 'L' : 'R'), cap, side, gag: null, stam: 1, immune: 0, held: 0, aiFast: false, runT: 0, tackle: null, wind: 0, aiLag: w.rng() * 0.2, phase: w.rng() });
+    men.push({ ...makePlayer(id, side, s * Math.min(cap.u, -2), s * cap.w, side === 0 ? Math.PI / 2 : -Math.PI / 2, cap.id === 'hai' || w.rng() < 0.2 ? 'L' : 'R'), cap, side, gag: null, stam: 1, immune: 0, held: 0, aiFast: false, runT: 0, tackle: null, wind: 0, book: 0, aiLag: w.rng() * 0.2, phase: w.rng() });
   });
   const human = opt.human ?? 0, m: Match = Object.assign(w, {
     men, squads, level: opt.level ?? 'mid', human, pads: [sits(human, 0) ? pad(0) : null, sits(human, 1) ? pad(1) : null] as [Pad | null, Pad | null],

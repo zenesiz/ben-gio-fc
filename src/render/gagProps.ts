@@ -122,10 +122,18 @@ export class DogView {
     for (const [x, z] of [[0.1, 0.22], [-0.1, 0.22], [0.1, -0.24], [-0.1, -0.24]] as const) { const l = solid([bit(rod(0.05, 0.038, 0.3, 8), fur, [0, -0.15, 0]), bit(ball(0.05, 8, 6), pale, [0, -0.3, 0.015], [0, 0, 0], [1, 0.7, 1.2])]); l.position.set(x, 0.34, z); this.legs.push(l); this.root.add(l); }
     this.root.traverse((o) => { o.frustumCulled = false; }); this.root.visible = false; this.root.scale.setScalar(1.25);
   }
-  update(d: Dog, x: number, z: number, h: number, t: number): void {
+  /** Ngồi bệt: ngực ngẩng lên, chân sau gập ra trước, đuôi quét đất. */
+  private sit(on: boolean): void {
+    this.body.position.set(0, on ? 0.05 : 0, on ? 0.23 : 0); this.head.position.set(0, on ? 0.76 : 0.66, on ? 0.15 : 0.4); this.tail.position.set(0, on ? 0.13 : 0.5, on ? -0.27 : -0.32);
+    this.legs.forEach((l, i) => { if (i > 1) l.position.set(i % 2 ? -0.13 : 0.13, on ? 0.1 : 0.34, on ? -0.14 : -0.24); else l.position.set(i ? -0.1 : 0.1, on ? 0.36 : 0.34, on ? 0.19 : 0.22); });
+  }
+  private low = false;
+  update(d: Dog, x: number, z: number, h: number, t: number, sit = false): void {
+    if (sit !== this.low) { this.low = sit; this.sit(sit); }
     this.root.visible = d.on; if (!d.on) return; const a = d.phase * TAU, run = Math.min(1, d.speed / 6); this.root.position.set(x, Math.abs(Math.sin(a)) * 0.12 * run, z); this.root.rotation.y = h;
     this.body.rotation.x = Math.sin(a) * 0.14 * run; this.head.rotation.set(-0.1 + Math.sin(a + 0.8) * 0.12 * run, 0, d.has ? Math.sin(t * 16) * 0.12 : 0); this.tail.rotation.set(-0.7, 0, Math.sin(t * 22) * 0.7);
     this.legs.forEach((l, i) => { l.rotation.x = Math.sin(a + (i > 1 ? 2.2 : 0) + (i % 2) * 0.5) * 0.95 * run; });
+    if (sit) { this.body.rotation.x = -0.78; this.head.rotation.set(-0.16 + Math.sin(t * 1.3) * 0.08, Math.sin(t * 0.9) * 0.35, Math.sin(t * 0.7) * 0.12); this.tail.rotation.set(-1.75, 0, Math.sin(t * 13) * 0.6); this.legs.forEach((l, i) => { l.rotation.x = i > 1 ? -1.42 : 0.06; }); }
   }
 }
 

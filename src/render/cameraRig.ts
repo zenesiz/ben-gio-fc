@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth, TAU } from '../sim/math.ts';
 
-export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal' | 'duel' | 'aim' | 'guard' | 'save' | 'talk';
+export type Shot = 'play' | 'title' | 'strike' | 'flight' | 'goal' | 'duel' | 'aim' | 'guard' | 'save' | 'talk' | 'corner';
 
 export interface CameraInput {
   px: number; pz: number; heading: number; speed: number; vx: number; vz: number;
@@ -72,6 +72,9 @@ export class CameraRig {
       const p = this.pair, dx = p.bx - p.ax, dz = p.bz - p.az, d = Math.hypot(dx, dz) || 1, rx = dx / d, rz = dz / d, talk = this.shot === 'talk', cx = (p.ax + p.bx) / 2, cz = (p.az + p.bz) / 2, dist = (talk ? 4.4 : 5.15) + Math.max(0, d - 1.9) * 0.75 - 0.35 * smooth(0, 4, this.t) + 0.1 * p.act;
       // Vế phải của máy quay trùng hướng a → b nên máy đứng ở phía (-rz, rx)
       const up = talk ? this.crown : 0, far = dist + up * 1.5; P.set(cx - rz * far, talk ? 1.35 - up * 0.15 : 1.45, cz + rx * far); L.set(cx, talk ? 1.02 + up * 0.5 : lerp(0.56, 0.98, p.act), cz); fov = 38 * tall; rate = 7;
+    } else if (this.shot === 'corner') {
+      // Đứa bị phạt đứng úp mặt vào bảng quảng cáo, nhìn từ sau lưng
+      const p = this.pair; P.set(p.ax - 1.5 + this.t * 0.12, 1.15, p.az + 3.7); L.set(p.ax + 0.55, 0.82, p.az); fov = 40 * tall; rate = 7;
     } else if (this.shot === 'aim') {
       // Sau vai người sút, thấy trọn khung thành và thủ môn
       const gx = 52.5 * this.end, dx = gx - i.px, dz = -i.pz * 0.9, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; P.set(i.px - ux * 3.1 - uz * 0.95, 1.95, i.pz - uz * 3.1 + ux * 0.95); L.set(i.px + ux * 7, 0.72, i.pz + uz * 7); fov = 42 * tall; rate = 7;

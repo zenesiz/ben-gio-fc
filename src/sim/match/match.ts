@@ -8,6 +8,7 @@ import { dribble, stepKick, tryControl } from '../world.ts';
 import { carry, distribute, inBox, levelOf, nearest, passLine, plan, run, think, type PassOpt } from './ai.ts';
 import { quickDuel, startDuel, stepDuel } from './duel.ts';
 import { focus, human, strikeNow, sync } from './human.ts';
+import { scold } from './foul.ts';
 import { closePen, startPens, stepPens } from './pens.ts';
 import { canShoot, gkOf, startLive, startShot, stepShot } from './shots.ts';
 import { stepTackles, stepWind } from './skill.ts';
@@ -55,6 +56,7 @@ function tick(m: Match, p: Man, dt: number): void {
   if (m.phase === 'play') { const t = p.stam; p.stam = clamp(p.stam + (p.speed > 6.2 ? -dt / (13 + p.cap.sta * 0.2) : p.speed < 3 ? dt / 34 : dt / 75), 0.05, 1); if (t > 0.18 && p.stam <= 0.18) m.ev.push({ type: 'tired', id: p.id }); }
   const g = p.gag; if (!g) return; g.t += dt;
   if (m.phase === 'duel' && m.duel!.stage !== 'act') return;
+  if (g.id === 'wall') { p.speed = 0; if (g.t >= g.dur) p.gag = null; return; }
   const k = exp(-(g.id === 'slide' ? 1.5 : g.id === 'dream' ? 0.5 : 3.2) * dt); p.x += g.vx * dt; p.z += g.vz * dt; g.vx *= k; g.vz *= k;
   p.x = clamp(p.x, -56, 56); p.z = clamp(p.z, -36.8, 36.8);
   // "Mơ": vẫn chạy ngon lành dù bóng đã mất từ đời nào
@@ -200,8 +202,9 @@ function outside(m: Match): boolean {
 }
 
 function dead(m: Match, dt: number): void {
-  const R = m.restart!, b = m.ball, s = dirOf(R.side); R.t += dt;
-  if (R.t < 0.75) { stepFreeBall(b, dt, m.events); m.events = m.events.filter((e) => e.type !== 'goal'); } else if (R.taker < 0) {
+  const R = m.restart!, b = m.ball, s = dirOf(R.side), was = R.t; R.t += dt;
+  if (R.foul && scold(m, was)) return; const court = R.foul !== undefined && R.foul !== null;
+  if (court) { /* thầy giám thị đang hỏi tội, bóng nằm yên chờ */ } else if (R.t < 0.75) { stepFreeBall(b, dt, m.events); m.events = m.events.filter((e) => e.type !== 'goal'); } else if (R.taker < 0) {
     if (over(m)) { whistle(m); return; }
     Object.assign(b, makeBall(R.x, R.z)); b.owner = -1; b.live = true; m.lastSide = R.side; R.taker = R.kind === 'goalkick' ? gkOf(m, R.side).id : nearest(m, R.x, R.z, R.side)[0].id; m.plan.chase = [-1, -1]; m.plan.press = [-1, -1]; m.plan.cover = [-1, -1];
     const P = m.pads[R.side]; if (P && R.kind !== 'goalkick') focus(m, P, R.taker); m.plan.path.length = 0;
@@ -209,11 +212,11 @@ function dead(m: Match, dt: number): void {
   for (const p of m.men) {
     if (p.gag) continue; if (p.act === 'kick') { stepKick(m, p, IDLE, dt); continue; }
     if (p.id === R.taker) { p.aiX = R.x - s * (R.kind === 'throw' ? 0 : R.kind === 'corner' ? -0.3 : 0.6); p.aiZ = R.z + Math.sign(R.z) * (R.kind === 'goalkick' ? 0 : 0.35); p.aiFast = true; run(m, p, dt, 0.2); continue; }
-    p.aiLag -= dt; if (p.aiLag <= 0) { p.aiLag = 0.25 + m.rng() * 0.1; think(m, p); if (p.side !== R.side) { const dx = p.aiX - R.x, dz = p.aiZ - R.z, d = hypot(dx, dz) || 1; if (d < 6) { p.aiX = R.x + (dx / d) * 6; p.aiZ = R.z + (dz / d) * 6; } } }
+    p.aiLag -= dt; if (p.aiLag <= 0) { p.aiLag = 0.25 + m.rng() * 0.1; think(m, p); if (p.side !== R.side || court) { const dx = p.aiX - R.x, dz = p.aiZ - R.z, d = hypot(dx, dz) || 1; if (d < 6) { p.aiX = R.x + (dx / d) * 6; p.aiZ = R.z + (dz / d) * 6; } } }
     run(m, p, dt);
   }
   separate(m.men, R.taker);
-  if (R.taker < 0) return; const t = m.men[R.taker]!, d = hypot(t.x - t.aiX, t.z - t.aiZ);
+  if (R.taker < 0 || court) return; const t = m.men[R.taker]!, d = hypot(t.x - t.aiX, t.z - t.aiZ);
   if ((d < 0.5 && R.t > 1.5) || R.t > (R.kind === 'corner' ? 3.6 : 2.7)) {
     t.x = t.aiX; t.z = clamp(t.aiZ, -34.4, 34.4); t.speed = 0; t.heading = R.kind === 'throw' ? (R.z > 0 ? Math.PI : 0) : atan2(-Math.sign(R.x) * (R.kind === 'corner' ? 0.4 : 1), R.kind === 'corner' ? -Math.sign(R.z) : 0); take(m, t); t.immune = 2.6; t.held = -0.4; m.gkHold = 0.5; m.phase = 'play'; m.phaseT = 0; m.restart = null; m.cool = Math.max(m.cool, 2.2); m.plan.t = 0;
     for (const p of m.men) if (p.side !== t.side) { const dx = p.x - t.x, dz = p.z - t.z, n = hypot(dx, dz) || 1; if (n < 4.5) { p.x = clamp(t.x + (dx / n) * 4.5, -52, 52); p.z = clamp(t.z + (dz / n) * 4.5, -33.5, 33.5); } }

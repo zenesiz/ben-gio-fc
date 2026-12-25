@@ -3,6 +3,7 @@ import { stepLength, BALL_R } from '../constants.ts';
 import { atan2, clamp, clamp01, cos, exp, hypot, lerp, sin, smooth } from '../math.ts';
 import { dribble } from '../world.ts';
 import { aimPass, doPass, levelOf, passLine } from './ai.ts';
+import { foul } from './foul.ts';
 import { cheer, dirOf, drop, foe, goalDist, isGk, rate, sits, startGag, type GagId, type Man, type Match, type Pad, type Seat } from './state.ts';
 
 export const DUEL = { meet: 0.32, choose: 5, act: 1.15 };
@@ -166,6 +167,8 @@ export function quickDuel(m: Match, a: Man, d: Man): void {
   const ac: Cmd = am && m.rng() < k ? 'move' : aiPick(m, a, ATK, PERSONA[a.cap.persona].atk, DEF), dc: Cmd = dm && m.rng() < kd ? 'move' : aiPick(m, d, DEF, PERSONA[d.cap.persona].def, ATK);
   const p = odds(a, d, ac, dc, ac === 'move' ? am!.id : null, dc === 'move' ? dm!.id : null) + (m.pads[a.side] ? -levelOf(m, d.side).edge + (a.speed < 4.4 ? 0.06 : a.speed > 7 ? -0.03 : 0) - (a.trick ? 0.1 : 0) : m.pads[d.side] ? levelOf(m, a.side).edge : 0), r = m.rng(), side = m.rng() < 0.5 ? 1 : -1, win = r < p ? 'a' : r > 1 - (1 - p) * 0.28 ? 'loose' : 'd', b = m.ball;
   if (ac === 'move') cheer(m, a.side, -am!.cost); if (dc === 'move') cheer(m, d.side, -dm!.cost); m.stats[a.side].duels++; m.stats[d.side].duels++;
+  // Cú xoạc trong pha tranh nhanh cũng có lúc quét nhầm chân
+  if (win === 'd' && dc === 'slide' && !isGk(d) && m.rng() < 0.12) { m.cool = 3; foul(m, d, a, false); return; }
   if (win === 'a') { startGag(d, ac === 'meg' ? 'split' : ac === 'flick' ? 'bum' : 'spin', 1.5, 0, 0, side); a.immune = 1.8; cheer(m, a.side, 4); m.stats[a.side].won++; }
   else if (win === 'd') { startGag(a, dc === 'slide' ? 'flip' : dc === 'clamp' ? 'dream' : 'bounce', 1.6, sin(a.heading) * (dc === 'stand' ? -4 : 3), cos(a.heading) * (dc === 'stand' ? -4 : 3), side); b.owner = d.id; m.ballDir = d.heading; d.immune = 1.8; d.held = 0; cheer(m, d.side, 4); m.stats[d.side].won++; m.lastSide = d.side; m.lastBy = d.id; m.passTo = -1; m.ev.push({ type: 'gain', id: d.id, from: 'steal' }); }
   else { startGag(a, 'bonk', 0.9, 0, 0, side); startGag(d, 'bonk', 0.9, 0, 0, side); b.owner = -1; b.vy = 4.6; b.y = 0.5; b.vx = (m.rng() - 0.5) * 6; b.vz = (m.rng() - 0.5) * 6; m.passTo = -1; m.freeT = 0; }

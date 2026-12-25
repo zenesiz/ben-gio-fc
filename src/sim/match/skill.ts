@@ -4,6 +4,7 @@ import { beginTrick, trickOf } from '../trick.ts';
 import type { TrickId } from '../types.ts';
 import { knockOn } from '../world.ts';
 import { levelOf } from './ai.ts';
+import { foul, risk } from './foul.ts';
 import { cheer, foe, isGk, rate, startGag, type Man, type Match } from './state.ts';
 
 /** Đối thủ gần nhất ở nửa trước mặt, trong tầm có thể bị động tác qua người đánh lừa. */
@@ -54,7 +55,10 @@ export function stepTackles(m: Match): void {
     if (b.owner < 0) { if (near < 0.8 && m.lastBy !== d.id && !b.inNet) { T.hit = true; loose(m, d, T.ux, T.uz, 4.2); m.ev.push({ type: 'tackle', id: d.id, on: -1, win: true, behind: false }); } continue; }
     const a = m.men[b.owner]!; if (a.side === d.side || isGk(a) || (near > 0.85 && hypot(a.x - fx, a.z - fz) > 0.8)) continue; T.hit = true;
     const behind = T.ux * sin(a.heading) + T.uz * cos(a.heading) > 0.62, edge = m.pads[d.side] ? -levelOf(m, a.side).edge * 0.6 : m.pads[a.side] ? levelOf(m, d.side).edge * 0.8 : 0;
-    const win = m.rng() < clamp(0.64 + (rate(d, 'def') - rate(a, 'dri')) / 110 - (behind ? 0.16 : 0) - (a.trick ? 0.4 : 0) - (a.immune > 0 ? 0.3 : 0) + edge, 0.08, 0.9); m.stats[a.side].duels++; m.stats[d.side].duels++; m.ev.push({ type: 'tackle', id: d.id, on: a.id, win, behind });
+    const win = m.rng() < clamp(0.64 + (rate(d, 'def') - rate(a, 'dri')) / 110 - (behind ? 0.16 : 0) - (a.trick ? 0.4 : 0) - (a.immune > 0 ? 0.3 : 0) + edge, 0.08, 0.9); m.stats[a.side].duels++; m.stats[d.side].duels++;
+    // Đang làm động tác qua người thì chân nó quét vào không khí, khó mà thổi được
+    if (m.rng() < risk(win, behind) * (a.trick ? 0.4 : 1)) { m.stats[a.side].won++; foul(m, d, a, behind); return; }
+    m.ev.push({ type: 'tackle', id: d.id, on: a.id, win, behind });
     if (win) { startGag(a, 'flip', 1.5, sin(a.heading) * 2.6, cos(a.heading) * 2.6, d.gag.side); loose(m, d, T.ux, T.uz, 2.6); m.stats[d.side].won++; cheer(m, d.side, 7); cheer(m, a.side, 2); d.gag.dur = Math.min(d.gag.dur, d.gag.t + 0.42); }
     else { a.immune = Math.max(a.immune, 1.2); m.stats[a.side].won++; cheer(m, a.side, 3); d.gag.dur += 0.3; }
   }

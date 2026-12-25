@@ -131,6 +131,18 @@ export const LIVE_SAY = {
   head: ['Đầu tao bằng gáo dừa khô!', 'Cô dặn phải dùng cái đầu mà!'],
 };
 
+/** Thầy giám thị Nghiêm và những người bị thầy gọi lên. */
+export const REF_SAY = {
+  quick: ['Thổi phạt! Đá lại chỗ này!', 'Từ từ thôi các em!', 'Tuýt! Chân ai nấy giữ!', 'Nhẹ nhàng! Hôm nay thầy chưa uống trà!'],
+  book: ['Em kia! Sân cỏ chứ có phải sân trượt băng đâu!', 'Xoạc gì mà như chà sàn nhà vậy? Ghi sổ!', 'Thầy thấy hết nha! Thầy mới thay kính!', 'Tên gì? Lớp mấy? Số điện thoại má em mấy?', 'Bản kiểm điểm hai mặt giấy, nộp trước tiếng trống!'],
+  pen: ['Phạt đền! Thầy chỉ tay rồi là không rút lại đâu!', 'Xoạc ngay trước nhà người ta hả? Phạt đền!', 'Vòng cấm là cấm! Chữ to vậy mà không đọc!'],
+  out: ['Lần thứ hai rồi! Ra góc sân đứng khoanh tay cho thầy!', 'Úp mặt vào bảng quảng cáo, đọc hết chữ mới được vô!', 'Hai lần có tên trong sổ! Ra kia đứng hai mươi giây!'],
+  back: ['Dạ em trượt chân thiệt mà thầy!', 'Em xoạc cỏ thôi, tại bạn đứng trên cỏ!', 'Thầy ơi, bạn diễn đó thầy!', 'Dạ… má em mà biết là em khỏi ăn cơm.', 'Em có xin lỗi cái chân bạn rồi mà!'],
+  sent: ['Dạ… cho em đứng chỗ có bóng mát nha thầy.', 'Dạ em biết đường rồi thầy, chỗ quen mà.', 'Thầy ơi, tính giờ đúng nha thầy!'],
+  alone: ['Sửa… xe… cô… Hạnh… Hết chữ rồi thầy ơi!', 'Vện ơi, mày cũng bị phạt hả?', 'Một… hai… Thầy ơi, đếm nhanh được không?', 'Bảng này viết sai chính tả nè thầy!'],
+  ouch: ['Ui da! Chân tao đâu rồi?', 'Thầy ơi, nó kìa!', 'Đau tới thứ hai tuần sau luôn…', 'Ai cho nó xoạc vậy thầy!'],
+};
+
 export const CHAT = [
   'Chuyền tao! Tao trống nè!', 'Đói quá, sắp hết giờ chưa?', 'Ê, sau trận nước mía không?', 'Tao thấy mẹ tao trên khán đài!', 'Ai lấy chai nước của tao?', 'Chạy từ từ, tao xốc hông!', 'Mai kiểm tra Toán đó tụi bây!',
   'Dây giày ơi đừng tuột!', 'Hải âu nhìn tao hoài.', 'Đá xong ai chở tao về?',
@@ -162,6 +174,9 @@ export const LOA = {
   extra: ['Hòa rồi! Hiệp phụ, ai ghi trước là thắng. Bà con khoan về, chè còn nóng!'], third: ['Hiệp phụ bắt đầu! Bàn thắng vàng! Loa hồi hộp quá, cho loa uống miếng nước!'],
   half: ['Hết hiệp một! Mời hai đội ra uống nước mía, nhớ tự trả tiền.'], fullWin: ['Hết trận! Bến Gió thắng! Tối nay cả trường ăn chè, chè bà Bảy!'], fullLose: ['Hết trận. Thua keo này ta bày keo khác, nhưng bài tập về nhà vẫn phải làm.'], fullDraw: ['Hết trận, hòa! Hai đội bắt tay, chia nhau bịch bánh tráng.'],
   behind: ['Xoạc từ phía sau! Trọng tài để quên thẻ ở tiệm tạp hóa, thôi bỏ qua.', 'Pha này đúng ra phải thổi. Còi đang bận thổi nước mía cho nguội.'],
+  foul: ['Có còi! Thầy Nghiêm chạy tới, nhanh hơn lúc bắt học trò trốn tiết!', 'Thầy Nghiêm mở sổ rồi! Cả sân tự nhiên ngồi ngay ngắn.', 'Thầy Nghiêm thổi còi! Còi này thầy mua hồi con Vện chưa mọc răng.'],
+  direct: ['Sút phạt! Hàng rào ba người, đứa nào cũng nhắm mắt!'], punish: ['Một cháu ra góc sân đứng khoanh tay. Con Vện tới ngồi cạnh cho đỡ buồn.'],
+  penOurs: ['Phạt đền cho Bến Gió! Người đứng trước ngồi xuống cho người sau coi với!'], penTheirs: ['Phạt đền cho đội khách… Loa sẽ làm đơn kiện lên ban quản lý chợ!'],
   up: ['Bến Gió dâng lên như nước triều!'], down: ['Bến Gió lùi về giữ nhà, nhớ khóa cửa sau!'], even: ['Bến Gió đá thong thả lại.'],
   head: ['Đánh đầu! Tiếng nghe như gõ dừa!'],
   tired: ['Có cháu thở bằng tai rồi. Đi bộ chút cho khỏe nha các cháu.'],

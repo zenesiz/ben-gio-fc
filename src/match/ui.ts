@@ -134,11 +134,11 @@ export class MatchUi {
   update(real: number, w: number, h: number): void {
     if (this.loaT > 0 && !this.stage.classList.contains('duel')) { this.loaT -= real; if (this.loaT <= 0) $('loa').classList.remove('on'); }
     // Đang luân lưu thì chừa dải trên cùng cho bảng chấm và khung đối thủ
-    const board = $('pens'), roof = this.pensKey ? board.offsetTop + board.offsetHeight + 7 : -6, placed: { x: number; y: number; w: number; h: number }[] = [];
+    const board = $('pens'), open = !$('foe').classList.contains('on'), roof = this.pensKey ? board.offsetTop + board.offsetHeight + 7 : -6, placed: { x: number; y: number; w: number; h: number }[] = [];
     for (const b of [...this.bubbles]) {
       b.left -= real; if (b.left <= 0) { this.drop(b); continue; } const p = b.at(); b.el.style.visibility = p.on ? '' : 'hidden'; if (!p.on) continue;
-      const side = p.y - b.h - 12 < roof; b.el.classList.toggle('side', side); // sát mép trên thì nép sang bên, không che mặt
-      let x = side ? Math.min(w - b.w - 10, p.x + h * 0.13) : Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = side ? Math.max(8, roof, p.y + 4) : Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); // Hai bong bóng đè nhau: nhường lên trên, hết chỗ thì dạt sang bên của người nói
+      const side = p.y - b.h - 12 < roof; const west = side && open && p.x < w * 0.45 && p.x - h * 0.08 - b.w > 4; b.el.classList.toggle('side', side); b.el.classList.toggle('west', west); // sát mép trên thì nép sang bên, không che mặt; người đứng bên trái thì nép về bên trái
+      let x = west ? p.x - h * 0.08 - b.w : side ? Math.min(w - b.w - 10, p.x + h * 0.13) : Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = side ? Math.max(8, roof, p.y + 4) : Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); // Hai bong bóng đè nhau: nhường lên trên, hết chỗ thì dạt sang bên của người nói
       for (const q of placed) if (x < q.x + q.w + 6 && x + b.w + 6 > q.x && y < q.y + q.h + 4 && y + b.h + 4 > q.y) { const up = q.y - b.h - 6; if (up >= 4) y = up; else x = Math.min(w - b.w - 10, Math.max(10, p.x < q.x + q.w / 2 ? q.x - b.w - 8 : q.x + q.w + 8)); }
       placed.push({ x, y, w: b.w, h: b.h }); b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.el.style.setProperty('--tail', `${Math.max(-b.w / 2 + 22, Math.min(b.w / 2 - 22, p.x - x - b.w / 2)).toFixed(0)}px`);
     }
