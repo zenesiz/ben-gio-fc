@@ -7,7 +7,7 @@ const ICE: RTCConfiguration = { iceServers: [{ urls: ['stun:stun.l.google.com:19
 const PART = 9000, now = (): number => performance.now();
 
 export class Link {
-  code = ''; host = false; state: LinkState = 'off'; via: Via | null = null; rtt = -1; jitter = 0;
+  code = ''; /** Tên bản máy chủ phòng đang nói chuyện, để biết hai máy có rơi vào hai bản khác nhau không. */ here = ''; host = false; state: LinkState = 'off'; via: Via | null = null; rtt = -1; jitter = 0;
   private readonly url: string; private readonly on: LinkHooks; private readonly key = Math.random().toString(36).slice(2) + Date.now().toString(36);
   private ws: WebSocket | null = null; private peer = false; private pc: RTCPeerConnection | null = null; private fast: RTCDataChannel | null = null; private sure: RTCDataChannel | null = null; private gen = 0; private ice: RTCIceCandidateInit[] = []; private seen = 0;
   private outId = 0; private inId = 0; private readonly pending = new Map<number, { text: string; at: number }>(); private readonly early = new Map<number, string>(); private parts = '';
@@ -32,7 +32,7 @@ export class Link {
   }
   private server(m: Record<string, unknown>): void {
     switch (m.t) {
-      case 'room': { const was = this.code; this.code = String(m.room); this.tries = 0; if (this.host && (this.state === 'calling' || (this.state === 'waiting' && was !== this.code))) { this.state = 'calling'; this.set('waiting'); } break; }
+      case 'room': { const was = this.code; this.code = String(m.room); this.here = String(m.here ?? ''); this.tries = 0; if (this.host && (this.state === 'calling' || (this.state === 'waiting' && was !== this.code))) { this.state = 'calling'; this.set('waiting'); } break; }
       case 'none': // Phòng có thể nằm ở một bản khác của máy chủ: gọi lại vài lần trước khi bỏ cuộc
         if (this.host) { this.code = ''; this.ws?.close(); } else if (this.everOn || ++this.tries < 8) { const w = this.ws; this.ws = null; if (w) { w.onclose = null; w.close(); } this.redial = window.setTimeout(() => this.dial(), this.everOn ? 1000 : 500); } else this.set('lost', 'none'); break;
       case 'full': this.set('lost', 'full'); break;

@@ -11,5 +11,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 900,
     modulePreload: { polyfill: false },
+    // mang.html là trang thử đường nối hai máy, chỉ dùng trên Vercel
+    rollupOptions: { input: ['index.html', 'mang.html'] },
   },
 });
