@@ -278,11 +278,13 @@ export class MatchShow {
   private fouled(e: Extract<MatchEvent, { type: 'foul' }>): void {
     const m = this.m, { hud, sound: s, rig, emotes } = this.st, by = m.men[e.by]!, on = m.men[e.on]!, bad = by.side === this.me, R = m.restart!, long = tried(R), ref = this.st.ref(), at = (t: number, f: () => void): void => this.later(t, () => { if (m.restart === R && R.foul) f(); }); this.st.freeze(0.07); rig.kick(0.35); this.st.rumble(0.7, 180); this.ui.quiet(); this.wiped = false;
     hud.call(e.kind === 'pen' ? 'PHẠT ĐỀN!' : 'PHẠM LỖI!', bad ? 'coral' : 'gold', e.kind === 'pen' ? false : long ? true : 'mini'); ref?.act('blow', long ? FOUL.call - 0.05 : 0.9);
-    if (!long) { if (Math.random() < 0.5) this.say(on.id, pick(REF_SAY.ouch), 1.6, 'tiny'); else this.say(REF_ID, pick(REF_SAY.quick), 1.6, 'tiny'); return; }
+    // Hai máy phải nghe cùng một câu, nên bốc hết câu nói ngay lúc có còi, bằng xúc xắc chung
+    const short = this.dice() < 0.5, q = this.one(short ? REF_SAY.ouch : REF_SAY.quick), yell = this.one(e.card === 2 ? REF_SAY.out : e.kind === 'pen' ? REF_SAY.pen : REF_SAY.book), sorry = this.one(e.card === 2 ? REF_SAY.sent : REF_SAY.back), alone = this.one(REF_SAY.alone);
+    if (!long) { if (e.card) this.later(0.75, () => { hud.call('GHI SỔ!', bad ? 'coral' : 'gold', 'mini'); s.pop(4); }); this.say(short ? on.id : REF_ID, q, 1.6, 'tiny'); return; }
     this.loa(e.kind === 'pen' ? (on.side === 0 ? LOA.penOurs : LOA.penTheirs) : LOA.foul); if (bad) s.groan(); else s.roar(0.5, 0.6);
     // Còi xong thì thầy tới tận nơi: hỏi tội, ghi sổ, nghe chống chế
-    at(FOUL.call + 0.12, () => { ref?.act(e.kind === 'pen' ? 'point' : 'sign', 2.1); if (e.kind !== 'pen') this.hold('book', REF_ID, 2, 1.2, 0.34, { tilt: -0.75, size: 0.85 }); this.say(REF_ID, pick(e.card === 2 ? REF_SAY.out : e.kind === 'pen' ? REF_SAY.pen : REF_SAY.book), 1.9, 'yell'); s.pop(4); emotes.pop('anger', this.head(REF_ID), 1.2, { dx: 0.22, size: 0.34 }); });
-    at(FOUL.call + 2, () => { this.say(by.id, pick(e.card === 2 ? REF_SAY.sent : REF_SAY.back), 1.5); s.pop(1); emotes.pop('sweat', this.head(by.id), 1.2, { dx: 0.24, size: 0.32 }); }); if (e.card === 2) at(FOUL.book + 0.06, () => { this.ui.quiet(); this.loa(LOA.punish); s.bark(1); this.say(by.id, pick(REF_SAY.alone), 1.8); }); if (e.kind === 'direct') this.later(sceneOf(R) - 0.3, () => { if (m.phase !== 'play') this.loa(LOA.direct); });
+    at(FOUL.call + 0.12, () => { ref?.act(e.kind === 'pen' ? 'point' : 'sign', 2.1); if (e.kind !== 'pen') this.hold('book', REF_ID, 2, 1.2, 0.34, { tilt: -0.75, size: 0.85 }); this.say(REF_ID, yell, 1.9, 'yell'); s.pop(4); emotes.pop('anger', this.head(REF_ID), 1.2, { dx: 0.22, size: 0.34 }); });
+    at(FOUL.call + 2, () => { this.say(by.id, sorry, 1.5); s.pop(1); emotes.pop('sweat', this.head(by.id), 1.2, { dx: 0.24, size: 0.32 }); }); if (e.card === 2) at(FOUL.book + 0.06, () => { this.ui.quiet(); this.loa(LOA.punish); s.bark(1); this.say(by.id, alone, 1.8); }); if (e.kind === 'direct') this.later(sceneOf(R) - 0.3, () => { if (m.phase !== 'play') this.loa(LOA.direct); });
   }
 
   /** Qua người trong nhịp chạy: ăn thì kẻ bị lừa than, hụt thì chính mình ngẩn ra. */

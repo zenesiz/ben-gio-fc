@@ -111,7 +111,7 @@ export interface Pad {
 }
 
 /** `free` là phạt gián tiếp, `direct` là sút phạt có hàng rào, `pen` là phạt đền. */
-export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff' | 'free' | 'direct' | 'pen'; side: Side; x: number; z: number; taker: number; t: number; /** Lỗi vừa bị thổi: ai phạm với ai; 1 là ghi sổ, 2 là phạt đứng góc sân. */ foul?: { by: number; on: number; card: 0 | 1 | 2 } | null }
+export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff' | 'free' | 'direct' | 'pen'; side: Side; x: number; z: number; taker: number; t: number; /** Lỗi vừa bị thổi: ai phạm với ai; 1 là ghi sổ, 2 là phạt đứng góc sân. */ foul?: { by: number; on: number; card: 0 | 1 | 2; /** Có màn hỏi tội hay chỉ thổi rồi đá tiếp. */ long: boolean } | null }
 
 export type MatchEvent =
   | { type: 'whistle'; why: 'start' | 'half' | 'full' | 'out' | 'extra' | 'pens' }
@@ -157,7 +157,7 @@ export interface Match extends World {
   half: 1 | 2 | 3; golden: boolean; /** Loạt luân lưu đang đá hoặc đã đá xong. */ pens: Pens | null; clock: number; halfLen: number;
   tally: [number, number]; stats: [Stats, Stats]; scorers: { name: string; side: Side; min: number }[];
   spirit: [number, number];
-  duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog;
+  duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog; /** Lần gần nhất thầy giám thị dừng trận để hỏi tội, tính theo giờ của trận. */ scoldAt: number;
   lastSide: Side; lastBy: number; passTo: number; freeT: number;
   /** Giây còn lại trước khi được phép có pha đối đầu dừng hình kế tiếp. */
   cool: number; stops: number; stopAt: number;
@@ -196,7 +196,7 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
     phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, pens: null, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
     tally: [0, 0] as [number, number], stats: [stats(), stats()] as [Stats, Stats], scorers: [],
     spirit: [30, 30] as [number, number], duel: null, shot: null, restart: null,
-    dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
+    scoldAt: -99, dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
     lastSide: 0 as Side, lastBy: 0, passTo: -1, freeT: 0, cool: 3, stops: 0, stopAt: -9, wantShot: 0, gkHold: 0,
     plan: { t: 0, path: [], chase: [-1, -1] as [number, number], press: [-1, -1] as [number, number], cover: [-1, -1] as [number, number], line: [-20, -20] as [number, number] },
     ev: [], kickSide: 0 as Side, restT: 0,

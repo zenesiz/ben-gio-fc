@@ -10,9 +10,9 @@ import { cheer, dirOf, drop, foe, goalDist, isGk, startGag, type Man, type Match
  * Phạm lỗi. Thầy giám thị thổi còi, gọi thủ phạm lên hỏi tội, rồi mới cho đá phạt.
  * Lỗi nhẹ thì thổi nhanh cho trận khỏi đứt; lỗi đáng ghi sổ hoặc gần khung thành thì có màn hỏi tội.
  */
-export const FOUL = { quick: 1.2, call: 1, book: 4.5, show: 2.1, wall: 9.15, range: 29, stand: 20 };
+export const FOUL = { quick: 1.2, call: 1, book: 4.5, show: 2.1, wall: 9.15, range: 29, stand: 20, rest: 40 };
 /** Có màn hỏi tội hay chỉ thổi rồi đá tiếp. */
-export const tried = (R: Restart | null): boolean => !!R?.foul && (R.foul.card > 0 || R.kind === 'pen');
+export const tried = (R: Restart | null): boolean => !!R?.foul?.long;
 /** Từ tiếng còi tới lúc bóng được đá lại: xem cú ngã, nghe thầy mắng, và nếu bị phạt đứng thì nhìn cảnh đứng khoanh tay. */
 export const sceneOf = (R: Restart): number => (tried(R) ? FOUL.book + (R.foul!.card === 2 ? FOUL.show : 0) : FOUL.quick);
 /** Chỗ thầy gọi thủ phạm lên đứng, lùi vào trong sân cho máy quay có chỗ. */
@@ -26,7 +26,9 @@ export function foul(m: Match, d: Man, a: Man, behind: boolean): void {
   const s = dirOf(a.side), x = clamp(a.x, -51, 51), z = clamp(a.z, -32.5, 32.5), near = goalDist({ x, z, side: a.side }), kind = inBox(x, z, d.side) ? 'pen' : near < FOUL.range && x * s > 24 ? 'direct' : 'free', b = m.ball;
   // Ghi sổ: xoạc sau lưng, hoặc phá một pha đang ngon ăn. Hai lần có tên trong sổ là ra góc sân đứng khoanh tay
   const serious = behind || kind === 'pen' || near < 24; if (serious) d.book++; const card = !serious ? 0 : d.book >= 2 ? 2 : 1; if (card === 2) d.book = 0;
-  Object.assign(b, makeBall(x, z)); b.owner = -1; b.live = true; m.phase = 'dead'; m.phaseT = 0; m.passTo = -1; m.duel = null; m.shot = null; m.wantShot = 0; drop(m); m.restart = { kind, side: a.side, x, z, taker: -1, t: 0, foul: { by: d.id, on: a.id, card } };
+  // Xoạc loạn cả trận thì thầy chỉ ghi sổ cho nhanh, khỏi bắt cả sân ngồi nghe mãi
+  const now = (m.half - 1) * m.halfLen + m.clock, long = kind === 'pen' || card === 2 || (card === 1 && now - m.scoldAt > FOUL.rest); if (long) m.scoldAt = now;
+  Object.assign(b, makeBall(x, z)); b.owner = -1; b.live = true; m.phase = 'dead'; m.phaseT = 0; m.passTo = -1; m.duel = null; m.shot = null; m.wantShot = 0; drop(m); m.restart = { kind, side: a.side, x, z, taker: -1, t: 0, foul: { by: d.id, on: a.id, card, long } };
   a.tackle = null; d.tackle = null; startGag(a, 'flip', tried(m.restart) ? sceneOf(m.restart) + 0.2 : FOUL.quick, 0, 0, 1); d.speed = 0; startGag(d, 'stand', tried(m.restart) ? FOUL.call : FOUL.quick);
   cheer(m, a.side, 9); cheer(m, d.side, -4); for (const P of m.pads) if (P) { P.skip = false; if (P.active === d.id) focus(m, P, nearest(m, d.x, d.z, d.side, d.id)[0].id); }
   m.ev.push({ type: 'whistle', why: 'out' }, { type: 'foul', by: d.id, on: a.id, kind, card, behind });
