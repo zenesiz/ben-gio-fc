@@ -103,6 +103,8 @@ export class MatchUi {
          b.classList.add('hit'); this.onPick(i); }); row.append(b);
     });
     $('cards').classList.add('on'); this.time(1);
+    // Tên chiêu dài hai dòng thì mô tả rút còn một dòng cho vừa thẻ
+    for (const mv of row.querySelectorAll<HTMLElement>('.move')) if (mv.scrollHeight > mv.clientHeight + 1) mv.classList.add('tight');
   }
   /** Đã chốt thẻ, đang chờ máy kia: đổi bài thành ba câu khịa. Mỗi pha chỉ được buông một câu. */
   tease(list: { cmd: Real; name: string; text: string; pick: () => void }[]): void {

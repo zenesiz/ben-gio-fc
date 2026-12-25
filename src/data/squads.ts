@@ -53,7 +53,7 @@ export const MOVES: Record<MoveId, Move> = {
   trongtruong: mv('trongtruong', 'Trống Tan Trường', 'shot', 55, 1.36, 'Hàng thủ tưởng tan học'),
   cheodo: mv('cheodo', 'Chèo Đò', 'dribble', 25, 0.9, 'Lướt qua như qua sông', { cmd: 'stand', by: 0.3 }),
   vochuoi: mv('vochuoi', 'Vỏ Chuối', 'dribble', 25, 0.94, 'Trượt chân, trừ khi đứng lì', { cmd: 'stand', by: 0.4 }),
-  bongma: mv('bongma', 'Bóng Ma Giờ Ra Chơi', 'dribble', 35, 0.97, 'Đi xuyên người, ít ai cản nổi'),
+  bongma: mv('bongma', 'Bóng Ma Giờ Ra Chơi', 'dribble', 35, 0.97, 'Đi xuyên qua người'),
   thutay: mv('thutay', 'Thư Tay', 'pass', 30, 0.95, 'Đối thủ mải đọc thư'),
   noinhieu: mv('noinhieu', 'Nói Nhiều', 'guard', 25, 0.88, 'Nói tới khi nó ngủ gật'),
   cuacuon: mv('cuacuon', 'Cửa Cuốn', 'guard', 30, 0.93, 'Quán nghỉ trưa, rầm!'),
