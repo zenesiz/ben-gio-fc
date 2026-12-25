@@ -1,4 +1,4 @@
-import type { Cmd, MoveId } from '../data/squads.ts';
+import type { Cmd, MoveId, RingCmd } from '../data/squads.ts';
 import type { GagId } from '../sim/match/state.ts';
 
 /** Câu "khịa" nói ra trước khi vào pha. Nội dung câu ứng với một lệnh, còn thật hay xạo thì tùy tính người nói. */
@@ -15,6 +15,11 @@ export const TELL: Record<Exclude<Cmd, 'move'>, string[]> = {
   dive: ['Tao bay như chim hải âu!', 'Áo mới giặt cũng phải bay!', 'Góc nào tao cũng với tới!'],
   stay: ['Cứ sút đi, tao đứng ngắm.', 'Tao chưa vội, mày sút trước đi.', 'Đứng đây mát, khỏi chạy.'],
   rush: ['Khỏi sút, tao ra tận nơi lấy!', 'Đứng yên đó, tao tới liền!', 'Giao bóng tận tay, miễn phí ship!'],
+  // Luân lưu và phạt đền: {} là mũi tên chỉ hướng, vẽ theo mắt của người đang nhìn màn hình
+  left: ['Tao sút bên này nè {}', 'Góc này {} đang giảm giá!', 'Bóng tao có hẹn với cây cột {} rồi!', 'Nói nhỏ nghe: {}'], right: ['Tao sút bên này nè {}', 'Góc này {} đang giảm giá!', 'Bóng tao có hẹn với cây cột {} rồi!', 'Nói nhỏ nghe: {}'],
+  mid: ['Tao sút ngay giữa bụng mày!', 'Đứng yên đó, tao gửi tận nơi!', 'Chính giữa. Khỏi bay mất công.'],
+  gleft: ['Tao bay bên này nè {}', 'Tao trải chiếu sẵn bên này {} rồi!', 'Góc này {} tao thuộc làu!', 'Tay tao dài về phía {} lắm nha!'], gright: ['Tao bay bên này nè {}', 'Tao trải chiếu sẵn bên này {} rồi!', 'Góc này {} tao thuộc làu!', 'Tay tao dài về phía {} lắm nha!'],
+  gmid: ['Tao đứng giữa, khỏi bay cho dơ áo!', 'Tao không nhúc nhích đâu nha!', 'Đứng đây ngắm mày sút thôi.'],
 };
 
 /** Người thua nói gì, theo đúng trò đang diễn. */
@@ -42,7 +47,7 @@ export const OUCH: Partial<Record<GagId, string[]>> = {
 };
 
 /** Người thắng tự khen. */
-export const BRAG: Record<Exclude<Cmd, 'move'>, string[]> = {
+export const BRAG: Record<RingCmd, string[]> = {
   dribble: ['Cảm ơn đã nhường đường!', 'Xin lỗi nha, tao đang vội!', 'Quẹo cái là xong!'],
   meg: ['Cửa mở thì tao vô thôi!', 'Hầm này thoáng ghê!', 'Khỏi thu phí nha!'],
   flick: ['Máy bay hạ cánh an toàn!', 'Đầu mày làm chuẩn đo luôn!', 'Bay qua nóc nhà!'],
@@ -149,7 +154,11 @@ export const LOA = {
   win: ['Qua người rồi! Đối thủ đứng lại ngắm hoàng hôn luôn!', 'Lách như xe máy giờ tan tầm!'], lose: ['Mất bóng. Không sao, mất bóng chứ có mất dép đâu.', 'Bóng đổi chủ, không cần giấy tờ.'],
   steal: ['Cướp được bóng! Nhanh như giành miếng cuối!'], corner: ['Phạt góc. Mời các cháu cao xếp hàng trước.'],
   dogIn: ['Ấy! Con Vện! Ai mở cổng cho con Vện vậy?!'], dogGrab: ['Con Vện đang dẫn bóng! Kỹ thuật tốt nhất sân từ đầu trận!'], dogLost: ['Lấy lại được bóng rồi! Bóng hơi ướt, hai đội thông cảm.'], dogOut: ['Vện rời sân trong tiếng vỗ tay. Chú Tư, xích nó lại giùm!'],
-  again: ['Lại hòa! Thủ môn hai đội mỏi tay lắm rồi, thấy khung thành là cứ sút!', 'Vẫn chưa ai chịu ghi bàn! Găng tay thủ môn vắt ra được nửa ly nước rồi kìa!'],
+  pens: ['Vẫn hòa! Đá luân lưu! Bà con ai yếu tim thì quay mặt ra biển!', 'Luân lưu! Loa nín thở từ giờ, có gì bà con gõ vào cột.'], sudden: ['Năm lượt vẫn ngang! Từ giờ ai trật trước là thua nha!'],
+  penIn: ['Vào! Thở được rồi bà con ơi!', 'Ngọt! Như chè thêm nước cốt dừa!', 'Vào rồi! Ai đó đỡ tôi với!'], penOut: ['Trời ơi hỏng… Ly chè trên tay loa cũng nguội.', 'Không vào… Loa xin phép ngồi xuống chút.'],
+  penLost: ['Nó đá vào. Loa đọc nhỏ thôi: vào.', 'Vào lưới mình rồi. Không sao, còn lượt mà.'], penSafe: ['Nó đá hỏng! Cảm ơn gió biển!', 'Hỏng rồi! Bên mình vỗ tay nhỏ thôi, lịch sự nha!'],
+  wall: ['Nó đá vào là mình về! Kiên ơi, cả bến cảng nhìn Kiên đó!'], hope: ['Nó hỏng quả này là mình thắng! Bà con thổi mạnh vô, tạo gió!'],
+  verge: ['Quả này mà vào là xong luôn! Tim loa đập thình thịch, bà con nghe không?'], cliff: ['Quả này mà hỏng là đi về! Bình tĩnh, hít thở, đừng nhìn loa!'],
   extra: ['Hòa rồi! Hiệp phụ, ai ghi trước là thắng. Bà con khoan về, chè còn nóng!'], third: ['Hiệp phụ bắt đầu! Bàn thắng vàng! Loa hồi hộp quá, cho loa uống miếng nước!'],
   half: ['Hết hiệp một! Mời hai đội ra uống nước mía, nhớ tự trả tiền.'], fullWin: ['Hết trận! Bến Gió thắng! Tối nay cả trường ăn chè, chè bà Bảy!'], fullLose: ['Hết trận. Thua keo này ta bày keo khác, nhưng bài tập về nhà vẫn phải làm.'], fullDraw: ['Hết trận, hòa! Hai đội bắt tay, chia nhau bịch bánh tráng.'],
   behind: ['Xoạc từ phía sau! Trọng tài để quên thẻ ở tiệm tạp hóa, thôi bỏ qua.', 'Pha này đúng ra phải thổi. Còi đang bận thổi nước mía cho nguội.'],

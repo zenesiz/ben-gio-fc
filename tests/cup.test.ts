@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canLearn, decode, DRILLS, encode, homeSquad, learn, LESSONS, LOCKED, MAXLV, newCup, nextSeason, priceOf, revive, rivalSquad, settle, train } from '../src/cup/cup.ts';
 import { FORMS, LADDER, MOVES, RIVALS, SQUAD_BENGIO } from '../src/data/squads.ts';
-import { makeMatch, post } from '../src/sim/match/state.ts';
+import { makeMatch, post, winner } from '../src/sim/match/state.ts';
 import { kickoff, secondHalf, stepMatch } from '../src/sim/match/match.ts';
 import { FINALE, HALF_HOME, VOICE } from '../src/match/voices.ts';
 import { MOVE_SAY, TELL } from '../src/match/lines.ts';
@@ -25,7 +25,7 @@ test('thoại của mỗi trường trỏ tới đúng người và đủ câu k
 
 test('giải: thắng thì lên vòng và mở chiêu, thua thì đá lại với nửa điểm', () => {
   const c = newCup(); assert.deepEqual(homeSquad(c).men[8]!.moves, ['vochuoi']); const lose = settle(c, 0, 2); assert.equal(c.round, 0); assert.equal(lose.points, 5); assert.equal(c.points, 5);
-  const win = settle(c, 3, 0); assert.equal(win.points, 15); assert.equal(c.round, 1); assert.equal(win.move?.move, 'giaybay'); assert.ok(homeSquad(c).men[8]!.moves.includes('giaybay')); assert.ok(!homeSquad(c).men[0]!.moves.includes('giochuong'));
+  const pens = settle({ ...c, log: [] }, 1, 1, true); assert.ok(pens.win, 'hòa nhưng thắng luân lưu thì vẫn đi tiếp'); const win = settle(c, 3, 0); assert.equal(win.points, 15); assert.equal(c.round, 1); assert.equal(win.move?.move, 'giaybay'); assert.ok(homeSquad(c).men[8]!.moves.includes('giaybay')); assert.ok(!homeSquad(c).men[0]!.moves.includes('giochuong'));
   for (let i = 1; i < 4; i++) assert.equal(settle(c, 1, 0).champion, false); const end = settle(c, 2, 1); assert.ok(end.champion); assert.equal(c.cups, 1); assert.equal(c.round, 5);
   nextSeason(c); assert.equal(c.round, 0); for (const l of LOCKED) assert.ok(homeSquad(c).men.find((p) => p.id === l.who)!.moves.includes(l.move)); assert.ok(rivalSquad(c).men[8]!.dri > RIVALS.gaxep.men[8]!.dri);
 });
@@ -52,11 +52,11 @@ test('Đỉnh Tháp đổi sơ đồ giữa trận, chỗ đứng luôn nằm tr
   assert.ok(seen.size >= 1, 'chưa đổi sơ đồ lần nào'); assert.equal(m.form[0], '433'); assert.ok(post(m, m.men[12]!).duty);
 });
 
-test('hiệp phụ bàn thắng vàng: hòa thì đá tiếp, có bàn là hết trận, không bao giờ kết thúc hòa', () => {
-  let extra = 0; for (let k = 0; k < 14; k++) {
+test('trận của giải luôn phân thắng bại: hòa thì hiệp phụ bàn thắng vàng, vẫn hòa thì luân lưu', () => {
+  let extra = 0, pens = 0; for (let k = 0; k < 14; k++) {
     const m = makeMatch(70 + k, { human: 0, halfLen: 40, level: 'hard', away: RIVALS[LADDER[k % 5]!], golden: true }), bot = new Bot(0.3, makeRng(k)); kickoff(m, 0); let t = 0, was = 0;
     while (m.phase !== 'full' && t < 1500) { m.ev.length = m.events.length = 0; stepMatch(m, bot.step(m, 1 / 60), 1 / 60); t += 1 / 60; for (const e of m.ev) if (e.type === 'whistle' && e.why === 'extra') { extra++; was = m.tally[0] + m.tally[1]; } if (m.phase === 'half') secondHalf(m); }
-    assert.equal(m.phase, 'full'); assert.notEqual(m.tally[0], m.tally[1]); if (m.half === 3) assert.equal(m.tally[0] + m.tally[1], was + 1);
+    assert.equal(m.phase, 'full'); assert.notEqual(winner(m), -1); if (m.pens) { pens++; assert.equal(m.tally[0], m.tally[1]); } if (m.half === 3) assert.equal(m.tally[0] + m.tally[1], was + (m.pens ? 0 : 1));
   }
-  assert.ok(extra > 0, 'chưa gặp hiệp phụ để thử');
+  assert.ok(extra > 0, 'chưa gặp hiệp phụ để thử'); assert.ok(pens > 0, 'chưa gặp luân lưu để thử');
 });

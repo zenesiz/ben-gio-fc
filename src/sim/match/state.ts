@@ -43,7 +43,7 @@ export interface Man extends Player {
   wind: number;
 }
 
-export type Phase = 'intro' | 'kickoff' | 'play' | 'duel' | 'shot' | 'goal' | 'dead' | 'half' | 'full';
+export type Phase = 'intro' | 'kickoff' | 'play' | 'duel' | 'shot' | 'goal' | 'dead' | 'half' | 'full' | 'pens';
 
 export interface Duel {
   a: number; d: number;
@@ -73,6 +73,14 @@ export interface ShotPlay {
   aimY: number; aimZ: number; eta: number; flyT: number; done: boolean; side: 1 | -1; keepZ: number;
   /** Cú sút liền mạch: không dừng hình, không đổi góc máy. */
   live: LiveKind | null; open: boolean; /** Lực đã canh, 0..1, quá 1 là giữ lố. */ pw: number;
+  /** Quả sút từ chấm phạt đền, và phía bóng đi, phía thủ môn bay theo trục ngang của sân (-1, 0, 1). */ pen: boolean; bz: number; gz: number;
+}
+type Tally = [number, number, number];
+/** Loạt luân lưu: mỗi bên năm lượt, hết năm lượt còn ngang thì đá từng cặp tới khi lệch. */
+export interface Pens {
+  stage: 'walk' | 'kick' | 'after'; t: number; side: Side; by: number; order: [number[], number[]]; marks: [boolean[], boolean[]]; score: [number, number];
+  /** Cú vừa rồi kết thúc ra sao. */ last: ShotEnd | null;
+  /** Mỗi bên đã sút góc nào, đã bay góc nào bao nhiêu lần; góc tính theo mắt người sút. Hiện lên thẻ để hai bên đoán ý nhau. */ kicks: [Tally, Tally]; dives: [Tally, Tally]; /** Thủ môn mỗi bên đã đoán đúng hướng mấy lần. */ reads: [number, number];
 }
 export type LiveKind = 'drive' | 'curl' | 'chip' | 'head' | 'volley';
 /** Bốn nút đá bóng; giữ lâu hay chóng thì ra lực. */
@@ -103,7 +111,9 @@ export interface Pad {
 export interface Restart { kind: 'throw' | 'corner' | 'goalkick' | 'kickoff'; side: Side; x: number; z: number; taker: number; t: number }
 
 export type MatchEvent =
-  | { type: 'whistle'; why: 'start' | 'half' | 'full' | 'out' | 'extra' }
+  | { type: 'whistle'; why: 'start' | 'half' | 'full' | 'out' | 'extra' | 'pens' }
+  | { type: 'pens'; what: 'walk' | 'sudden'; side: Side; by: number }
+  | { type: 'pen'; side: Side; by: number; goal: boolean; done: boolean }
   | { type: 'kickoff'; side: Side }
   | { type: 'pass'; from: number; to: number; lob: boolean; move: MoveId | null }
   | { type: 'gain'; id: number; from: 'free' | 'steal' }
@@ -140,7 +150,7 @@ export interface Match extends World {
   human: Seat; pads: [Pad | null, Pad | null];
   phase: Phase; phaseT: number;
   /** Hiệp 3 là hiệp phụ bàn thắng vàng, chỉ có ở trận bắt buộc phân thắng bại. */
-  half: 1 | 2 | 3; /** Đã đá bao nhiêu hiệp phụ. */ extras: number; golden: boolean; clock: number; halfLen: number;
+  half: 1 | 2 | 3; golden: boolean; /** Loạt luân lưu đang đá hoặc đã đá xong. */ pens: Pens | null; clock: number; halfLen: number;
   tally: [number, number]; stats: [Stats, Stats]; scorers: { name: string; side: Side; min: number }[];
   spirit: [number, number];
   duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog;
@@ -179,7 +189,7 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
   });
   const human = opt.human ?? 0, m: Match = Object.assign(w, {
     men, squads, level: opt.level ?? 'mid', human, pads: [sits(human, 0) ? pad(0) : null, sits(human, 1) ? pad(1) : null] as [Pad | null, Pad | null],
-    phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, extras: 0, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
+    phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, pens: null, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
     tally: [0, 0] as [number, number], stats: [stats(), stats()] as [Stats, Stats], scorers: [],
     spirit: [30, 30] as [number, number], duel: null, shot: null, restart: null,
     dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
@@ -198,6 +208,8 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
 export const rate = (p: Man, k: 'dri' | 'pas' | 'sht' | 'def' | 'gk'): number => p.cap[k] * (0.7 + 0.3 * p.stam);
 export const pace = (p: Man): number => (0.86 + p.cap.spd * 0.0021) * (0.84 + 0.16 * p.stam);
 export const isGk = (p: Man): boolean => p.cap.duty === 'GK';
+/** Bên nào thắng trận: có luân lưu thì tính theo luân lưu; -1 là hòa. */
+export const winner = (m: Match): Side | -1 => { const [a, b] = m.pens ? m.pens.score : m.tally; return a > b ? 0 : a < b ? 1 : -1; };
 /** Khoảng cách tới tâm khung thành mà cầu thủ đang tấn công. */
 export const goalDist = (p: { x: number; z: number; side: Side }): number => hypot(PITCH.hl * dirOf(p.side) - p.x, p.z);
 export const startGag = (p: Man, id: GagId, dur: number, vx = 0, vz = 0, side: 1 | -1 = 1): void => { p.gag = { id, t: 0, dur, vx, vz, side }; p.act = 'move'; p.kick = null; p.trick = null; p.tackle = null; p.wind = 0; };

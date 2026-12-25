@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ATK, BEATS, DEF, KEEP, MOVES, PERSONA, SHOTS, SQUAD_BENGIO, SQUAD_GAXEP, type Cmd } from '../src/data/squads.ts';
+import { ATK, BEATS, DEF, KEEP, MOVES, PERSONA, SHOTS, SQUAD_BENGIO, SQUAD_GAXEP, type Cmd, type RingCmd } from '../src/data/squads.ts';
 import { makeRng } from '../src/sim/math.ts';
 import { kickoff, maxStops, secondHalf, stepMatch } from '../src/sim/match/match.ts';
 import { makeMatch, type Level, type Match, type MatchEvent } from '../src/sim/match/state.ts';
@@ -17,8 +17,8 @@ function whole(m: Match, input: () => Input, each?: (ev: MatchEvent[]) => void):
 }
 
 test('khắc chế ba lệnh khép vòng: mỗi lệnh thắng một, thua một', () => {
-  for (const [a, b] of [[ATK, DEF], [SHOTS, KEEP]] as const) for (const [x, y] of [[a, b], [b, a]] as const) for (const c of x as readonly Exclude<Cmd, 'move'>[]) {
-    assert.ok((y as readonly Cmd[]).includes(BEATS[c])); assert.equal((y as readonly Exclude<Cmd, 'move'>[]).filter((o) => BEATS[o] === c).length, 1);
+  for (const [a, b] of [[ATK, DEF], [SHOTS, KEEP]] as const) for (const [x, y] of [[a, b], [b, a]] as const) for (const c of x as readonly RingCmd[]) {
+    assert.ok((y as readonly Cmd[]).includes(BEATS[c])); assert.equal((y as readonly RingCmd[]).filter((o) => BEATS[o] === c).length, 1);
   }
 });
 
@@ -59,7 +59,7 @@ test('đoán đúng ý thì dễ thắng hơn hẳn đoán sai', () => {
     let n = 0;
     for (let k = 0; k < 160; k++) {
       const m = makeMatch(500 + k, { level: 'mid' }); kickoff(m, 0); m.phase = 'play'; m.ball.owner = 0; m.spirit = [0, 0]; const a = m.men[0]!, d = m.men[13]!; a.x = 0; a.z = 0; d.x = 1.4; d.z = 0; startDuel(m, a, d, 0);
-      let i = 0; while (m.duel && m.duel.stage !== 'act' && i++ < 600) { if (m.duel.stage === 'choose') { const dc = m.duel.dc as Exclude<Cmd, 'move'>; m.pads[0]!.pick = ATK.findIndex((c) => (right ? BEATS[c] === dc : BEATS[dc] === c)); } stepMatch(m, IDLE, dt); }
+      let i = 0; while (m.duel && m.duel.stage !== 'act' && i++ < 600) { if (m.duel.stage === 'choose') { const dc = m.duel.dc as RingCmd; m.pads[0]!.pick = ATK.findIndex((c) => (right ? BEATS[c] === dc : BEATS[dc] === c)); } stepMatch(m, IDLE, dt); }
       if (m.duel?.win === 'a') n++;
     }
     return n / 160;
@@ -80,9 +80,4 @@ test('mọi kiểu cú sút đều kết thúc và trả trận về trạng th�
 test('cùng hạt giống thì cả trận giống hệt', () => {
   const run = () => { const m = makeMatch(77, { human: -1, halfLen: 60 }); whole(m, () => IDLE); return JSON.stringify([m.tally, m.men.map((p) => [p.x, p.z]), m.stats]); };
   assert.equal(run(), run());
-});
-
-test('hiệp phụ kéo dài: thủ môn mỏi tay dần nên cùng một cú sút càng về sau càng dễ vào', () => {
-  const rate = (extras: number): number => { let goals = 0; for (let k = 0; k < 160; k++) { const m = makeMatch(7000 + k, { human: -1, golden: true, halfLen: 60 }); kickoff(m, 0); m.extras = extras; m.phase = 'play'; const p = m.men[0]!; p.x = 38; p.z = 1; m.ball.owner = 0; startShot(m, p); for (let t = 0; t < 8 && (m.phase as string) === 'shot'; t += 1 / 60) { stepMatch(m, { mx: 0, mz: 0, sprint: false, shoot: false, pass: false }, 1 / 60); if (m.tally[0] > 0) break; } goals += m.tally[0]; } return goals / 160; };
-  const one = rate(1), three = rate(3), five = rate(5); assert.ok(three > one + 0.1 && five > three, `hiệp phụ 1: ${one}, 3: ${three}, 5: ${five}`);
 });

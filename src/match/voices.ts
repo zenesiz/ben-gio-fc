@@ -13,7 +13,7 @@ export interface Voice {
 export const VOICE: Record<RivalId, Voice> = {
   gaxep: {
     about: 'Học trò thị trấn nhà ga. Cướp được bóng là phóng như tàu tốc hành.', hint: 'Đừng dâng hết đội lên, coi chừng phản công.',
-    tell: { slide: ['Tàu không phanh, xoạc nha!'], stand: ['Ga này đóng cửa, miễn qua.'], meg: ['Đường hầm thông rồi, tàu chui nha!'], dribble: ['Tàu đổi đường ray, né ra!'], power: ['Đầu máy nóng rồi, tránh xa!'], stay: ['Tao đứng ở ke số một, khỏi đi đâu.'] },
+    tell: { slide: ['Tàu không phanh, xoạc nha!'], stand: ['Ga này đóng cửa, miễn qua.'], meg: ['Đường hầm thông rồi, tàu chui nha!'], dribble: ['Tàu đổi đường ray, né ra!'], power: ['Đầu máy nóng rồi, tránh xa!'], stay: ['Tao đứng ở ke số một, khỏi đi đâu.'], left: ['Chuyến này chạy bên {} nha!'], right: ['Chuyến này chạy bên {} nha!'], mid: ['Tàu chạy thẳng, không rẽ!'], gleft: ['Rào chắn bên {} hạ rồi đó!'], gright: ['Rào chắn bên {} hạ rồi đó!'], gmid: ['Nhân viên ga đứng giữa ke, miễn qua.'] },
     chat: ['Sân gì mà gió dữ vậy!', 'Tàu về lúc mấy giờ ta?', 'Biết vậy ở nhà ngủ trưa.', 'Đội trưởng, em muốn uống nước!', 'Nắng quá, da em đen hết!', 'Ở ga xép không có biển đẹp vầy.'],
     open: [
       [[1, 8, 'Tụi tao đi tàu ba tiếng xuống đây, không về tay không đâu!'], [0, 0, 'Tàu chạy ba tiếng, hay mày lên nhầm chuyến?'], [1, 8, '…Cả hai.']],
@@ -33,6 +33,8 @@ export const VOICE: Record<RivalId, Voice> = {
       dribble: ['Cho mình đi nhờ bên này một chút ạ.', 'Mình xin lách qua, cảm ơn bạn trước.'], meg: ['Bạn giữ nguyên dáng đứng nha, đẹp lắm ạ.'], flick: ['Bạn ngắm mây với mình không ạ?'],
       power: ['Cú này hơi nóng, bạn cẩn thận phỏng tay ạ.'], chip: ['Mình sút nhẹ như hơi trà thôi ạ.'], fake: ['Mình sút thật đó ạ, mình đâu biết nói dối.'],
       dive: ['Mình xin phép bay ạ.'], stay: ['Bạn cứ từ từ, trà còn nóng.'], rush: ['Để mình ra tận cửa đón bạn ạ.'],
+      left: ['Mình xin phép sút bên này ạ {}', 'Bạn trông giùm góc kia nha, mình đá bên {} ạ.'], right: ['Mình xin phép sút bên này ạ {}', 'Bạn trông giùm góc kia nha, mình đá bên {} ạ.'], mid: ['Mình gửi bóng ngay giữa, bạn ôm giùm ạ.'],
+      gleft: ['Mình xin phép bay bên này ạ {}'], gright: ['Mình xin phép bay bên này ạ {}'], gmid: ['Mình đứng giữa pha trà, bạn cứ sút ạ.'],
     },
     chat: ['Bạn có mệt không, nghỉ chút nha?', 'Chuyền cho mình với ạ!', 'Cảm ơn bạn đã chuyền!', 'Dạ không có chi!', 'Gió ở đây thơm mùi cá ghê ạ.', 'Xin lỗi, mình lỡ chạy nhanh quá.'],
     open: [
@@ -52,6 +54,8 @@ export const VOICE: Record<RivalId, Voice> = {
       dribble: ['Tránh đường ray.', 'Goòng tới. Né.'], meg: ['Hầm mày thiếu cột chống kìa.'], flick: ['Ngước lên coi. Trần cao ghê.'],
       power: ['Tao khoan một lỗ trong lưới.'], chip: ['Nhẹ. Mà… nhẹ là sao ta?'], fake: ['Sút. Thiệt. Tao không biết xạo… hình như vậy.'],
       dive: ['Nặng vầy chứ tao bay được đó.'], stay: ['Đứng. Khung thành chật rồi.'], rush: ['Tao lăn ra nha. Né.'],
+      left: ['Góc này. {}', 'Khoan bên {}. Hết.'], right: ['Góc này. {}', 'Khoan bên {}. Hết.'], mid: ['Giữa. Khỏi né.'],
+      gleft: ['Lăn bên này. {}'], gright: ['Lăn bên này. {}'], gmid: ['Đứng giữa. Kín hết. Khỏi lo.'],
     },
     chat: ['Đói.', 'Sáng quá. Chói mắt.', 'Cỏ. Mềm ghê.', 'Biển to thiệt.', 'Ai có cơm nắm không?', 'Ở dưới hầm mát hơn.'],
     open: [
@@ -71,6 +75,8 @@ export const VOICE: Record<RivalId, Voice> = {
       dribble: ['Mời xem tiết mục: lướt qua khán giả!', 'Nhạc đâu? Lên nhạc tao mới rê!'], meg: ['Khép chân lại, lên hình xấu lắm!… À thôi cứ để vậy.'], flick: ['Nhìn lên máy quay trên kia, cười cái coi!'],
       power: ['Cú này lên trang nhất ngày mai!'], chip: ['Quay chậm nha, bóng bay mới đẹp.'], fake: ['Sút thật! Không diễn! Danh dự diễn viên!'],
       dive: ['Cú bay này tao tập trước gương cả tuần!'], stay: ['Tao đứng tạo dáng, mày sút nhanh giùm.'], rush: ['Máy quay theo tao! Cảnh rượt đuổi!'],
+      left: ['Chiếu đèn góc này giùm {}', 'Khán giả bên {} chuẩn bị vỗ tay nha!'], right: ['Chiếu đèn góc này giùm {}', 'Khán giả bên {} chuẩn bị vỗ tay nha!'], mid: ['Chính giữa sân khấu, chỗ của ngôi sao!'],
+      gleft: ['Cú bay để đời sẽ ở bên này {}'], gright: ['Cú bay để đời sẽ ở bên này {}'], gmid: ['Đứng giữa cho dễ lên hình!'],
     },
     chat: ['Tóc tao còn đẹp không?', 'Quay bên trái, bên trái đẹp hơn!', 'Khán giả đâu, vỗ tay đi chứ!', 'Cảnh vừa rồi quay lại được không?', 'Ai cầm gương của tao?', 'Đợi chút, tao chưa sẵn sàng lên hình!'],
     open: [
@@ -90,6 +96,8 @@ export const VOICE: Record<RivalId, Voice> = {
       dribble: ['Đường ngắn nhất là đi vòng qua mày.'], meg: ['Hai chân mày tạo góc bốn mươi độ. Đủ rồi.'], flick: ['Đường cong này tao vẽ hồi lớp bảy.'],
       power: ['Lực bằng khối lượng nhân… thôi né đi.'], chip: ['Vận tốc nhỏ, kết quả lớn.'], fake: ['Kết luận: tao sẽ sút. Chứng minh xong.'],
       dive: ['Tao tính rồi, bay là vừa.'], stay: ['Đứng giữa là trung bình cộng của hai góc.'], rush: ['Tao ra, góc sút của mày còn mười một độ.'],
+      left: ['Theo tính toán thì bên này tối ưu {}', 'Xác suất bên {} là sáu mươi hai phần trăm.'], right: ['Theo tính toán thì bên này tối ưu {}', 'Xác suất bên {} là sáu mươi hai phần trăm.'], mid: ['Trung điểm của khung thành. Dễ nhớ.'],
+      gleft: ['Góc tới hạn nằm bên {}, đã chứng minh.'], gright: ['Góc tới hạn nằm bên {}, đã chứng minh.'], gmid: ['Đứng giữa thì hai bên cách đều nhau.'],
     },
     chat: ['Sai số cho phép là hai phần trăm.', 'Ai lấy thước của tao?', 'Theo bảng ba, cột bốn…', 'Gió này làm tròn được không?', 'Mai thi rồi mà còn đá banh.', 'Ghi vào: số bảy hay vấp chân trái.'],
     open: [

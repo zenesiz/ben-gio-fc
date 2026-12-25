@@ -7,7 +7,7 @@ import '@fontsource/be-vietnam-pro/latin-ext-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import './ui/styles.css';
 import { Game, type Quality } from './game.ts';
-import type { Level, StopMode } from './sim/match/state.ts';
+import { winner, type Level, type StopMode } from './sim/match/state.ts';
 import { InputHub, type KeyLayout } from './input/input.ts';
 import { CARD_PAD, GLYPH } from './match/ui.ts';
 import { CupScreen } from './cup/screen.ts';
@@ -55,7 +55,7 @@ async function boot(): Promise<void> {
   // Trước trận: chọn độ khó và thời lượng, nhớ cho lần sau
   let level = (store.get('level') as Level | null) ?? 'easy', half = Number(store.get('half') ?? 150), stops = (store.get('stops') as StopMode | null) ?? 'full';
   const seg = (id: string, now: string, fn: (v: string) => void) => { const all = document.querySelectorAll<HTMLElement>(`#${id} button`), on = (v: string) => { for (const b of all) b.classList.toggle('on', b.dataset.v === v); }; for (const b of all) b.addEventListener('click', () => { on(b.dataset.v!); fn(b.dataset.v!); }); on(now); };
-  seg('level', level, (v) => { level = v as Level; store.set('level', v); }); seg('length', String(half), (v) => { half = Number(v); store.set('half', v); }); seg('stops', stops, (v) => { stops = v as StopMode; store.set('stops', v); if (game.match && !game.net) game.match.stopMode = stops; });
+  seg('level', level, (v) => { level = v as Level; store.set('level', v); }); const kind = () => $('setup').classList.toggle('pens', half === 0); kind(); seg('length', String(half), (v) => { half = Number(v); store.set('half', v); kind(); }); seg('stops', stops, (v) => { stops = v as StopMode; store.set('stops', v); if (game.match && !game.net) game.match.stopMode = stops; });
   const padset = (v: string) => { input.two = v === '2'; $('hud').classList.toggle('four', !input.two); }; padset(store.get('pads') ?? '4'); seg('padset', input.two ? '2' : '4', (v) => { store.set('pads', v); padset(v); });
   const zoom = (v: string) => { game.rig.zoom = { near: 0.9, mid: 1.08, far: 1.34 }[v] ?? 1.08; }; zoom(store.get('zoom') ?? 'mid'); seg('zoom', store.get('zoom') ?? 'mid', (v) => { store.set('zoom', v); zoom(v); });
   $('push').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (game.match && game.mode === 'play') game.show.push(); });
@@ -66,7 +66,7 @@ async function boot(): Promise<void> {
   let busy = false;
   const enter = async () => {
     if (busy) return; busy = true; const go = inCup ? $<HTMLButtonElement>('cupGo') : kick, was = inCup ? 'VÀO TRẬN' : 'RA SÂN'; go.disabled = kick.disabled = true; game.sound.unlock();
-    await game.startMatch(inCup ? { level: cup.cup.level, half, stops, rival: cup.rival, ...cup.squads, golden: true } : { level, half, stops, rival: foe }, (k) => { go.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; });
+    await game.startMatch(inCup ? { level: cup.cup.level, half: half || 150, stops, rival: cup.rival, ...cup.squads, golden: true } : { level, half: half || 150, pens: half === 0, stops, rival: foe }, (k) => { go.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; });
     busy = false; go.disabled = kick.disabled = false; go.textContent = was; $('setup').classList.add('hide'); $('rest').classList.add('hide'); cup.close(); leaveTitle();
   };
   const cup = new CupScreen({ read: () => store.get('cup'), write: (s) => store.set('cup', s), snap: (t, i) => game.snap(t, i), act: (id, say) => { game.sound.unlock(); game.act(id, say); }, sound: (w) => { game.sound.unlock(); if (w === 'ok') game.sound.sting(true); else if (w === 'no') game.sound.pop(0); else game.sound.card(); }, play: () => { inCup = true; void enter(); }, home: () => undefined, stage: (on) => { game.rig.lean = on ? 2.05 : 1.35; } }, level);
@@ -79,7 +79,7 @@ async function boot(): Promise<void> {
   const album = new Album({ snap: (t, i) => game.snap(t, i), tap: () => { game.sound.unlock(); game.sound.card(); } }); $('toAlbum').addEventListener('click', () => { game.sound.unlock(); album.open(); });
   // Bảng kết quả: trong giải thì thắng là về thang đấu, thua là đá lại ngay; đá nhanh thì đá lại cùng đối thủ
   const toCup = () => { toTitle(); cup.open(); };
-  $('restGo').addEventListener('click', () => { game.sound.unlock(); const T = game.match?.tally, won = !!T && T[0] > T[1]; if (!game.show.go()) { $('rest').classList.add('hide'); return; } if (duo.on) { duo.rematch(); return; } if (inCup && won) toCup(); else { $('rest').classList.add('hide'); void enter(); } }); $('restBack').addEventListener('click', () => { if (duo.on) duo.toLobby(); else if (inCup) toCup(); else toTitle(); });
+  $('restGo').addEventListener('click', () => { game.sound.unlock(); const won = !!game.match && winner(game.match) === 0; if (!game.show.go()) { $('rest').classList.add('hide'); return; } if (duo.on) { duo.rematch(); return; } if (inCup && won) toCup(); else { $('rest').classList.add('hide'); void enter(); } }); $('restBack').addEventListener('click', () => { if (duo.on) duo.toLobby(); else if (inCup) toCup(); else toTitle(); });
   $('quit').addEventListener('click', () => { open(false); if (duo.on) duo.toLobby(); else if (game.match) { if (inCup) toCup(); else toTitle(); } else { game.toTitle(); toTitle(); } });
 
   // Bảng nút: mở từ màn chuẩn bị hoặc từ lúc tạm dừng

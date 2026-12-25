@@ -5,13 +5,18 @@ export type AtkCmd = 'dribble' | 'meg' | 'flick';
 export type DefCmd = 'slide' | 'clamp' | 'stand';
 export type ShotCmd = 'power' | 'chip' | 'fake';
 export type KeepCmd = 'dive' | 'stay' | 'rush';
-export type Cmd = AtkCmd | DefCmd | ShotCmd | KeepCmd | 'move';
+/** Hướng của quả luân lưu và phạt đền. Trái, phải luôn tính theo mắt của chính người đang chọn. */
+export type SpotCmd = 'left' | 'mid' | 'right';
+export type GuessCmd = 'gleft' | 'gmid' | 'gright';
+/** Các lệnh khắc chế nhau theo vòng tròn; hướng sút thì không, vì chỉ có trúng hướng hay trật hướng. */
+export type RingCmd = AtkCmd | DefCmd | ShotCmd | KeepCmd;
+export type Cmd = RingCmd | SpotCmd | GuessCmd | 'move';
 
 /**
  * Mỗi lệnh thắng đúng một lệnh của đối phương, thua một lệnh, còn lại là ngang.
  * Khắc chế đọc được bằng mắt: đứng dạng chân thì bị xỏ háng, khép chân thì bị rê qua, xoạc thì bị hất bóng qua đầu.
  */
-export const BEATS: Record<Exclude<Cmd, 'move'>, Exclude<Cmd, 'move'>> = {
+export const BEATS: Record<RingCmd, RingCmd> = {
   dribble: 'clamp', meg: 'stand', flick: 'slide',
   slide: 'dribble', clamp: 'meg', stand: 'flick',
   power: 'stay', chip: 'rush', fake: 'dive',
@@ -21,12 +26,20 @@ export const ATK: AtkCmd[] = ['dribble', 'meg', 'flick'];
 export const DEF: DefCmd[] = ['slide', 'clamp', 'stand'];
 export const SHOTS: ShotCmd[] = ['power', 'chip', 'fake'];
 export const KEEP: KeepCmd[] = ['dive', 'stay', 'rush'];
+export const SPOT: SpotCmd[] = ['left', 'mid', 'right'];
+export const GUESS: GuessCmd[] = ['gleft', 'gmid', 'gright'];
+/** Hai người đứng đối mặt nên bên trái của người này là bên phải của người kia. */
+export const MIRROR: Record<SpotCmd | GuessCmd, SpotCmd | GuessCmd> = { left: 'right', mid: 'mid', right: 'left', gleft: 'gright', gmid: 'gmid', gright: 'gleft' };
+/** Thủ môn bay bên nào thì chặn được góc nào, tính theo mắt người sút. */
+export const CATCH: Record<GuessCmd, SpotCmd> = { gleft: 'right', gmid: 'mid', gright: 'left' };
 
 export const CMD_NAME: Record<Exclude<Cmd, 'move'>, string> = {
   dribble: 'Rê qua', meg: 'Xỏ háng', flick: 'Hất qua đầu',
   slide: 'Xoạc bóng', clamp: 'Kẹp chân', stand: 'Đứng lì',
   power: 'Sút căng', chip: 'Lốp nhẹ', fake: 'Sút giả',
   dive: 'Bay người', stay: 'Đứng chờ', rush: 'Lao ra',
+  left: 'Góc trái', mid: 'Chính giữa', right: 'Góc phải',
+  gleft: 'Bay trái', gmid: 'Đứng giữa', gright: 'Bay phải',
 };
 
 export type MoveId =
@@ -105,14 +118,15 @@ interface Trait {
   /** Xác suất câu "khịa" trước khi vào pha là thật lòng. */
   honest: number;
   atk: [number, number, number]; def: [number, number, number]; shot: [number, number, number]; keep: [number, number, number];
+  /** Quả phạt đền: thích sút góc nào, thích bay bên nào (trái, giữa, phải). */ spot: [number, number, number]; leap: [number, number, number];
 }
 export const PERSONA: Record<Persona, Trait> = {
-  that: { tag: 'Thật thà', hint: 'nói sao làm vậy', honest: 0.92, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1], keep: [1, 1, 1] },
-  xao: { tag: 'Ba xạo', hint: 'nói một đằng làm một nẻo', honest: 0.08, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1.2], keep: [1, 1, 1] },
-  nong: { tag: 'Nóng tính', hint: 'thích xông vào', honest: 0.7, atk: [2.2, 0.7, 1], def: [2.6, 0.7, 0.6], shot: [2.6, 0.6, 0.5], keep: [1, 0.4, 2.2] },
-  nhat: { tag: 'Nhát gan', hint: 'thích đứng xa', honest: 0.75, atk: [0.6, 1, 2.2], def: [0.5, 1.1, 2.4], shot: [0.8, 1.4, 1], keep: [0.8, 2.4, 0.4] },
-  mo: { tag: 'Mơ màng', hint: 'chính nó cũng không biết', honest: 0.34, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1], keep: [1, 1, 1] },
-  mot: { tag: 'Mọt sách', hint: 'ghi lại thói quen của bạn', honest: 0.45, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1], keep: [1, 1, 1] },
+  that: { tag: 'Thật thà', hint: 'nói sao làm vậy', honest: 0.92, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1], keep: [1, 1, 1], spot: [1, 0.5, 1], leap: [1, 0.5, 1] },
+  xao: { tag: 'Ba xạo', hint: 'nói một đằng làm một nẻo', honest: 0.08, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1.2], keep: [1, 1, 1], spot: [1, 0.9, 1], leap: [1, 0.7, 1] },
+  nong: { tag: 'Nóng tính', hint: 'thích xông vào', honest: 0.7, atk: [2.2, 0.7, 1], def: [2.6, 0.7, 0.6], shot: [2.6, 0.6, 0.5], keep: [1, 0.4, 2.2], spot: [1.2, 0.2, 1.2], leap: [1.3, 0.15, 1.3] },
+  nhat: { tag: 'Nhát gan', hint: 'thích đứng xa', honest: 0.75, atk: [0.6, 1, 2.2], def: [0.5, 1.1, 2.4], shot: [0.8, 1.4, 1], keep: [0.8, 2.4, 0.4], spot: [0.7, 1.2, 0.7], leap: [0.6, 1.6, 0.6] },
+  mo: { tag: 'Mơ màng', hint: 'chính nó cũng không biết', honest: 0.34, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1], keep: [1, 1, 1], spot: [1, 1, 1], leap: [1, 1, 1] },
+  mot: { tag: 'Mọt sách', hint: 'ghi lại thói quen của bạn', honest: 0.45, atk: [1, 1, 1], def: [1, 1, 1], shot: [1, 1, 1], keep: [1, 1, 1], spot: [1, 0.5, 1], leap: [1, 0.5, 1] },
 };
 
 export interface Cap {

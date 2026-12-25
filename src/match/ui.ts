@@ -1,7 +1,7 @@
-import { BEATS, CMD_NAME, type Cmd, type Move, type Squad } from '../data/squads.ts';
+import { BEATS, CMD_NAME, type Cmd, type Move, type RingCmd, type Squad } from '../data/squads.ts';
 import { TEAM } from '../ui/crest.ts';
 import { SHOT } from '../sim/match/shots.ts';
-import type { KickKey, Match, Side } from '../sim/match/state.ts';
+import type { KickKey, Match, Pens, Side } from '../sim/match/state.ts';
 import type { Device } from '../input/input.ts';
 import { SWEET } from '../sim/shot.ts';
 import { PITCH } from '../sim/constants.ts';
@@ -14,7 +14,9 @@ const ICON: Record<Real | 'move', string> = {
   dribble: 'M6 33c10 0 8-9 15-9s5-11 14-13M28 7l8 4-5 8M20 14a3 3 0 1 0 .1 0', meg: 'M12 5v30M28 5v30M4 28h30M29 22l7 6-7 6M12 5h16', flick: 'M5 30C8 4 30 4 34 24M28 20l6 6 4-8M20 27a5 5 0 1 0 .1 0',
   slide: 'M4 29h26l6-6M4 21h12M4 13h8M20 12a4 4 0 1 0 .1 0M20 20l6 9', clamp: 'M8 5c10 8 10 22 0 30M32 5c-10 8-10 22 0 30M20 16a4 4 0 1 0 .1 0', stand: 'M20 12v14M6 18h28M20 26l-9 10M20 26l9 10M20 4a4 4 0 1 0 .1 0',
   power: 'M4 28L32 12M22 9l11 2-4 11M4 18l8-4M10 34l9-5', chip: 'M5 31C10 3 27 5 32 25M26 20l6 7 5-8M5 35h30', fake: 'M5 20h7M16 20h5M25 20h3M27 12l8 8-8 8M10 8l6 6M16 8l-6 6',
-  dive: 'M5 33L26 14M26 14l8-1M26 14l1-9M10 34l3-8M31 27a4 4 0 1 0 .1 0', stay: 'M15 9v22M25 9v22', rush: 'M6 10l10 10L6 30M20 10l10 10-10 10', move: 'M20 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z',
+  dive: 'M5 33L26 14M26 14l8-1M26 14l1-9M10 34l3-8M31 27a4 4 0 1 0 .1 0', stay: 'M15 9v22M25 9v22', rush: 'M6 10l10 10L6 30M20 10l10 10-10 10',
+  left: 'M34 34V8H6v26M12 21h16M12 21l6-6M12 21l6 6', mid: 'M34 34V8H6v26M20 32V17M20 17l-6 6M20 17l6 6', right: 'M34 34V8H6v26M28 21H12M28 21l-6-6M28 21l-6 6',
+  gleft: 'M36 30L14 17M14 17l3 9M14 17l9-1M6 8v24M31 20a4 4 0 1 0 .1 0', gmid: 'M20 14v14M8 12l12 5 12-5M20 28l-7 8M20 28l7 8M20 4a4 4 0 1 0 .1 0', gright: 'M4 30l22-13M26 17l-3 9M26 17l-9-1M34 8v24M9 20a4 4 0 1 0 .1 0', move: 'M20 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z',
 };
 type Btn = 'pass' | 'shoot' | 'through' | 'lob' | 'keeper';
 /** Nhãn nút theo tình huống. Chạm và bàn phím, tay cầm chia việc khác nhau một chút khi mất bóng. */
@@ -30,7 +32,7 @@ export const GLYPH: Record<Exclude<Device, 'touch'>, Record<Btn | 'l1' | 'r2', s
 };
 /** Bốn thẻ xếp từ trái sang phải ứng với bốn nút mặt của tay cầm. */
 export const CARD_PAD = [2, 0, 1, 3] as const;
-export interface CardSpec { cmd: Cmd; move?: Move | null; ready?: boolean; lock?: string }
+export interface CardSpec { cmd: Cmd; move?: Move | null; ready?: boolean; lock?: string; /** Hai dòng chú thích riêng, thay cho dòng khắc chế. */ note?: [string, string] }
 interface Bubble { el: HTMLElement; at: () => { x: number; y: number; on: boolean }; left: number; id: number; w: number; h: number }
 
 /** Toàn bộ lớp chữ và nút của trận đấu, tách khỏi phần dựng hình. */
@@ -43,7 +45,7 @@ export class MatchUi {
   constructor() {
     const L = 2 * Math.PI * 78, arc = (q: string, a: readonly [number, number]) => { const e = document.querySelector<SVGCircleElement>(`#gauge ${q}`)!; e.style.strokeDasharray = `${(a[1] - a[0]) * L} ${L}`; e.style.strokeDashoffset = String(-a[0] * L); };
     arc('.fine', SHOT.fine); arc('.sweet', SHOT.sweet);
-    $('rules').innerHTML = (['dribble', 'meg', 'flick', 'slide', 'clamp', 'stand'] as Real[]).map((c) => `<li><b>${CMD_NAME[c]}</b><i>thắng</i>${CMD_NAME[BEATS[c]]}</li>`).join('');
+    $('rules').innerHTML = (['dribble', 'meg', 'flick', 'slide', 'clamp', 'stand'] as RingCmd[]).map((c) => `<li><b>${CMD_NAME[c]}</b><i>thắng</i>${CMD_NAME[BEATS[c]]}</li>`).join('');
   }
   open(on: boolean): void { this.stage.classList.toggle('match', on); this.stage.classList.remove('duel'); this.hideCards(); this.gauge(null); this.quiet(); this.shown = { sc: '', clock: '', role: '', sp: -1, tag: '', push: 9 }; this.power(null); if (on) this.push(0); $('loa').classList.remove('on'); $('foe').classList.remove('on'); $('tag').classList.remove('on'); $('tag2').classList.remove('on'); this.wait(null); if (!on) this.role(true, false); }
   private dots: [string, string] = [TEAM.bengio.dot, TEAM.gaxep.dot]; private me: Side = 0;
@@ -96,7 +98,7 @@ export class MatchUi {
     const row = $('cards').querySelector('.row')!, born = (this.dealt = performance.now()); row.textContent = ''; row.classList.remove('tease');
     list.forEach((c, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pick' + (c.cmd === 'move' ? ' move' : ''); const real = c.cmd as Real, m = c.move, off = c.cmd === 'move' ? !m || !c.ready : !!c.lock;
-      const name = c.cmd === 'move' ? (m?.name ?? 'Chưa có chiêu') : CMD_NAME[real], up = c.cmd === 'move' ? (m ? m.note : 'Cầu thủ này đá hiền') : c.lock ?? `Ăn ${CMD_NAME[BEATS[real]]}`, lo = c.cmd === 'move' ? (m ? (c.ready ? `Tốn ${m.cost} khí thế` : `Cần ${m.cost} khí thế`) : '') : c.lock ? '' : `Kỵ ${CMD_NAME[(Object.keys(BEATS) as Real[]).find((k) => BEATS[k] === real)!]}`;
+      const name = c.cmd === 'move' ? (m?.name ?? 'Chưa có chiêu') : CMD_NAME[real], up = c.cmd === 'move' ? (m ? m.note : 'Cầu thủ này đá hiền') : c.lock ?? c.note?.[0] ?? `Ăn ${CMD_NAME[BEATS[real as RingCmd]]}`, lo = c.cmd === 'move' ? (m ? (c.ready ? `Tốn ${m.cost} khí thế` : `Cần ${m.cost} khí thế`) : '') : c.lock ? '' : c.note?.[1] ?? `Kỵ ${CMD_NAME[(Object.keys(BEATS) as RingCmd[]).find((k) => BEATS[k] === real)!]}`;
       const mark = this.device === 'touch' ? '' : this.device === 'keys' ? String(i + 1) : [this.glyph.shoot, this.glyph.pass, this.glyph.lob, this.glyph.through][i]!;
       b.innerHTML = `<svg viewBox="0 0 40 40"><path d="${ICON[c.cmd]}"/></svg><b>${name}</b><small>${up}</small><small>${lo}</small>${mark ? `<kbd>${mark}</kbd>` : ''}`; b.disabled = off;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (b.disabled || performance.now() - born < 380) return; // ngón cái còn đang giữ nút cũ thì chưa tính
@@ -131,11 +133,12 @@ export class MatchUi {
 
   update(real: number, w: number, h: number): void {
     if (this.loaT > 0 && !this.stage.classList.contains('duel')) { this.loaT -= real; if (this.loaT <= 0) $('loa').classList.remove('on'); }
-    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    // Đang luân lưu thì chừa dải trên cùng cho bảng chấm và khung đối thủ
+    const board = $('pens'), roof = this.pensKey ? board.offsetTop + board.offsetHeight + 7 : -6, placed: { x: number; y: number; w: number; h: number }[] = [];
     for (const b of [...this.bubbles]) {
       b.left -= real; if (b.left <= 0) { this.drop(b); continue; } const p = b.at(); b.el.style.visibility = p.on ? '' : 'hidden'; if (!p.on) continue;
-      const side = p.y - b.h - 12 < -6; b.el.classList.toggle('side', side); // sát mép trên thì nép sang bên, không che mặt
-      let x = side ? Math.min(w - b.w - 10, p.x + h * 0.13) : Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = side ? Math.max(8, p.y + 4) : Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); // Hai bong bóng đè nhau: nhường lên trên, hết chỗ thì dạt sang bên của người nói
+      const side = p.y - b.h - 12 < roof; b.el.classList.toggle('side', side); // sát mép trên thì nép sang bên, không che mặt
+      let x = side ? Math.min(w - b.w - 10, p.x + h * 0.13) : Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = side ? Math.max(8, roof, p.y + 4) : Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); // Hai bong bóng đè nhau: nhường lên trên, hết chỗ thì dạt sang bên của người nói
       for (const q of placed) if (x < q.x + q.w + 6 && x + b.w + 6 > q.x && y < q.y + q.h + 4 && y + b.h + 4 > q.y) { const up = q.y - b.h - 6; if (up >= 4) y = up; else x = Math.min(w - b.w - 10, Math.max(10, p.x < q.x + q.w / 2 ? q.x - b.w - 8 : q.x + q.w + 8)); }
       placed.push({ x, y, w: b.w, h: b.h }); b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.el.style.setProperty('--tail', `${Math.max(-b.w / 2 + 22, Math.min(b.w / 2 - 22, p.x - x - b.w / 2)).toFixed(0)}px`);
     }
@@ -149,10 +152,22 @@ export class MatchUi {
     g.fillStyle = '#fff'; g.strokeStyle = '#22182c'; g.lineWidth = 2.5; g.beginPath(); g.arc(X(m.ball.x), Y(m.ball.z), 5.5, 0, 7); g.fill(); g.stroke();
   }
 
+  private pensKey = '';
+  /** Bảng chấm luân lưu: mỗi bên một hàng năm ô, đội của người cầm máy ở trên. Quá năm lượt thì trượt sang các lượt mới nhất. */
+  pens(X: Pens | null, m: Match | null, us: Side): void {
+    this.stage.classList.toggle('pens', X !== null); const key = X && m ? `${X.marks.map((a) => a.map(Number).join('')).join('|')}/${X.side}${X.stage === 'after' ? 1 : 0}${us}` : ''; if (key === this.pensKey) return; this.pensKey = key; const box = $('pens'); if (!X || !m) return; box.textContent = '';
+    const n = Math.max(X.marks[0].length, X.marks[1].length, X.stage === 'after' ? 0 : X.marks[X.side].length + 1), from = Math.max(0, n - 5);
+    for (const s of [us, us === 0 ? 1 : 0] as const) {
+      const row = document.createElement('div'), name = document.createElement('b'), score = document.createElement('strong'); name.textContent = m.squads[s].short; name.style.background = TEAM[m.squads[s].id].color; score.textContent = String(X.score[s]); row.append(name);
+      for (let i = from; i < from + 5; i++) { const e = document.createElement('i'), v = X.marks[s][i]; e.className = v === undefined ? (X.stage !== 'after' && s === X.side && i === X.marks[s].length ? 'now' : '') : v ? 'in' : 'out'; e.textContent = v === undefined ? '' : v ? '✓' : '✕'; row.append(e); } row.append(score); box.append(row);
+    }
+  }
+
   rest(title: string, go: string, m: Match, back: string | null, notes: [string, string][], us: Side = 0): void {
-    const it: Side = us === 0 ? 1 : 0; $('restT').textContent = title; $('restGo').textContent = go; $('restS').textContent = `${m.tally[us]} – ${m.tally[it]}`; $('restBack').classList.toggle('hide', !back); if (back) $('restBack').textContent = back; const list = $('restX'); list.textContent = ''; for (const [a, b] of notes) { const e = document.createElement('div'), x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; e.append(x, y); list.append(e); } list.classList.toggle('hide', !notes.length);
-    $('restG').textContent = m.scorers.map((s) => `${s.name} ${s.min}'`).join(' · ') || 'Chưa có bàn nào. Lưới còn mới nguyên.'; const a = m.stats[us], b = m.stats[it], pc = Math.round((a.poss / Math.max(1, a.poss + b.poss)) * 100), box = $('restN'); box.textContent = '';
-    for (const [n, t] of [['Cú sút', `${a.shots} – ${b.shots}`], ['Thắng chạm trán', `${a.won} – ${b.won}`], ['Cản phá', `${a.saves} – ${b.saves}`], ['Giữ bóng', `${pc}% – ${100 - pc}%`]] as const) { const e = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = n; y.textContent = t; e.append(x, y); box.append(e); }
+    const it: Side = us === 0 ? 1 : 0; $('restT').textContent = title; $('restGo').textContent = go; const X = m.pens, only = X !== null && m.half === 1 && m.clock === 0; $('restS').textContent = only ? `${X.score[us]} – ${X.score[it]}` : `${m.tally[us]} – ${m.tally[it]}`; $('restBack').classList.toggle('hide', !back); if (back) $('restBack').textContent = back; const list = $('restX'); list.textContent = ''; for (const [a, b] of notes) { const e = document.createElement('div'), x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; e.append(x, y); list.append(e); } list.classList.toggle('hide', !notes.length);
+    const goals = m.scorers.map((s) => `${s.name} ${s.min}'`).join(' · '); $('restG').textContent = only ? 'Luân lưu' : X ? `Luân lưu ${X.score[us]} – ${X.score[it]}${goals ? ` · ${goals}` : ''}` : goals || 'Chưa có bàn nào. Lưới còn mới nguyên.'; const a = m.stats[us], b = m.stats[it], pc = Math.round((a.poss / Math.max(1, a.poss + b.poss)) * 100), box = $('restN'); box.textContent = ''; box.style.gridTemplateColumns = `repeat(${only ? 3 : 4}, 1fr)`;
+    const took = (s: Side) => X!.marks[s].length, read = (s: Side) => X!.reads[s];
+    for (const [n, t] of only ? ([['Đá vào', `${X.score[us]}/${took(us)} – ${X.score[it]}/${took(it)}`], ['Thủ môn cản', `${a.saves} – ${b.saves}`], ['Đoán đúng hướng', `${read(us)} – ${read(it)}`]] as const) : ([['Cú sút', `${a.shots} – ${b.shots}`], ['Thắng chạm trán', `${a.won} – ${b.won}`], ['Cản phá', `${a.saves} – ${b.saves}`], ['Giữ bóng', `${pc}% – ${100 - pc}%`]] as const)) { const e = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = n; y.textContent = t; e.append(x, y); box.append(e); }
     $('rest').classList.remove('hide');
   }
 }

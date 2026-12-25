@@ -57,6 +57,7 @@
   <div id="versus"><canvas class="face" width="144" height="144"></canvas><b class="l"></b><i>VS</i><b class="r"></b><canvas class="face" width="144" height="144"></canvas></div>
   <div id="gauge"><svg viewBox="0 0 200 200"><circle class="base" cx="100" cy="100" r="78"/><circle class="fine" cx="100" cy="100" r="78"/><circle class="sweet" cx="100" cy="100" r="78"/><g id="hand"><path d="M100 100V14"/></g></svg><b>CHẠM!</b><span></span></div>
   <div id="call" aria-live="polite"></div>
+  <div id="pens" role="status" aria-label="Bảng luân lưu"></div>
   <div id="wipe"></div>
   <div id="bars"><i></i><i></i></div>
   <div id="skip">Chạm để bỏ qua</div>
@@ -73,7 +74,7 @@
       <div id="foes" class="foes" role="radiogroup" aria-label="Chọn đối thủ"></div>
       <div class="cols">
         <div><h3>Độ khó</h3><div class="seg three" id="level"><button data-v="easy" type="button">Dễ</button><button data-v="mid" type="button">Vừa</button><button data-v="hard" type="button">Khó</button></div>
-          <h3>Thời lượng</h3><div class="seg three" id="length"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div>
+          <h3>Kiểu chơi</h3><div class="seg three len" id="length"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button><button data-v="0" type="button">Luân lưu</button></div>
           <h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="stops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div>
         <div class="how"><p id="foeA" class="tip"></p><h3>Luật chạm trán</h3><ul id="rules"></ul><p>Đứa thật thà nói thẳng, đứa ba xạo thì hiểu ngược.</p></div>
       </div>
@@ -92,7 +93,7 @@
       <div id="duo-room" class="hide">
         <div class="sides"><div id="duoMe" class="seat"><canvas class="face" width="144" height="144"></canvas><div><em>Bạn</em><b>Bến Gió</b></div></div><button id="duoSwap" class="line" type="button" aria-label="Đổi bên"><svg viewBox="0 0 24 24"><path d="M4 8h15M14 3l5 5-5 5M20 16H5M10 11l-5 5 5 5"/></svg>Đổi bên</button><div id="duoIt" class="seat"><canvas class="face" width="144" height="144"></canvas><div><em>Máy kia</em><b>Ga Xép</b></div></div></div>
         <h3>Trường khách</h3><div id="duoFoes" class="foes" role="group" aria-label="Chọn trường khách"></div>
-        <div class="cols"><div><h3>Thời lượng</h3><div class="seg three" id="duoLen"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div></div><div><h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="duoStops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div></div>
+        <div class="cols"><div><h3>Kiểu chơi</h3><div class="seg three len" id="duoLen"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button><button data-v="0" type="button">Luân lưu</button></div></div><div><h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="duoStops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div></div>
         <div id="duoNet"><i></i><span>Đang nối…</span><button id="duoStraight" class="line hide" type="button">Cho phép camera để nối thẳng</button></div>
       </div>
       <div id="duo-away" class="way hide"><p>Chế độ hai người cần hai máy nối thẳng với nhau, mà trang này không cho phép. Mở game ở trang riêng thì đá được ngay:</p><a id="duoSite" class="big" href="#" target="_blank" rel="noopener">MỞ TRANG ĐÁ 2 NGƯỜI</a></div>

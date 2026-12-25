@@ -13,7 +13,7 @@ export const MIN = 2, MAX = 16;
 const MARK = 120;
 /** Những nút mà bấm rồi nhả thật nhanh cũng không được bỏ sót. */
 const TAPS = ['shoot', 'pass', 'through', 'lob', 'slide', 'swap', 'call', 'keeper'] as const;
-const LIVE = new Set(['kickoff', 'play', 'duel', 'shot', 'goal', 'dead']);
+const LIVE = new Set(['kickoff', 'play', 'duel', 'shot', 'goal', 'dead', 'pens']);
 
 /**
  * Hai máy cùng đá một trận: mỗi máy tự mô phỏng trọn trận và chỉ gửi nhau nút bấm. Bước nào có đủ khung của cả hai người thì mới chạy,

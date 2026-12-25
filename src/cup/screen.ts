@@ -2,7 +2,7 @@ import { paintFace, type Faces } from '../character/portrait.ts';
 import { LADDER, MOVES, RIVALS, type RivalId, type TeamId } from '../data/squads.ts';
 import type { Wrap } from '../match/show.ts';
 import { VOICE } from '../match/voices.ts';
-import type { Level, Match } from '../sim/match/state.ts';
+import { winner, type Level, type Match } from '../sim/match/state.ts';
 import { crest, TEAM } from '../ui/crest.ts';
 import { $ } from '../ui/hud.ts';
 import { canLearn, decode, DRILLS, encode, hasLesson, homeSquad, learn, LESSON_PRICE, LESSONS, LOCKED, MAXLV, moveName, nameOf, newCup, nextSeason, priceOf, revive, rivalSquad, settle, train, type Cup } from './cup.ts';
@@ -39,7 +39,7 @@ export class CupScreen {
 
   /** Trận của giải vừa xong: ghi sổ, lưu, và soạn lời cho bảng kết quả. */
   finish(m: Match): Wrap {
-    const c = this.cup, at = c.round, foe = RIVALS[LADDER[at]!].name, p = settle(c, m.tally[0], m.tally[1]); this.save();
+    const c = this.cup, at = c.round, foe = RIVALS[LADDER[at]!].name, p = settle(c, m.tally[0], m.tally[1], winner(m) === 0); this.save();
     const notes: [string, string][] = [[`+${p.points} điểm tập`, p.parts.map(([a, b]) => `${a} +${b}`).join(', ')]];
     if (p.move) notes.push([`Mở chiêu ${moveName(p.move.move)}`, `${nameOf(p.move.who)}. ${p.move.why}`]); if (p.lesson >= 0) notes.push([`Có thể học lỏm ${moveName(LESSONS[p.lesson]!.move)}`, `${nameOf(LESSONS[p.lesson]!.who)} xin học, vào Buổi tập để dạy.`]);
     if (p.champion) return { title: 'Vô địch Giải Mùa Hè!', go: 'XEM LẠI GIẢI', notes: [['Cúp Trái Dừa Vàng', c.cups > 1 ? `Chiếc thứ ${c.cups}. Tủ trường sắp chật.` : 'Chiếc đầu tiên của trường Bến Gió.'], ...notes], champion: true };

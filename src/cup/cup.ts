@@ -59,8 +59,9 @@ export function rivalSquad(c: Cup, round = c.round): Squad {
 
 export interface Prize { points: number; win: boolean; move: (typeof LOCKED)[number] | null; lesson: number; champion: boolean; parts: [string, number][] }
 /** Ghi kết quả một trận của giải và trả về phần thưởng. Thua thì đá lại vòng đó, vẫn được nửa điểm. */
-export function settle(c: Cup, us: number, them: number): Prize {
-  const base = 10 + 2 * c.round, win = us > them; c.gf += us; c.ga += them;
+/** Ghi sổ một trận. `win` là kết quả sau cùng, vì hòa trong giờ còn phải đá luân lưu. */
+export function settle(c: Cup, us: number, them: number, win = us > them): Prize {
+  const base = 10 + 2 * c.round; c.gf += us; c.ga += them;
   if (!win) { const p = Math.round(base / 2); c.lost++; c.points += p; return { points: p, win, move: null, lesson: -1, champion: false, parts: [['Công chạy cả trận', p]] }; }
   const parts: [string, number][] = [['Thắng trận', base]]; if (us) parts.push([`${us} bàn thắng`, Math.min(4, us)]); if (!them) parts.push(['Sạch lưới', 2]);
   const p = parts.reduce((s, x) => s + x[1], 0), first = c.season === 0, at = c.round; c.won++; c.points += p; c.log[at] = [us, them]; c.round++;

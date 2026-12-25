@@ -8,6 +8,7 @@ import { dribble, stepKick, tryControl } from '../world.ts';
 import { carry, distribute, inBox, levelOf, nearest, passLine, plan, run, think, type PassOpt } from './ai.ts';
 import { quickDuel, startDuel, stepDuel } from './duel.ts';
 import { focus, human, strikeNow, sync } from './human.ts';
+import { closePen, startPens, stepPens } from './pens.ts';
 import { canShoot, gkOf, startLive, startShot, stepShot } from './shots.ts';
 import { stepTackles, stepWind } from './skill.ts';
 import { cheer, dirOf, drop, foe, goalDist, isGk, pace, post, solo, startGag, type FormId, type Man, type Match, type Phase, type Seat, type Side } from './state.ts';
@@ -40,7 +41,8 @@ export function stepMatch(m: Match, input: Input | readonly [Input, Input], dt: 
     case 'kickoff': if (m.phaseT > 1.25) { const t = m.men[m.restart!.taker]!; take(m, t); t.immune = 2.2; m.phase = 'play'; m.restart = null; m.cool = 2.6; m.ev.push({ type: 'whistle', why: 'start' }); } break;
     case 'play': play(m, two, dt); break;
     case 'duel': stepDuel(m, dt); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
-    case 'shot': stepShot(m, dt, (skip) => crowd(m, dt, skip)); goals(m); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
+    case 'pens': stepPens(m, dt); break;
+    case 'shot': stepShot(m, dt, (skip) => { if (!m.pens) crowd(m, dt, skip); }); if (m.pens) { const S = m.shot; if (S?.done && S.flyT > S.eta + 0.45) closePen(m); break; } goals(m); if (at(m, 'play')) { sync(m); m.plan.t = 0; } break;
     case 'goal': celebrate(m, dt); if (m.phaseT > 5) { if (over(m) || m.half === 3) whistle(m); else kickoff(m, m.kickSide); } break;
     case 'dead': dead(m, dt); break;
   }
@@ -63,12 +65,12 @@ function tick(m: Match, p: Man, dt: number): void {
 const over = (m: Match): boolean => m.clock >= m.halfLen;
 function whistle(m: Match): void {
   if (m.half === 1) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'half' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.35); }
-  else if (m.golden && m.tally[0] === m.tally[1]) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'extra' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.25); }
+  else if (m.golden && m.tally[0] === m.tally[1]) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: m.half === 3 ? 'pens' : 'extra' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.25); }
   else { m.phase = 'full'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'full' }); }
   m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false;
 }
-/** Vào hiệp kế tiếp: hiệp hai, hoặc hiệp phụ khi trận bắt buộc phân thắng bại mà đang hòa. Hiệp phụ thì khí thế hai bên đầy hơn cho dễ có bàn. */
-export function secondHalf(m: Match): void { const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { m.extras++; cheer(m, 0, 30); cheer(m, 1, m.human === 2 ? 30 : 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
+/** Vào chặng kế tiếp: hiệp hai; hiệp phụ khi trận bắt buộc phân thắng bại mà đang hòa; đá phụ xong vẫn hòa thì luân lưu. */
+export function secondHalf(m: Match): void { if (m.half === 3) { startPens(m); return; } const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { cheer(m, 0, 30); cheer(m, 1, m.human === 2 ? 30 : 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
 
 function take(m: Match, p: Man): void {
   m.ball.owner = p.id; m.ball.live = true; m.ball.inNet = false; m.ballDir = atan2(m.ball.x - p.x, m.ball.z - p.z); m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.freeT = 0; p.held = 0; p.lockout = 0; p.trapT = 0;
@@ -234,4 +236,4 @@ function dog(m: Match, dt: number): void {
     if (d.t > 9 || (d.t > 3.2 && m.men.some((p) => !isGk(p) && !p.gag && hypot(p.x - b.x, p.z - b.z) < 1.05))) { d.has = false; d.due = 0; b.vy = 4; b.vx *= 0.3; b.vz *= 0.3; b.y = 0.5; m.ev.push({ type: 'dog', what: 'lost' }); }
   } else if (d.due !== 0 && hypot(b.x - d.x, b.z - d.z) < 0.95 && b.y < 1 && !(b.owner >= 0 && isGk(m.men[b.owner]!))) { d.has = true; d.t = 0; if (b.owner >= 0) { const p = m.men[b.owner]!; startGag(p, 'spin', 1.6, 0, 0, 1); } b.owner = -1; drop(m); m.ev.push({ type: 'dog', what: 'grab' }); }
 }
-export { DT, SPEED, passLine, focus, type PassOpt };
+export { DT, SPEED, passLine, focus, startPens, type PassOpt };

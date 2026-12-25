@@ -1,4 +1,4 @@
-import { ATK, BEATS, DEF, MOVES, PERSONA, type AtkCmd, type Cmd, type DefCmd, type Move, type MoveId, type MoveKind } from '../../data/squads.ts';
+import { ATK, BEATS, DEF, MOVES, PERSONA, type AtkCmd, type Cmd, type DefCmd, type Move, type MoveId, type MoveKind, type RingCmd } from '../../data/squads.ts';
 import { stepLength, BALL_R } from '../constants.ts';
 import { atan2, clamp, clamp01, cos, exp, hypot, lerp, sin, smooth } from '../math.ts';
 import { dribble } from '../world.ts';
@@ -13,13 +13,18 @@ export const moveOf = (m: Match, p: Man, kinds: MoveKind[]): Move | null => { fo
 /** Tuyệt chiêu mà cầu thủ có, kể cả khi chưa đủ khí thế (để hiện thẻ mờ). */
 export const anyMove = (p: Man, kinds: MoveKind[]): Move | null => p.cap.moves.map((i) => MOVES[i]).find((v) => kinds.includes(v.kind)) ?? null;
 
-const draw = <T>(m: Match, a: readonly T[], w: readonly number[]): T => { let r = m.rng() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < a.length; i++) { r -= w[i]!; if (r <= 0) return a[i]!; } return a[a.length - 1]!; };
+export const draw = <T>(m: Match, a: readonly T[], w: readonly number[]): T => { let r = m.rng() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < a.length; i++) { r -= w[i]!; if (r <= 0) return a[i]!; } return a[a.length - 1]!; };
+
+/** Lần này máy có lật sổ xem thói quen của người chơi không: "mọt sách" hay lật, mức khó thì thỉnh thoảng. */
+export function habits(m: Match, p: Man): Pad['habit'] | null {
+  const H = m.pads[p.side] ? null : m.pads[foe(p.side)], read = p.cap.persona === 'mot' ? 0.55 : m.level === 'hard' && H ? 0.22 : 0; return H && m.rng() < read ? H.habit : null;
+}
 
 /** Máy chọn lệnh theo tính cách; "mọt sách" và mức khó thì nhìn thói quen của người chơi mà khắc. */
-export function aiPick<C extends Exclude<Cmd, 'move'>>(m: Match, p: Man, own: readonly C[], w: readonly number[], theirs: readonly Exclude<Cmd, 'move'>[]): C {
-  const H = m.pads[p.side] ? null : m.pads[foe(p.side)], read = p.cap.persona === 'mot' ? 0.55 : m.level === 'hard' && H ? 0.22 : 0;
-  if (H && m.rng() < read) {
-    let top: Exclude<Cmd, 'move'> | null = null, n = 1; for (const c of theirs) { const k = H.habit[c] ?? 0; if (k > n) { n = k; top = c; } }
+export function aiPick<C extends RingCmd>(m: Match, p: Man, own: readonly C[], w: readonly number[], theirs: readonly RingCmd[]): C {
+  const H = habits(m, p);
+  if (H) {
+    let top: RingCmd | null = null, n = 1; for (const c of theirs) { const k = H[c] ?? 0; if (k > n) { n = k; top = c; } }
     const c = own.find((c) => BEATS[c] === top); if (c) return c;
   }
   return draw(m, own, w);
@@ -84,7 +89,7 @@ export function odds(a: Man, d: Man, ac: Cmd, dc: Cmd, am: MoveId | null, dm: Mo
   // Gần khung thành thì đông chân hơn, khó qua hơn
   const base = 0.5 + (rate(a, 'dri') * 0.72 + rate(a, 'pas') * 0.28 - rate(d, isGk(d) ? 'gk' : 'def')) / 130 - (goalDist(a) < 24 ? 0.07 : 0);
   if (ac === 'move' && dc === 'move') return 0.5; if (ac === 'move') { const v = MOVES[am!]; return v.k - (v.weak?.cmd === dc ? v.weak.by : 0); } if (dc === 'move') return 1 - MOVES[dm!].k;
-  const c = BEATS[ac] === dc ? 0.32 : BEATS[dc] === ac ? -0.32 : 0; return clamp(base + c, 0.08, 0.92);
+  const c = BEATS[ac as RingCmd] === dc ? 0.32 : BEATS[dc as RingCmd] === ac ? -0.32 : 0; return clamp(base + c, 0.08, 0.92);
 }
 
 function settle(m: Match, a: Man, d: Man): void {
