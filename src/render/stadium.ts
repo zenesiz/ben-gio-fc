@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hex, mix, type RGB } from '../character/loft.ts';
+import { hex, type RGB } from '../character/loft.ts';
 import { BOARD, SEA } from '../sim/constants.ts';
 import { makeRng, TAU } from '../sim/math.ts';
 import { Props } from './props.ts';
@@ -8,36 +8,41 @@ import { canvasTexture, decalMaterial } from './textures.ts';
 
 export const STATIC_LAYER = 2;
 
-const C = {
+export const C = {
   wall: '#f3d690', cream: '#fff0d6', shutter: '#2f8f80', tile: '#cf5a3f', stone: '#d8c4a8', stoneD: '#b9a48c', wood: '#8a5a3c', dark: '#4a3b45',
   leaf: '#5f9a48', leafD: '#417c46', bloom: '#ef4d32', bloomL: '#ff7a48', steel: '#e8e2d6', teal: '#1f9a98', coral: '#f2603c', navy: '#1f3a63', gold: '#ffc53a',
 };
 
-/** Bảng quảng cáo: toàn cửa hàng tưởng tượng của thị trấn Bến Gió. */
-const ADS: [string, string, string][] = [
+/** Bảng quảng cáo: chữ, màu nền, màu chữ. */
+export type Ad = readonly [string, string, string];
+/** Toàn cửa hàng tưởng tượng của thị trấn Bến Gió. */
+const ADS: readonly Ad[] = [
   ['XƯỞNG ĐÒ ÚT LÀNH', '#1f9a98', '#fff6e6'], ['CHÈ BÀ BẢY', '#fff0d6', '#e2452f'], ['LƯỚI CÁ NĂM SAO', '#1f3a63', '#ffd23f'],
   ['BÁNH MÌ CHÚ TƯ', '#ffc53a', '#5a2226'], ['TRƯỜNG BẾN GIÓ', '#f2603c', '#fff6e6'], ['NƯỚC MÍA Ô DÙ', '#6fb35a', '#fff6e6'],
   ['SỬA XE CÔ HẠNH', '#fff0d6', '#1f3a63'], ['GIỮ BIỂN SẠCH', '#2b7fb0', '#fff6e6'],
 ];
 
-function adTexture(): THREE.CanvasTexture {
+function adTexture(ADS: readonly Ad[], led: boolean): THREE.CanvasTexture {
   return canvasTexture(1024, 1024, (g, w, h) => {
     const rh = h / ADS.length;
     ADS.forEach(([t, bg, fg], i) => {
       const y = i * rh;
       g.fillStyle = bg; g.fillRect(0, y, w, rh);
       g.save(); g.beginPath(); g.rect(0, y, w, rh); g.clip();
-      g.fillStyle = fg; g.globalAlpha = 0.16;
+      g.fillStyle = fg; g.globalAlpha = led ? 0.1 : 0.16;
       for (let k = -2; k < 14; k++) { g.beginPath(); g.moveTo(k * 90, y + rh); g.lineTo(k * 90 + 40, y + rh); g.lineTo(k * 90 + 100, y); g.lineTo(k * 90 + 60, y); g.fill(); }
       g.globalAlpha = 1;
       g.font = '400 84px "Dela Gothic One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       const m = g.measureText(t).width; g.translate(w / 2, y + rh / 2 + 4); g.scale(Math.min(1, (w - 90) / m), 1); g.fillText(t, 0, 0);
       g.restore();
     });
+    // Bảng đèn: lưới chấm mảnh phủ lên cho giống màn hình
+    if (led) { g.fillStyle = 'rgb(10 8 30 / .34)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 2, h); for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); }
   }, { aniso: 8 });
 }
 
-function boards(): THREE.Mesh {
+/** Vòng bảng quảng cáo quanh sân, tám ô chữ xoay vòng. `led` là bảng đèn tự sáng, lâu lâu lật sang mẩu khác. */
+export function boards(ADS: readonly Ad[], led = false): THREE.Mesh {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
   const h = BOARD.h, panel = 9.6;
   const quad = (ax: number, az: number, bx: number, bz: number, ad: number) => {
@@ -56,12 +61,12 @@ function boards(): THREE.Mesh {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, propMaterial({ map: adTexture(), side: THREE.DoubleSide, edge: -0.2 })); m.matrixAutoUpdate = false;
+  const map = adTexture(ADS, led); if (led) map.wrapT = THREE.RepeatWrapping; const m = new THREE.Mesh(g, propMaterial({ map, side: THREE.DoubleSide, edge: -0.2, ...(led ? { glow: 1, rows: ADS.length } : {}) })); m.matrixAutoUpdate = false;
   return m;
 }
 
 /** Cây phượng: thân nghiêng, tán xòe từng tầng, hoa đỏ phủ trên lá. */
-function flameTree(p: Props, x: number, z: number, s: number, seed: number): void {
+export function flameTree(p: Props, x: number, z: number, s: number, seed: number): void {
   const r = makeRng(seed);
   p.at(x, 0, z, r() * TAU, () => {
     p.cyl(0, 0, 0, 0.42, 0.28, 2.3, C.wood, 8, { rz: 0.1 });
@@ -71,7 +76,7 @@ function flameTree(p: Props, x: number, z: number, s: number, seed: number): voi
   }, s);
 }
 
-function lamp(p: Props, x: number, z: number): void {
+export function lamp(p: Props, x: number, z: number): void {
   p.cyl(x, 0, z, 0.09, 0.06, 5.2, C.navy, 6); p.cyl(x, 0, z, 0.2, 0.14, 0.5, C.navy, 8);
   p.box(x, 5.1, z + 0.35, 0.1, 0.1, 0.9, C.navy, { ink: false }); p.blob(x, 5.0, z + 0.85, 0.22, '#fff3c4', 0, 1);
 }
@@ -102,7 +107,7 @@ function farSide(p: Props): void {
   for (const [x, c] of [[-50, C.teal], [-3, C.coral], [31, '#5a8fd0']] as const) { p.box(x, 0, -40.6, 0.9, 0.5, 0.55, c, { top: C.cream }); }
 }
 
-function bike(p: Props, x: number, z: number, c: string): void {
+export function bike(p: Props, x: number, z: number, c: string): void {
   for (const dx of [-0.52, 0.52]) p.geometry(new THREE.TorusGeometry(0.32, 0.03, 4, 14), C.dark, { mat: new THREE.Matrix4().makeTranslation(x + dx, 0.34, z) });
   const bar = (ax: number, ay: number, bx: number, by: number) => { const l = Math.hypot(bx - ax, by - ay), g = new THREE.BoxGeometry(l, 0.05, 0.05); p.geometry(g, c, { mat: new THREE.Matrix4().makeRotationZ(Math.atan2(by - ay, bx - ax)).setPosition(x + (ax + bx) / 2, (ay + by) / 2, z) }); };
   bar(-0.52, 0.34, -0.18, 0.78); bar(-0.18, 0.78, 0.36, 0.76); bar(0.36, 0.76, 0.52, 0.34); bar(-0.05, 0.34, 0.36, 0.76); bar(-0.05, 0.34, -0.18, 0.86); bar(-0.52, 0.34, -0.05, 0.34); bar(0.36, 0.76, 0.33, 0.98);
@@ -210,30 +215,43 @@ function boatGeometry(): Props {
   return p;
 }
 
-const CROWD_SHIRTS: RGB[] = [hex('#fdf6ea'), hex('#fdf6ea'), hex('#eef2f4'), hex('#f2603c'), hex('#f2603c'), hex('#f2603c'), hex('#1f9a98'), hex('#ffc53a'), hex('#8fc0dc')];
+const HOME_SHIRTS: RGB[] = [hex('#fdf6ea'), hex('#fdf6ea'), hex('#eef2f4'), hex('#f2603c'), hex('#f2603c'), hex('#f2603c'), hex('#1f9a98'), hex('#ffc53a'), hex('#8fc0dc')];
+
+/** Chỗ ngồi: x, y, z, hướng quay mặt. */
+export type Seat = readonly [number, number, number, number];
+export interface Fans { seats: readonly Seat[]; shirts: readonly RGB[]; /** Đội gì trên đầu, đi cổ vũ trường nào thì ăn mặc theo trường đó. */ hat?: 'nonla' | 'helmet' | 'cap' | 'scholar'; hatColor?: string; pants?: string; /** Khán giả tự sáng một chút khi ngồi trong bóng tối. */ dim?: number }
+/** Bến Gió có năm khúc bậc phía biển và sáu bậc phía gần. */
+export function homeSeats(): Seat[] {
+  const spots: Seat[] = [], r = makeRng(77);
+  for (const [x0, x1] of [[-52, -31], [-28, -9], [-6, 13], [16, 35], [38, 54]] as const) for (let row = 0; row < 3; row++) for (let x = x0 + 0.6; x < x1 - 0.4; x += 0.72) if (r() < 0.52) spots.push([x + (r() - 0.5) * 0.2, 0.42 * (row + 1), -42.05 - row * 1.05, 0]);
+  for (let row = 0; row < 6; row++) for (let x = -46; x < 46; x += 0.8) if (r() < 0.4) spots.push([x, 0.45 * (row + 1), 42.7 + row * 1.1, Math.PI]);
+  return spots;
+}
 
 /** Khán giả học sinh ngồi trên bậc, đứng dậy vung tay khi có bàn thắng. */
-function crowd(): { mesh: THREE.InstancedMesh; cheer: { value: number } } {
+export function crowd(F: Fans): { mesh: THREE.InstancedMesh; cheer: { value: number } } {
   const p = new Props(), skin = '#e9b088', hair = '#2c2430', shirt: RGB = [1, 1, 1];
   // Kênh alpha đánh dấu phần nhuộm màu áo
   p.geometry(new THREE.CylinderGeometry(0.15, 0.2, 0.5, 7), shirt, { mat: new THREE.Matrix4().makeTranslation(0, 0.32, 0), sway: 1 });
   p.geometry(new THREE.SphereGeometry(0.155, 8, 6), skin, { mat: new THREE.Matrix4().makeTranslation(0, 0.72, 0.01), smooth: new THREE.Vector3(0, 0.72, 0.01) });
   p.geometry(new THREE.SphereGeometry(0.172, 8, 4, 0, TAU, 0, 1.75), hair, { mat: new THREE.Matrix4().makeRotationX(-0.45).setPosition(0, 0.735, -0.012), smooth: new THREE.Vector3(0, 0.72, 0) });
-  for (const s of [-1, 1]) p.box(s * 0.1, 0.02, 0.24, 0.13, 0.15, 0.42, C.navy, { ink: false });
+  for (const s of [-1, 1]) p.box(s * 0.1, 0.02, 0.24, 0.13, 0.15, 0.42, F.pants ?? C.navy, { ink: false });
+  const hc = F.hatColor ?? C.cream;
+  if (F.hat === 'nonla') p.geometry(new THREE.ConeGeometry(0.34, 0.2, 9, 1), hc, { mat: new THREE.Matrix4().makeTranslation(0, 0.93, 0) });
+  if (F.hat === 'helmet') { p.geometry(new THREE.SphereGeometry(0.2, 8, 4, 0, TAU, 0, 1.6), hc, { mat: new THREE.Matrix4().makeTranslation(0, 0.76, 0), smooth: new THREE.Vector3(0, 0.72, 0) }); p.geometry(new THREE.BoxGeometry(0.1, 0.09, 0.07), '#fff6c0', { mat: new THREE.Matrix4().makeTranslation(0, 0.84, 0.19), sway: 0.5 }); }
+  if (F.hat === 'cap') { p.cyl(0, 0.82, 0, 0.185, 0.2, 0.12, hc, 9); p.box(0, 0.8, 0.2, 0.26, 0.03, 0.16, '#26304a', { ink: false }); }
+  if (F.hat === 'scholar') { p.cyl(0, 0.84, -0.02, 0.17, 0.15, 0.2, hc, 8); p.box(0, 0.98, -0.02, 0.44, 0.03, 0.12, hc, { ink: false }); }
   const bodyVerts = () => (p as unknown as { pos: number[] }).pos.length / 3;
   const from = bodyVerts();
   for (const s of [-1, 1]) p.geometry(new THREE.CylinderGeometry(0.05, 0.045, 0.4, 5), skin, { mat: new THREE.Matrix4().makeRotationZ(s * 0.3).setPosition(s * 0.24, 0.34, 0.06) });
   const { mesh } = p.build(new THREE.MeshBasicMaterial());
   const geo = mesh.geometry as THREE.BufferGeometry, n = geo.attributes.position!.count, arm = new Float32Array(n); for (let i = from; i < n; i++) arm[i] = 1;
   geo.setAttribute('aArm', new THREE.BufferAttribute(arm, 1));
-  const spots: [number, number, number, number][] = [], r = makeRng(77);
-  for (const [x0, x1] of [[-52, -31], [-28, -9], [-6, 13], [16, 35], [38, 54]] as const) for (let row = 0; row < 3; row++) for (let x = x0 + 0.6; x < x1 - 0.4; x += 0.72) if (r() < 0.52) spots.push([x + (r() - 0.5) * 0.2, 0.42 * (row + 1), -42.05 - row * 1.05, 0]);
-  for (let row = 0; row < 6; row++) for (let x = -46; x < 46; x += 0.8) if (r() < 0.4) spots.push([x, 0.45 * (row + 1), 42.7 + row * 1.1, Math.PI]);
-  const cheer = { value: 0 };
+  const spots = F.seats, r = makeRng(78), cheer = { value: 0 };
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...light, uCheer: cheer },
     vertexShader: /* glsl */ `
-attribute vec4 aColor; attribute float aArm; attribute vec4 aTint; uniform float uTime, uCheer; varying vec3 vN, vC, vV;
+attribute vec4 aColor; attribute float aArm; attribute vec4 aTint; uniform float uTime, uCheer; varying vec3 vN, vC, vV; varying float vLamp;
 void main() {
   vec3 p = position, n = normal; float k = clamp(uCheer * 1.4 - aTint.a * .4, 0., 1.);
   float t = uTime * (5.5 + aTint.a * 3.) + aTint.a * 40.;
@@ -242,22 +260,22 @@ void main() {
   p.y += abs(sin(t)) * .20 * k + sin(uTime * 1.3 + aTint.a * 30.) * .008;
   p.x += sin(uTime * .9 + aTint.a * 50.) * .015 * p.y;
   vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.);
-  vN = mat3(instanceMatrix) * n; vC = mix(aColor.rgb, aColor.rgb * aTint.rgb, aColor.a); vV = cameraPosition - w.xyz;
+  vN = mat3(instanceMatrix) * n; vLamp = aColor.a > .4 && aColor.a < .6 ? 1. : 0.; vC = mix(aColor.rgb, aColor.rgb * aTint.rgb, step(.75, aColor.a)); vV = cameraPosition - w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`,
-    fragmentShader: `${LIGHT} varying vec3 vN, vC, vV; void main() { gl_FragColor = vec4(haze(toon(vC, normalize(vN), 1., .02), length(vV)), 1.); }`,
+    fragmentShader: `${LIGHT} varying vec3 vN, vC, vV; varying float vLamp; void main() { vec3 c = gloom(haze(toon(vC, normalize(vN), 1., .02), length(vV)), cameraPosition - vV); gl_FragColor = vec4(mix(c, vC * 1.1, vLamp), 1.); }`,
   });
   const im = new THREE.InstancedMesh(geo, mat, spots.length), M = new THREE.Matrix4(), tint = new Float32Array(spots.length * 4);
   spots.forEach(([x, y, z, ry], i) => {
     M.makeRotationY(ry + (r() - 0.5) * 0.5).setPosition(x, y, z); im.setMatrixAt(i, M);
-    const c = CROWD_SHIRTS[Math.floor(r() * CROWD_SHIRTS.length)]!; tint.set([c[0], c[1], c[2], r()], i * 4);
+    const c = F.shirts[Math.floor(r() * F.shirts.length)]!; tint.set([c[0], c[1], c[2], r()], i * 4);
   });
   geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4));
   im.frustumCulled = false; im.name = 'crowd';
   return { mesh: im, cheer };
 }
 
-function catchNet(): THREE.Group {
+export function catchNet(): THREE.Group {
   const g = new THREE.Group(), tex = canvasTexture(64, 64, (c) => { c.strokeStyle = 'rgb(255 248 232 / .95)'; c.lineWidth = 3.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(64, 64); c.moveTo(64, 0); c.lineTo(0, 64); c.stroke(); }, { repeat: true, aniso: 4, premul: true });
   for (const s of [1, -1]) {
     const q = new THREE.PlaneGeometry(44, BOARD.netH - 0.9), uv = q.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 44 / 0.62, uv.getY(i) * 6.1 / 0.62);
@@ -271,21 +289,36 @@ export interface Stadium {
   group: THREE.Group;
   cheer: { value: number };
   triangles: number;
-  update(t: number): void;
+  update(t: number, dt: number): void;
 }
 
-export function makeStadium(): Stadium {
+/** Cột thép căng lưới chắn bóng sau khung thành; s là +1 đầu phải, -1 đầu trái. */
+export function netPosts(p: Props, s: 1 | -1, c: string = C.steel): void { for (let z = -22; z <= 22; z += 11) p.cyl(s * (BOARD.x + 0.3), 0, z, 0.09, 0.07, BOARD.netH + 0.2, c, 6); p.box(s * (BOARD.x + 0.3), BOARD.netH, 0, 0.1, 0.1, 44, c, { ink: false }); }
+
+/** Gộp cảnh vật thành từng khối lớn, mỗi khối một lần vẽ, kèm một bản chỉ để in bóng. `far` là khối ở xa, khỏi in bóng. */
+export function place(group: THREE.Group, builds: readonly ((p: Props) => void)[], ink: number, o: { wind?: number; far?: boolean; /** Vật liệu riêng, khi sân cần tự chỉnh gió hay ánh sáng. */ mat?: THREE.Material } = {}): number {
+  const mat = o.mat ?? propMaterial({ wind: o.wind ?? 1, ...(o.far ? { shadow: false } : {}) }), shade = casterMaterial(); let n = 0;
+  for (const build of builds) {
+    const p = new Props(); build(p); const b = p.build(mat, ink); n += b.triangles; b.mesh.geometry.computeBoundingSphere(); b.ink.geometry.computeBoundingSphere(); group.add(b.mesh, b.ink);
+    if (!o.far) { const c = new THREE.Mesh(b.mesh.geometry, shade); c.matrixAutoUpdate = false; c.layers.set(STATIC_LAYER); group.add(c); }
+  } return n;
+}
+/** Bảng quảng cáo, lưới chắn sau khung thành và khán giả: sân nào cũng có. */
+export function dressing(group: THREE.Group, ads: readonly Ad[], fans: Fans, led = false): { cheer: { value: number }; triangles: number } {
+  const bd = boards(ads, led), bc = new THREE.Mesh(bd.geometry, casterMaterial()), cr = crowd(fans); bc.layers.set(STATIC_LAYER); group.add(bd, bc, catchNet(), cr.mesh); return { cheer: cr.cheer, triangles: (cr.mesh.geometry.attributes.position!.count / 3) * cr.mesh.count };
+}
+
+export function makeStadium(ink: number): Stadium {
   const group = new THREE.Group(); let triangles = 0;
   const mat = propMaterial({ wind: 1 }), shade = casterMaterial();
   for (const build of [farSide, rightEnd, leftEnd, nearSide]) {
     const p = new Props(); build(p);
-    if (build === rightEnd || build === leftEnd) { const s = build === rightEnd ? 1 : -1; for (let z = -22; z <= 22; z += 11) p.cyl(s * (BOARD.x + 0.3), 0, z, 0.09, 0.07, BOARD.netH + 0.2, C.steel, 6); p.box(s * (BOARD.x + 0.3), BOARD.netH, 0, 0.1, 0.1, 44, C.steel, { ink: false }); }
-    const b = p.build(mat); triangles += b.triangles;
+    if (build === rightEnd || build === leftEnd) netPosts(p, build === rightEnd ? 1 : -1);
+    const b = p.build(mat, ink); triangles += b.triangles;
     b.mesh.geometry.computeBoundingSphere(); b.ink.geometry.computeBoundingSphere();
     const c = new THREE.Mesh(b.mesh.geometry, shade); c.matrixAutoUpdate = false; c.layers.set(STATIC_LAYER);
     group.add(b.mesh, b.ink, c);
   }
-  const bd = boards(), bc = new THREE.Mesh(bd.geometry, shade); bc.layers.set(STATIC_LAYER); group.add(bd, bc, catchNet());
 
   const bp = boatGeometry().build(propMaterial({ shadow: false })), spots: [number, number, number, number][] = [
     [-44, -66, 0.3, 1.1], [-20, -88, 2.9, 1.25], [8, -62, -0.25, 1.05], [30, -96, 0.5, 1.3], [52, -72, 3.4, 1.15], [-66, -104, -0.4, 1.4], [84, -128, 0.2, 1.6], [2, -140, 3.0, 1.6],
@@ -293,8 +326,7 @@ export function makeStadium(): Stadium {
   const boats = new THREE.InstancedMesh(bp.mesh.geometry, bp.mesh.material, spots.length); boats.frustumCulled = false; group.add(boats);
   triangles += bp.triangles * spots.length;
   const e = new THREE.Euler(), q = new THREE.Quaternion(), M = new THREE.Matrix4(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-  const cr = crowd(); group.add(cr.mesh); triangles += (cr.mesh.geometry.attributes.position!.count / 3) * cr.mesh.count;
-  void mix;
+  const cr = dressing(group, ADS, { seats: homeSeats(), shirts: HOME_SHIRTS }); triangles += cr.triangles;
   return {
     group, cheer: cr.cheer, triangles,
     update(t) {

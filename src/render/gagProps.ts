@@ -9,14 +9,14 @@ import { casterMaterial, light, propMaterial } from './toon.ts';
 type G = THREE.BufferGeometry;
 type V3 = [number, number, number];
 /** Một mẩu hình: hình học, màu, vị trí, xoay, co giãn. */
-function bit(g: G, color: string, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], s: V3 = [1, 1, 1]): G {
+export function bit(g: G, color: string, p: V3 = [0, 0, 0], r: V3 = [0, 0, 0], s: V3 = [1, 1, 1]): G {
   const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k);
   q.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)));
   const n = q.attributes.position!.count, a = new Float32Array(n * 4), c = hex(color); for (let i = 0; i < n; i++) a.set([c[0], c[1], c[2], 0], i * 4); q.setAttribute('aColor', new THREE.BufferAttribute(a, 4)); return q;
 }
 const box = (x: number, y: number, z: number): G => new THREE.BoxGeometry(x, y, z);
-const ball = (r: number, w = 12, h = 8): G => new THREE.SphereGeometry(r, w, h);
-const rod = (r0: number, r1: number, h: number, n = 14): G => new THREE.CylinderGeometry(r0, r1, h, n);
+export const ball = (r: number, w = 12, h = 8): G => new THREE.SphereGeometry(r, w, h);
+export const rod = (r0: number, r1: number, h: number, n = 14): G => new THREE.CylinderGeometry(r0, r1, h, n);
 
 const ink = (px = 2.6): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide, uniforms: { uRes: light.uRes },
@@ -24,7 +24,7 @@ const ink = (px = 2.6): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   fragmentShader: `void main() { gl_FragColor = vec4(.13, .09, .17, 1.); }`,
 });
 let mat: THREE.ShaderMaterial | null = null, line: THREE.ShaderMaterial | null = null, cast: THREE.ShaderMaterial | null = null;
-function solid(bits: G[]): THREE.Group {
+export function solid(bits: G[]): THREE.Group {
   mat ??= propMaterial({ edge: 0.02 }); line ??= ink(); cast ??= casterMaterial(); const g = mergeGeometries(bits)!, o = new THREE.Group(), c = new THREE.Mesh(g, cast); c.layers.set(1); o.add(new THREE.Mesh(g, mat), new THREE.Mesh(g, line), c); return o;
 }
 

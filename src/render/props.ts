@@ -22,12 +22,12 @@ export class Props {
     const base: RGB = typeof c === 'string' ? hex(c) : c, top: RGB = o.top ? (typeof o.top === 'string' ? hex(o.top) : o.top) : base;
     const src = g.index ? g.toNonIndexed() : g;
     if (!o.smooth) src.computeVertexNormals();
-    const M = o.mat ? this.m.clone().multiply(o.mat) : this.m, N = new THREE.Matrix3().getNormalMatrix(M);
+    const M = o.mat ? this.m.clone().multiply(o.mat) : this.m, N = new THREE.Matrix3().getNormalMatrix(M), mid = o.smooth ? o.smooth.clone().applyMatrix4(this.m) : null; // tâm tròn tính theo gốc của cụm, chưa kể phần dời riêng của mảnh này
     const p = src.attributes.position!, n = src.attributes.normal!, v = new THREE.Vector3(), q = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       const local = v.y; v.applyMatrix4(M);
-      if (o.smooth) q.copy(v).sub(o.smooth.clone().applyMatrix4(M)).normalize(); else q.fromBufferAttribute(n, i).applyMatrix3(N).normalize();
+      if (mid) q.copy(v).sub(mid).normalize(); else q.fromBufferAttribute(n, i).applyMatrix3(N).normalize();
       this.pos.push(v.x, v.y, v.z); this.nor.push(q.x, q.y, q.z);
       const k = q.y > 0.6 ? top : base, sh = o.shade ? o.shade(local) : 1;
       this.col.push(k[0] * sh, k[1] * sh, k[2] * sh, o.sway ?? 0);

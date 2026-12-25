@@ -12,7 +12,7 @@ import { InputHub, type KeyLayout } from './input/input.ts';
 import { CARD_PAD, GLYPH } from './match/ui.ts';
 import { CupScreen } from './cup/screen.ts';
 import { DuoScreen } from './duo/screen.ts';
-import { LADDER, RIVALS, type RivalId } from './data/squads.ts';
+import { LADDER, RIVALS, type RivalId, type TeamId } from './data/squads.ts';
 import { VOICE } from './match/voices.ts';
 import { Album } from './ui/album.ts';
 import { crest } from './ui/crest.ts';
@@ -63,10 +63,12 @@ async function boot(): Promise<void> {
   // Đá nhanh thì tự chọn đối thủ; trong giải thì đối thủ và đội hình do vòng đấu quyết định
   let foe = (store.get('foe') as RivalId | null) ?? 'gaxep', inCup = false; if (!LADDER.includes(foe)) foe = 'gaxep';
   const foes = $('foes'), drawFoes = () => { foes.textContent = ''; for (const id of LADDER) { const b = document.createElement('button'); b.type = 'button'; b.className = id === foe ? 'on' : ''; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(id === foe)); b.innerHTML = `${crest(id, 26)}<b>${RIVALS[id].name}</b>`; b.addEventListener('click', () => { foe = id; store.set('foe', id); drawFoes(); }); foes.append(b); } $('setupT').textContent = `Gặp ${RIVALS[foe].name}`; $('foeA').textContent = VOICE[foe].about; }; drawFoes();
+  // Đá ở sân nào: giải thì đá ở sân đối thủ, đá nhanh thì tự chọn. Địa chỉ có `?venue=` thì theo đó, để thử từng sân
+  let away = store.get('ground') !== 'home'; const forced = new URLSearchParams(location.search).get('venue') as TeamId | null, ground = (): TeamId => forced ?? (inCup ? cup.rival : away ? foe : 'bengio');
   let busy = false;
   const enter = async () => {
     if (busy) return; busy = true; const go = inCup ? $<HTMLButtonElement>('cupGo') : kick, was = inCup ? 'VÀO TRẬN' : 'RA SÂN'; go.disabled = kick.disabled = true; game.sound.unlock();
-    await game.startMatch(inCup ? { level: cup.cup.level, half: half || 150, stops, rival: cup.rival, ...cup.squads, golden: true } : { level, half: half || 150, pens: half === 0, stops, rival: foe }, (k) => { go.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; });
+    await game.startMatch(inCup ? { level: cup.cup.level, half: half || 150, stops, rival: cup.rival, venue: ground(), ...cup.squads, golden: true } : { level, half: half || 150, pens: half === 0, stops, rival: foe, venue: ground() }, (k) => { go.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; });
     busy = false; go.disabled = kick.disabled = false; go.textContent = was; $('setup').classList.add('hide'); $('rest').classList.add('hide'); cup.close(); leaveTitle();
   };
   const cup = new CupScreen({ read: () => store.get('cup'), write: (s) => store.set('cup', s), snap: (t, i) => game.snap(t, i), act: (id, say) => { game.sound.unlock(); game.act(id, say); }, sound: (w) => { game.sound.unlock(); if (w === 'ok') game.sound.sting(true); else if (w === 'no') game.sound.pop(0); else game.sound.card(); }, play: () => { inCup = true; void enter(); }, home: () => undefined, stage: (on) => { game.rig.lean = on ? 2.05 : 1.35; } }, level);

@@ -10,6 +10,7 @@ import { quickDuel, startDuel, stepDuel } from './duel.ts';
 import { focus, human, strikeNow, sync } from './human.ts';
 import { scold } from './foul.ts';
 import { closePen, startPens, stepPens } from './pens.ts';
+import { felt, nudge, settlePrank, stepPrank, sway } from './prank.ts';
 import { canShoot, gkOf, startLive, startShot, stepShot } from './shots.ts';
 import { stepTackles, stepWind } from './skill.ts';
 import { CHEER, cheer, dirOf, drop, foe, goalDist, isGk, pace, post, solo, startGag, type FormId, type Man, type Match, type Phase, type Seat, type Side } from './state.ts';
@@ -25,7 +26,7 @@ export function kickoff(m: Match, side: Side): void {
     const s = dirOf(p.side), q = post(m, p), u = Math.min(q.u * 0.86 - 4, -1.5); p.x = s * u; p.z = s * q.w * 0.9; if (hypot(p.x, p.z) < 9.4 && p.side !== side) p.x = -s * -9.6;
     p.heading = s > 0 ? Math.PI / 2 : -Math.PI / 2; p.speed = 0; p.gag = null; p.act = 'move'; p.kick = null; p.trick = null; p.tackle = null; p.wind = p.runT = 0; p.lockout = 0; p.held = 0; p.aiX = p.x; p.aiZ = p.z; p.aiIdle = true;
   }
-  const s = dirOf(side), t = m.men[side * 11 + 10]!, a = m.men[side === 0 ? 0 : 19]!; t.x = -s * 0.5; t.z = 0; a.x = -s * 3.4; a.z = 4.4;
+  settlePrank(m); const s = dirOf(side), t = m.men[side * 11 + 10]!, a = m.men[side === 0 ? 0 : 19]!; t.x = -s * 0.5; t.z = 0; a.x = -s * 3.4; a.z = 4.4;
   Object.assign(m.ball, makeBall(0, 0)); m.ball.owner = -1; m.ballDir = t.heading; m.restart = { kind: 'kickoff', side, x: 0, z: 0, taker: t.id, t: 0 };
   m.phase = 'kickoff'; m.phaseT = 0; m.passTo = -1; m.wantShot = 0; drop(m); m.gkHold = 0; m.lastSide = side; m.lastBy = t.id; m.duel = null; m.shot = null; if (m.dog.on && m.dog.has) m.dog.has = false;
   for (const P of m.pads) if (P) { P.active = P.side === side ? t.id : P.side * 11 + (P.side === 0 ? 0 : 8); P.skip = false; } m.ev.push({ type: 'kickoff', side });
@@ -36,7 +37,7 @@ const at = (m: Match, p: Phase): boolean => m.phase === p;
 /** Tiến trận đúng một bước. Đá với máy thì đưa một bộ nút; đá hai người thì đưa hai bộ, theo thứ tự hai đội. */
 export function stepMatch(m: Match, input: Input | readonly [Input, Input], dt: number): void {
   const two = (Array.isArray(input) ? input : [input, input]) as readonly [Input, Input]; m.t += dt; m.phaseT += dt;
-  for (const p of m.men) tick(m, p, dt);
+  for (const p of m.men) tick(m, p, dt); stepPrank(m, dt);
   switch (m.phase) {
     case 'intro': case 'half': case 'full': break;
     case 'kickoff': if (m.phaseT > 1.25) { const t = m.men[m.restart!.taker]!; take(m, t); t.immune = 2.2; m.phase = 'play'; m.restart = null; m.cool = 2.6; m.ev.push({ type: 'whistle', why: 'start' }); } break;
@@ -69,10 +70,10 @@ function whistle(m: Match): void {
   if (m.half === 1) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'half' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.35); }
   else if (m.golden && m.tally[0] === m.tally[1]) { m.phase = 'half'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: m.half === 3 ? 'pens' : 'extra' }); for (const p of m.men) p.stam = Math.min(1, p.stam + 0.25); }
   else { m.phase = 'full'; m.phaseT = 0; m.ev.push({ type: 'whistle', why: 'full' }); }
-  m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false;
+  m.ball.owner = -1; m.ball.vx = m.ball.vz = m.ball.vy = 0; m.dog.on = false; settlePrank(m);
 }
 /** Vào chặng kế tiếp: hiệp hai; hiệp phụ khi trận bắt buộc phân thắng bại mà đang hòa; đá phụ xong vẫn hòa thì luân lưu. */
-export function secondHalf(m: Match): void { if (m.half === 3) { startPens(m); return; } const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { cheer(m, 0, 30); cheer(m, 1, m.human === 2 ? 30 : 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
+export function secondHalf(m: Match): void { if (m.half === 3) { startPens(m); return; } const more = m.half > 1; m.half = more ? 3 : 2; m.clock = 0; settlePrank(m, true); m.formAt = 0; m.stops = 0; m.stopAt = -9; if (more) { cheer(m, 0, 30); cheer(m, 1, m.human === 2 ? 30 : 20); } kickoff(m, more ? (m.rng() < 0.5 ? 0 : 1) : 1); }
 
 function take(m: Match, p: Man): void {
   m.ball.owner = p.id; m.ball.live = true; m.ball.inNet = false; m.ballDir = atan2(m.ball.x - p.x, m.ball.z - p.z); m.lastSide = p.side; m.lastBy = p.id; m.passTo = -1; m.freeT = 0; p.held = 0; p.lockout = 0; p.trapT = 0;
@@ -89,11 +90,11 @@ function play(m: Match, two: readonly [Input, Input], dt: number): void {
     // Máy sút vào khung thành của người chơi: tùy lựa chọn dừng hình mà cho bắt bằng thẻ hay để thủ môn tự lo
     if (!m.pads[p.side] && m.pads[foe(p.side)] && (m.stopMode === 'off' || (m.stopMode === 'few' && goalDist(p) > 17))) aiShot(m, p); else startShot(m, p); return;
   } }
-  crowd(m, dt, led); stepTackles(m);
+  crowd(m, dt, led); sway(m, dt); stepTackles(m);
   if (m.phase !== 'play') return;
   if (m.dog.has) { b.owner = -1; }
   else if (b.owner >= 0) dribble(m, m.men[b.owner]!, dt);
-  else { stepFreeBall(b, dt, m.events); goals(m); if (m.phase !== 'play') return; control(m); if (at(m, 'shot')) return; }
+  else { nudge(m, dt); stepFreeBall(b, dt, m.events); goals(m); if (m.phase !== 'play') return; control(m); if (at(m, 'shot')) return; }
   if (outside(m)) return;
   contact(m);
 }
@@ -125,7 +126,7 @@ function crowd(m: Match, dt: number, skip: number[]): void {
     if (p.act === 'kick') { const done = p.kick!.done; stepKick(m, p, IDLE, dt); if (!done && p.kick?.done) launched(m, p); continue; }
     p.aiLag -= dt; const has = b.owner === p.id, P = m.pads[p.side], hot = m.plan.chase[p.side] === p.id || m.plan.press[p.side] === p.id || (P !== null && ((P.rush && isGk(p)) || (P.call && m.plan.cover[p.side] === p.id)));
     if (has && isGk(p)) { m.gkHold -= dt; p.aiX = p.x; p.aiZ = p.z; p.heading = wrap(p.heading + clamp(wrap((p.side === 0 ? Math.PI / 2 : -Math.PI / 2) - p.heading), -5 * dt, 5 * dt)); movePlayer(p, 0, 0, 0, false, true, dt); if (m.gkHold <= 0 && m.phase === 'play') distribute(m, p); continue; }
-    if (p.aiLag <= 0 || hot) { if (p.aiLag <= 0) p.aiLag = 0.16 + m.rng() * 0.1; else if (has) { run(m, p, dt); continue; } if (has) carry(m, p); else think(m, p); if (p.act !== 'move') continue; }
+    if (p.aiLag <= 0 || hot) { if (p.aiLag <= 0) p.aiLag = (0.16 + m.rng() * 0.1) * (1 + 1.5 * felt(m, 'blackout')); else if (has) { run(m, p, dt); continue; } if (has) carry(m, p); else think(m, p); if (p.act !== 'move') continue; }
     run(m, p, dt, hot ? 0.25 : 0.7);
   }
   separate(m.men, b.owner >= 0 ? b.owner : solo(m)?.active ?? -1);

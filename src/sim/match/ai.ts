@@ -4,6 +4,7 @@ import { atan2, clamp, cos, exp, hypot, lerp, sin, wrap } from '../math.ts';
 import { movePlayer } from '../player.ts';
 import type { KickType, SimEvent } from '../types.ts';
 import type { MoveId } from '../../data/squads.ts';
+import { dodge, felt } from './prank.ts';
 import { doTrick, maybeWind } from './skill.ts';
 import { cheer, dirOf, foe, goalDist, isGk, pace, post, type Level, type Man, type Match, type Side } from './state.ts';
 
@@ -85,7 +86,7 @@ export function kick(p: Man, type: KickType, x: number, y: number, z: number, sp
 }
 
 export function doPass(m: Match, p: Man, o: PassOpt, move: MoveId | null = null): void {
-  const l = levelOf(m, p.side), bad = move ? 0 : ((100 - p.cap.pas * (0.75 + 0.25 * p.stam)) / 100) * l.err * o.d * 0.13, g = () => (m.rng() + m.rng() - 1) * bad;
+  const l = levelOf(m, p.side), bad = move ? 0 : ((100 - p.cap.pas * (0.75 + 0.25 * p.stam)) / 100) * l.err * o.d * 0.13 * (1 + 1.1 * felt(m, 'blackout')), g = () => (m.rng() + m.rng() - 1) * bad;
   kick(p, o.lob ? 'lob' : 'pass', o.x + g(), 0.135, o.z + g(), o.v, 0.5);
   m.passTo = o.to.id; m.stats[p.side].pass++; m.ev.push({ type: 'pass', from: p.id, to: o.to.id, lob: o.lob, move });
 }
@@ -233,7 +234,7 @@ export function think(m: Match, p: Man): void {
 /** Chạy tới đích đã đặt; tới nơi thì đứng nhìn bóng. */
 export function run(m: Match, p: Man, dt: number, near = 0.7): void {
   const dx = p.aiX - p.x, dz = p.aiZ - p.z, d = hypot(dx, dz), has = m.ball.owner === p.id;
-  if (p.aiIdle ? d > near + 1.2 : d > near) { p.aiIdle = false; const fast = p.aiFast && p.stam > 0.05; movePlayer(p, dx / d, dz / d, clamp(d / 4.5, 0.3, 0.95), fast, has, dt, pace(p)); return; }
+  if (p.aiIdle ? d > near + 1.2 : d > near) { p.aiIdle = false; const fast = p.aiFast && p.stam > 0.05, w = dodge(m, p, dx / d, dz / d); movePlayer(p, dx / d - (w * dz) / d, dz / d + (w * dx) / d, clamp(d / 4.5, 0.3, 0.95), fast, has, dt, pace(p)); return; }
   p.aiIdle = true; const f = wrap(atan2(m.ball.x - p.x, m.ball.z - p.z) - p.heading);
   movePlayer(p, 0, 0, 0, false, false, dt); if (p.speed < SPEED.walk && Math.abs(f) > 0.12) p.heading = wrap(p.heading + clamp(f, -4.5 * dt, 4.5 * dt));
 }

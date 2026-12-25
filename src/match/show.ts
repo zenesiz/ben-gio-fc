@@ -3,6 +3,7 @@ import type { Sound } from '../audio/audio.ts';
 import type { GagView, PoseId } from '../character/gags.ts';
 import type { Expr } from '../character/face.ts';
 import { ATK, CATCH, CMD_NAME, DEF, GUESS, KEEP, MIRROR, MOVES, PERSONA, RIVALS, SHOTS, SPOT, type Cmd, type GuessCmd, type MoveId, type RingCmd, type RivalId, type SpotCmd, type Squad } from '../data/squads.ts';
+import type { VenueId } from '../render/mood.ts';
 import type { CameraRig, Shot } from '../render/cameraRig.ts';
 import type { Emotes } from '../render/emotes.ts';
 import type { Fx } from '../render/fx.ts';
@@ -40,7 +41,7 @@ export interface Stagehand {
 }
 /** Lời bình trên bảng kết quả. `champion` thì diễn thêm màn nâng cúp trước khi hiện bảng. */
 export interface Wrap { title: string; go: string; back?: string; notes: [string, string][]; champion?: boolean }
-export interface Bill { level: Level; half: number; seed: number; stops: StopMode; rival: RivalId; home?: Squad; away?: Squad; golden?: boolean; /** Vào luân lưu luôn, không đá trận. */ pens?: boolean; /** Đá hai người: máy này cầm đội nào, và nơi nhận lệnh để gửi sang máy kia. */ duo?: Duo }
+export interface Bill { level: Level; half: number; seed: number; stops: StopMode; rival: RivalId; /** Đá ở sân nào; bỏ trống là sân nhà. */ venue?: VenueId; home?: Squad; away?: Squad; golden?: boolean; /** Vào luân lưu luôn, không đá trận. */ pens?: boolean; /** Đá hai người: máy này cầm đội nào, và nơi nhận lệnh để gửi sang máy kia. */ duo?: Duo }
 /** Đầu dây sang máy kia, nhìn từ phía đạo diễn. */
 export interface Duo { side: Side; give: (o: Partial<Order>) => void; /** Gửi câu khịa: lệnh nói tới và số thứ tự câu. */ tease: (cmd: Real, n: number) => void }
 type Real = Exclude<Cmd, 'move'>;
@@ -76,7 +77,7 @@ export class MatchShow {
 
   begin(o: Bill): Match {
     this.duo = o.duo ?? null; this.me = o.duo?.side ?? 0; this.hold2 = null; this.due = null; this.echo = { pick: -1, tap: -1 }; this.dice = o.duo ? makeRng(o.seed ^ 0x2c1b) : Math.random; this.ui.wait(null);
-    const m = (this.m = makeMatch(o.seed, { level: o.level, halfLen: o.half, human: o.duo ? 2 : 0, stops: o.stops, away: o.away ?? RIVALS[o.rival], ...(o.home ? { home: o.home } : {}), ...(o.golden ? { golden: true } : {}) })); this.acts = []; this.rival = o.rival; this.voice = VOICE[o.rival]; this.part = null; this.label = ''; this.tape.clear(); this.reel = null; this.aired = this.curtain = false; this.ui.reel(null); this.ui.team(m.squads[this.me], m.squads[foe(this.me)], this.me); this.gagOf = m.men.map(() => null); this.stage = ''; this.ended = false; this.wiped = false; this.st.emotes.clear(); this.st.props.clear(); this.ui.open(true);
+    const m = (this.m = makeMatch(o.seed, { level: o.level, halfLen: o.half, human: o.duo ? 2 : 0, stops: o.stops, venue: o.venue ?? 'bengio', away: o.away ?? RIVALS[o.rival], ...(o.home ? { home: o.home } : {}), ...(o.golden ? { golden: true } : {}) })); this.acts = []; this.rival = o.rival; this.voice = VOICE[o.rival]; this.part = null; this.label = ''; this.tape.clear(); this.reel = null; this.aired = this.curtain = false; this.ui.reel(null); this.ui.team(m.squads[this.me], m.squads[foe(this.me)], this.me); this.gagOf = m.men.map(() => null); this.stage = ''; this.ended = false; this.wiped = false; this.st.emotes.clear(); this.st.props.clear(); this.ui.open(true);
     const list = this.one(this.voice.open); this.scene(list, () => { if (o.pens) { this.st.sound.whistle(1); startPens(m); this.loa(LOA.pens); return; } this.st.sound.whistle(1); kickoff(m, o.duo ? ((o.seed & 1) as Side) : 0); this.st.rig.cut('play'); this.ui.loa(pick(LOA.start)); this.st.sound.loa(); }); this.st.rig.cut('talk'); return m;
   }
   stop(): void { this.reel = null; this.ui.reel(null); this.st.rig.crown = 0; this.ui.pens(null, null, 0); this.ui.open(false); this.acts = []; this.talk = null; this.st.emotes.clear(); this.st.props.clear(); this.st.hud.hint(''); }

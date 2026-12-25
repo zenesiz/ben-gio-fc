@@ -18,6 +18,7 @@ export function digest(m: Match): number {
   add(m.rng.s); add(m.clock); add(m.half); add(PHASES.indexOf(m.phase)); add(m.phaseT); add(m.tally[0] * 100 + m.tally[1]); add(m.spirit[0]); add(m.spirit[1]); add(m.cool); add(m.push[0] * 9 + m.push[1]);
   const b = m.ball; add(b.owner); for (const v of [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.sx, b.sy, b.sz]) add(v);
   for (const p of m.men) { add(p.x); add(p.z); add(p.heading); add(p.speed); add(p.phase); add(p.stam); add(p.aiX); add(p.aiZ); add(p.aiLag); add(p.gag ? p.gag.t : -1); }
+  const q = m.prank; if (q) { add(q.on ? q.t : -1); add(q.due); add(q.x); add(q.z); add(q.k); add(q.hits); }
   for (const p of m.men) add(p.book); const R = m.restart; if (R) { add(R.t); add(R.taker); add(R.x); add(R.z); add(R.foul ? R.foul.by * 100 + R.foul.on : -1); }
   const X = m.pens; if (X) { add(X.t); add(X.by); add(X.score[0] * 100 + X.score[1]); add(X.marks[0].length * 100 + X.marks[1].length); } for (const P of m.pads) if (P) { add(P.active); add(P.hold.t); add(P.heat); } return h >>> 0;
 }

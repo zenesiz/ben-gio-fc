@@ -25,7 +25,16 @@ export const light = {
   uFixedMat: { value: new THREE.Matrix4() },
   uRes: { value: new THREE.Vector2(1, 1) },
   uTime: { value: 0 },
+  /** Điện của sân: 1 là đủ sáng, 0 là cúp điện. Mọi thứ tự phát sáng đều nhân với số này. */
+  uPower: { value: 1 },
+  /** Cúp điện: x, z của vũng sáng đi theo bóng, độ sáng vũng ấy, và trời tối tới đâu (0 là không tối). */
+  uGloom: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
+
+/** Tối đi cả cảnh, chừa một vũng sáng quanh quả bóng. Gọi ở bước cuối của mọi shader có nhận sáng. */
+export const GLOOM = /* glsl */ `
+uniform vec4 uGloom;
+vec3 gloom(vec3 c, vec3 w) { if (uGloom.w < .004) return c; float s = (1. - smoothstep(4.4, 9.5, distance(w.xz, uGloom.xy))) * uGloom.z; return c * mix(vec3(1.), mix(vec3(.31, .33, .5), vec3(1.05, 1., .86), s), uGloom.w); }`;
 
 export const SHADOW = /* glsl */ `
 uniform highp sampler2DShadow uShadowMap, uFixedMap;
@@ -66,6 +75,7 @@ vec3 toon(vec3 base, vec3 n, float sun, float edge) {
   return mix(dark, lit, l);
 }
 vec3 haze(vec3 c, float dist) { return mix(c, uFog, clamp((dist - uFogRange.x) / (uFogRange.y - uFogRange.x), 0., 1.) * .85); }
+${GLOOM}
 `;
 
 export interface SkinUniforms {
@@ -120,6 +130,7 @@ void main() {
   float rim = smoothstep(.62, .72, f) * smoothstep(.05, .35, dot(n, uRimDir));
   c = mix(c, base * .55 + uRim * .5, rim * .62);
   c = haze(c, length(vV));
+  c = gloom(c, cameraPosition - vV);
   gl_FragColor = vec4(mix(c, vec3(1.), uFlash), 1.);
 }`,
   });
@@ -170,10 +181,10 @@ export function casterMaterial(u?: SkinUniforms): THREE.ShaderMaterial {
 }
 
 /** Đồ vật tĩnh: màu theo đỉnh, có thể đung đưa theo gió bằng kênh alpha. */
-export function propMaterial(o: { shadow?: boolean; edge?: number; wind?: number; map?: THREE.Texture; side?: THREE.Side } = {}): THREE.ShaderMaterial {
+export function propMaterial(o: { shadow?: boolean; edge?: number; wind?: number; map?: THREE.Texture; side?: THREE.Side; /** Tự phát sáng, 0..1. */ glow?: number; /** Ảnh trôi ngang bao nhiêu vòng mỗi giây. */ scroll?: number; /** Bảng đèn: ảnh gồm bấy nhiêu hàng, cứ bảy giây lật sang hàng kế. */ rows?: number } = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...light, uEdge: { value: o.edge ?? 0.05 }, uWind: { value: o.wind ?? 0 }, uMap: { value: o.map ?? null } },
-    defines: { ...(o.shadow === false ? {} : { SHADOWED: 1 }), ...(o.map ? { MAPPED: 1 } : {}) },
+    uniforms: { ...light, uEdge: { value: o.edge ?? 0.05 }, uWind: { value: o.wind ?? 0 }, uMap: { value: o.map ?? null }, uGlow: { value: o.glow ?? 0 }, uScroll: { value: o.scroll ?? 0 }, uRows: { value: o.rows ?? 0 } },
+    defines: { ...(o.shadow === false ? {} : { SHADOWED: 1 }), ...(o.map ? { MAPPED: 1 } : {}), ...(o.glow ? { GLOWING: 1 } : {}) },
     side: o.side ?? THREE.FrontSide,
     vertexShader: /* glsl */ `
 attribute vec4 aColor;
@@ -204,19 +215,25 @@ ${LIGHT}
 #ifdef SHADOWED
 ${SHADOW}
 #endif
-uniform float uEdge; uniform sampler2D uMap;
+uniform float uEdge, uGlow, uScroll, uRows, uTime, uPower; uniform sampler2D uMap;
 varying vec3 vN, vC, vV; varying vec2 vUv;
 void main() {
   vec3 base = vC;
 #ifdef MAPPED
-  vec4 t = texture2D(uMap, vUv); base *= t.rgb; if (t.a < .5) discard;
+  float T = uTime / 7., fl = uRows > .5 ? (floor(T) + smoothstep(.0, .07, fract(T))) / uRows : 0.;
+  vec4 t = texture2D(uMap, vec2(vUv.x + uTime * uScroll, vUv.y + fl)); base *= t.rgb; if (t.a < .5) discard;
 #endif
   vec3 n = normalize(gl_FrontFacing ? vN : -vN);
   float sun = 1.;
 #ifdef SHADOWED
   sun = sunlit();
 #endif
-  gl_FragColor = vec4(haze(toon(base, n, sun, uEdge), length(vV)), 1.);
+  vec3 c = toon(base, n, sun, uEdge);
+  c = gloom(haze(c, length(vV)), cameraPosition - vV);
+#ifdef GLOWING
+  c = mix(c, base * 1.12, uGlow * uPower);
+#endif
+  gl_FragColor = vec4(c, 1.);
 }`,
   });
 }

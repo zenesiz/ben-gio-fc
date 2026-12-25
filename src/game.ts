@@ -13,10 +13,10 @@ import { BallView } from './render/ballView.ts';
 import { CameraRig } from './render/cameraRig.ts';
 import { AimMark, Fx, PlayerRing } from './render/fx.ts';
 import { GoalView } from './render/goal.ts';
-import { makePitch } from './render/pitch.ts';
 import { Shadows } from './render/shadow.ts';
-import { makeSea, makeSky, type Sky } from './render/sky.ts';
-import { makeStadium, STATIC_LAYER, type Stadium } from './render/stadium.ts';
+import { shine, type VenueId } from './render/mood.ts';
+import { STATIC_LAYER } from './render/stadium.ts';
+import { makeVenue, type Venue } from './render/venue.ts';
 import { noiseTexture } from './render/textures.ts';
 import { light } from './render/toon.ts';
 import { Training } from './render/training.ts';
@@ -72,8 +72,8 @@ export class Game {
   private modern = false;
   private goals: GoalView[] = [];
   private training!: Training;
-  private stadium!: Stadium;
-  private sky!: Sky;
+  /** Sân nhà luôn giữ sẵn cho màn chính và sân tập; sân khách dựng khi cần, mỗi lúc chỉ giữ một. */
+  private noise!: THREE.Texture; private home!: Venue; private away: Venue | null = null; private venue!: Venue;
   private readonly hud: Hud;
   private readonly input: InputHub;
 
@@ -108,7 +108,7 @@ export class Game {
   private skit: Skit | null = null;
   /** Dây nối với máy kia khi đá hai người; null là đá với máy. */ net: Lockstep | null = null;
   /** Còn phải đá đuổi bao nhiêu bước sau khi nắn lại trận theo máy kia. */ chase = 0;
-  private fixed: THREE.Object3D[] = []; private turned = false;
+  private turned = false;
   private readonly studio: Studio;
   /** Chân dung của 22 người đang có mặt, theo thứ tự trên sân. */ readonly faces: (Faces | null)[] = [];
 
@@ -130,10 +130,8 @@ export class Game {
   /** Dựng cảnh theo từng phần để màn chờ không bị đứng hình. */
   async build(step: (label: string) => void): Promise<void> {
     const rest = () => new Promise<void>((r) => setTimeout(r, 0));
-    const noise = noiseTexture(); step('Trải cỏ'); await rest();
-    const pitch = makePitch(noise), sea = makeSea(noise); this.scene.add(pitch, sea); step('Vẽ mây'); await rest();
-    this.sky = makeSky(noise); this.scene.add(this.sky.group); step('Dựng bến cảng'); await rest();
-    this.stadium = makeStadium(); this.scene.add(this.stadium.group); this.fixed = [pitch, sea, this.sky.group, this.stadium.group]; step('Căng lưới'); await rest();
+    this.noise = noiseTexture(); step('Trải cỏ'); await rest();
+    this.home = this.venue = await makeVenue('bengio', this.noise, (k) => step(k < 0.4 ? 'Vẽ mây' : k < 0.8 ? 'Dựng bến cảng' : 'Căng lưới')); this.scene.add(this.home.group); await rest();
     this.goals = [new GoalView(1), new GoalView(-1)]; this.scene.add(...this.goals.map((g) => g.group));
     this.training = new Training(); this.scene.add(this.training.group); step('Gọi Hải ra sân'); await rest();
     try { await this.cast.load('hai', ['hai']); this.modern = true; } catch (e) { console.warn('Chưa có mô hình mới, dùng bản cũ', e); }
@@ -146,9 +144,17 @@ export class Game {
 
   /** Xoay cả sân bãi, trời biển và nắng nửa vòng, cho người cầm đội khách cũng thấy đội mình đá về phía biển như đội nhà. */
   private turn(on: boolean): void {
-    this.rig.flip = on; if (on === this.turned) return; this.turned = on;
-    for (const o of this.fixed) { o.rotation.y = on ? Math.PI : 0; o.updateMatrix(); } for (const u of [light.uSun, light.uRimDir, light.uKey]) { u.value.x *= -1; u.value.z *= -1; }
-    light.uFixedMap.value = null; this.scene.updateMatrixWorld(true); this.shadows.bake(this.renderer, this.scene, STATIC_LAYER, 2048);
+    this.rig.flip = on; if (on === this.turned) return; this.turned = on; light.uKey.value.x *= -1; light.uKey.value.z *= -1; this.relight();
+  }
+  /** Đặt lại hướng sân, nắng, màu trời và bóng đổ của cảnh vật theo sân đang đá. */
+  private relight(): void {
+    const V = this.venue; this.home.group.visible = V === this.home; V.group.rotation.y = this.turned ? Math.PI : 0; V.group.traverse((o) => { if (!o.matrixAutoUpdate) return; o.updateMatrix(); });
+    shine(V.mood, this.turned); this.renderer.setClearColor(V.mood.clear, 1); light.uGloom.value.set(0, 0, 0, 0); light.uPower.value = 1; light.uFixedMap.value = null; this.scene.updateMatrixWorld(true); this.shadows.bake(this.renderer, this.scene, STATIC_LAYER, 2048);
+  }
+  /** Chuyển sang đá ở sân khác. Sân khách cũ được dỡ đi trước khi dựng sân mới cho nhẹ máy. */
+  async travel(id: VenueId, step?: (k: number) => void): Promise<void> {
+    if (this.venue.id === id) return; if (this.away && this.away.id !== id && id !== 'bengio') { this.scene.remove(this.away.group); this.away.dispose(); this.away = null; }
+    if (id === 'bengio') { if (this.away) this.away.group.visible = false; this.venue = this.home; } else { this.away ??= await makeVenue(id, this.noise, step); this.scene.add(this.away.group); this.away.group.visible = true; this.venue = this.away; } this.relight();
   }
 
   /** Dựng cầu thủ thứ i. Ô đã có người thì thay người mới vào đúng chỗ đó. */
@@ -202,13 +208,13 @@ export class Game {
   // ---------- trận đấu ----------
   /** Vào trận: gọi đủ 22 người (dựng dần để không khựng) rồi giao sân khấu cho đạo diễn. */
   async startMatch(o: Omit<Bill, 'seed'> & { seed?: number }, step?: (k: number) => void, net: Lockstep | null = null, go?: () => Promise<void>): Promise<void> {
-    await this.guests(o.rival, step); await go?.(); this.net = net; this.chase = 0; this.turn(o.duo?.side === 1); this.skit = null; this.props.clear(); this.props.dog.root.visible = false;
+    await this.guests(o.rival, step && ((k) => step(k * 0.8))); await this.travel(o.venue ?? 'bengio', step && ((k) => step(0.8 + k * 0.2))); await go?.(); this.net = net; this.chase = 0; this.turn(o.duo?.side === 1); this.skit = null; this.props.clear(); this.props.dog.root.visible = false;
     this.endCine(); this.sound.unlock(); this.fx.clear(); this.match = this.show.begin({ ...o, seed: o.seed ?? (Date.now() % 1e6) + 1 }); this.world = this.match; this.training.group.visible = false;
     if (this.ref) this.ref.ch.root.visible = true; for (const m of this.men) { m.ch.root.visible = true; m.ch.root.scale.setScalar(1); m.ch.u.uFlash.value = 0; m.an.mood = 'neutral'; } this.cheerFor = this.sadFor = 0; this.capture(); this.capture(); this.applyQuality();
     this.mode = 'play'; this.input.enabled = true; this.acc = 0; this.slow = 1; this.perf.reset(); this.hud.hint('');
   }
   leaveMatch(): void {
-    if (!this.match) return; for (const g of this.goals) g.veil(true); this.mark.set(null); this.show.stop(); this.net = null; this.turn(false); this.ring2.mesh.visible = false; this.match = null; if (this.ref) this.ref.ch.root.visible = false; this.world = this.drill; this.training.group.visible = true; this.fx.clear(); for (let i = 0; i < this.men.length; i++) { this.men[i]!.ch.root.visible = i === 0 || this.drill.players.length > 1; this.men[i]!.soot = 0; }
+    if (!this.match) return; for (const g of this.goals) g.veil(true); this.mark.set(null); this.show.stop(); this.net = null; this.turn(false); this.ring2.mesh.visible = false; this.match = null; void this.travel('bengio'); if (this.ref) this.ref.ch.root.visible = false; this.world = this.drill; this.training.group.visible = true; this.fx.clear(); for (let i = 0; i < this.men.length; i++) { this.men[i]!.ch.root.visible = i === 0 || this.drill.players.length > 1; this.men[i]!.soot = 0; }
     this.capture(); this.capture(); this.hud.cine(false); this.mode = 'title'; this.rig.cut('title'); this.ring.mesh.visible = false; this.input.enabled = false; this.input.release(); this.applyQuality();
   }
 
@@ -312,6 +318,7 @@ export class Game {
   /** Vừa nắn trận theo máy kia: chạy bù thật nhanh cho tới đúng chỗ đang chiếu, không diễn lại những gì đã xem. */
   private hunt(N: Lockstep, M: Match): void { let k = 240; while (this.chase > 0 && k-- > 0 && N.ready) { this.show.beat(); N.step(M); M.events.length = M.ev.length = 0; this.chase--; } }
 
+  private readonly mug = (id: number): HTMLCanvasElement | null => this.faces[id]?.win ?? null;
   private get rigYaw(): number { const c = this.rig.cam.matrixWorld.elements; return this.rig.shot === 'play' ? Math.atan2(-c[8]!, c[10]!) : this.rig.flip ? Math.PI : 0; }
 
   private capture(): void {
@@ -369,8 +376,8 @@ export class Game {
     this.dress(dt); if (title) this.playSkit(dt, real);
     this.ball.update(B, b.x, b.y, b.z, this.rig.cam, step);
     for (const g of this.goals) g.update(B, b.x, b.y, b.z, step);
-    this.training.update(w, this.time); this.stadium.update(this.time); this.sky.update(real);
-    this.crowdHeat = Math.max(0, this.crowdHeat - real * 0.42); this.stadium.cheer.value += (Math.min(1, this.crowdHeat) - this.stadium.cheer.value) * damp(7, real);
+    this.training.update(w, this.time); this.venue.update({ t: this.time, dt: real, m: M, face: this.mug, s: this.turned ? -1 : 1 });
+    this.crowdHeat = Math.max(0, this.crowdHeat - real * 0.42); this.venue.cheer.value += (Math.min(1, this.crowdHeat) - this.venue.cheer.value) * damp(7, real);
     this.lineFor = Math.max(0, this.lineFor - real);
     this.fx.update(dt, real); this.mark.update(real); this.sound.update(real);
     if (this.refill > 0) { this.refill -= dt; if (this.refill <= 0) { resetTargets(w); this.hud.score(w.score.goals, 0); } }

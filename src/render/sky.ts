@@ -1,30 +1,31 @@
 import * as THREE from 'three';
 import { SEA } from '../sim/constants.ts';
 import { clamp, lerp, makeRng } from '../sim/math.ts';
+import type { Mood, V3 } from './mood.ts';
 import { light } from './toon.ts';
 import { canvasTexture, decalMaterial } from './textures.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Vòm trời hoàng hôn: cam sát chân trời, hồng đào, rồi xanh ngọc lên đỉnh. */
-function dome(): THREE.Mesh {
+const v3 = (v: V3): THREE.Vector3 => new THREE.Vector3(...v);
+/** Vòm trời sáu dải màu từ chân trời lên đỉnh. Bến Gió là hoàng hôn: cam sát chân trời, hồng đào, rồi xanh ngọc. */
+function dome(M: Mood): THREE.Mesh {
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(1500, 32, 24),
     new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, uniforms: {},
+      side: THREE.BackSide, depthWrite: false, uniforms: { uC: { value: M.sky.map(v3) }, uGlow: { value: v3(M.glow) }, uGlowDir: { value: v3(M.glowDir).normalize() }, uGlowK: { value: M.glowK } },
       vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: /* glsl */ `
-varying vec3 vD;
+uniform vec3 uC[6], uGlow, uGlowDir; uniform float uGlowK; varying vec3 vD;
 void main() {
   vec3 d = normalize(vD); float h = d.y;
-  vec3 c = vec3(.995, .835, .640);
-  c = mix(c, vec3(.988, .730, .575), smoothstep(-.01, .05, h));
-  c = mix(c, vec3(.925, .690, .640), smoothstep(.04, .13, h));
-  c = mix(c, vec3(.580, .775, .765), smoothstep(.10, .30, h));
-  c = mix(c, vec3(.300, .640, .700), smoothstep(.26, .55, h));
-  c = mix(c, vec3(.170, .500, .610), smoothstep(.5, 1., h));
-  // phía mặt trời (trái, sau lưng camera) ấm hơn
-  c = mix(c, vec3(1., .82, .58), pow(max(dot(d, normalize(vec3(-.8, .22, .55))), 0.), 3.) * .6);
+  vec3 c = mix(uC[0], uC[1], smoothstep(-.01, .05, h));
+  c = mix(c, uC[2], smoothstep(.04, .13, h));
+  c = mix(c, uC[3], smoothstep(.10, .30, h));
+  c = mix(c, uC[4], smoothstep(.26, .55, h));
+  c = mix(c, uC[5], smoothstep(.5, 1., h));
+  // phía mặt trời ấm hơn
+  c = mix(c, uGlow, pow(max(dot(d, uGlowDir), 0.), 3.) * uGlowK);
   gl_FragColor = vec4(c, 1.);
 }`,
     }),
@@ -34,7 +35,7 @@ void main() {
 }
 
 /** Mây tích kiểu phim hoạt hình: chồng các cụm tròn, mỗi cụm có mảng sáng và mảng tối riêng. */
-function paintCloud(g: Ctx, w: number, h: number, seed: number): void {
+function paintCloud(g: Ctx, w: number, h: number, seed: number, C: Mood['cloud']): void {
   const rng = makeRng(seed), base = h * 0.86;
   const puffs: { x: number; y: number; r: number }[] = [];
   const humps = 3 + Math.floor(rng() * 2), tops = Array.from({ length: humps }, (_, i) => ({ x: lerp(0.2, 0.8, (i + 0.2 + rng() * 0.6) / humps), h: 0.45 + rng() * 0.55, w: 0.13 + rng() * 0.12 }));
@@ -45,7 +46,7 @@ function paintCloud(g: Ctx, w: number, h: number, seed: number): void {
     puffs.push({ x: u * w, y: base - top * k * 0.98, r });
   }
   puffs.sort((a, b) => a.y - b.y);
-  const lit = ['#fff4e2', '#ffe8cd'], mid = '#ffcfa4', dark = ['#e7a596', '#cf929c'];
+  const { lit, mid, dark } = C;
   for (const p of puffs) {
     const low = clamp((p.y - (base - h * 0.42)) / (h * 0.42), 0, 1);
     g.save();
@@ -64,20 +65,20 @@ function paintCloud(g: Ctx, w: number, h: number, seed: number): void {
 }
 
 /** Mây ti: vài dải lông vũ mảnh, tan ở hai đầu. */
-function streak(g: Ctx, w: number, h: number, seed: number): void {
+function streak(g: Ctx, w: number, h: number, seed: number, C: Mood['cloud']): void {
   const rng = makeRng(seed);
   for (let i = 0; i < 9; i++) {
     const cx = w * (0.28 + rng() * 0.44), cy = h * (0.25 + (i / 9) * 0.5), l = w * (0.12 + rng() * 0.13), t = h * (0.02 + rng() * 0.035);
     for (let k = 0; k < 5; k++) {
       const x = cx + (rng() - 0.5) * l * 0.7, y = cy + (rng() - 0.5) * t * 3, a = l * (0.45 + rng() * 0.5);
-      const f = g.createLinearGradient(x - a, 0, x + a, 0); f.addColorStop(0, 'rgb(255 232 206 / 0)'); f.addColorStop(0.45, 'rgb(255 232 206 / .62)'); f.addColorStop(1, 'rgb(255 214 190 / 0)');
+      const f = g.createLinearGradient(x - a, 0, x + a, 0); f.addColorStop(0, `rgb(${C.wisp[0]} / 0)`); f.addColorStop(0.45, `rgb(${C.wisp[0]} / .62)`); f.addColorStop(1, `rgb(${C.wisp[1]} / 0)`);
       g.fillStyle = f; g.beginPath(); g.moveTo(x - a, y); g.quadraticCurveTo(x, y - t, x + a, y - t * 0.3); g.quadraticCurveTo(x, y + t * 0.7, x - a, y); g.fill();
     }
   }
 }
 
 /** Đảo đá vôi ngoài khơi: hai lớp xa gần, vẽ trên một dải cong. */
-function paintIslands(g: Ctx, w: number, h: number): void {
+export function paintIslands(g: Ctx, w: number, h: number): void {
   const rng = makeRng(21);
   const layer = (count: number, height: number, lit: string, dark: string, hatch: string, y0: number) => {
     for (let i = 0; i < count; i++) {
@@ -136,20 +137,21 @@ void main() {
 
 export interface Sky { group: THREE.Group; update(dt: number): void }
 
-export function makeSky(noise: THREE.Texture): Sky {
-  const group = new THREE.Group();
-  group.add(dome());
+/** Trời, mây và dải chân trời. `far` vẽ những gì thấy ở tít xa: đảo đá, đồi, phố, núi. */
+export function makeSky(M: Mood, far: (g: CanvasRenderingContext2D, w: number, h: number) => void, o: { wrap?: number; height?: number; clouds?: number } = {}): Sky {
+  const group = new THREE.Group(), puff = (o.clouds ?? 1) * M.cloud.alpha;
+  group.add(dome(M));
 
-  const strip = new THREE.CylinderGeometry(1180, 1180, 120, 48, 1, true, Math.PI - 1.5, 3.0);
-  const isl = new THREE.Mesh(strip, decalMaterial(canvasTexture(4096, 256, paintIslands, { premul: true }), 1, THREE.BackSide));
-  isl.position.y = 50; isl.scale.x = -1; isl.renderOrder = -8;
+  const wrap = o.wrap ?? 3, tall = o.height ?? 120, strip = new THREE.CylinderGeometry(1180, 1180, tall, 48, 1, true, Math.PI - wrap / 2, wrap);
+  const isl = new THREE.Mesh(strip, decalMaterial(canvasTexture(4096, 256, far, { premul: true }), 1, THREE.BackSide));
+  isl.position.y = tall / 2 - 10; isl.scale.x = -1; isl.renderOrder = -8;
   group.add(isl);
 
   const clouds: { m: THREE.Mesh; v: number }[] = [];
-  const tex = [31, 47, 58, 73].map((s) => canvasTexture(1024, 512, (g, w, h) => paintCloud(g, w, h, s), { premul: true }));
-  const wisp = canvasTexture(1024, 256, (g, w, h) => streak(g, w, h, 5), { premul: true });
+  const tex = [31, 47, 58, 73].map((s) => canvasTexture(1024, 512, (g, w, h) => paintCloud(g, w, h, s, M.cloud), { premul: true }));
+  const wisp = canvasTexture(1024, 256, (g, w, h) => streak(g, w, h, 5, M.cloud), { premul: true });
   const add = (t: THREE.Texture, az: number, el: number, size: number, ratio: number, alpha: number, v: number, flip = 1) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * ratio), decalMaterial(t, alpha));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * ratio), decalMaterial(t, alpha * puff));
     const r = 1300, a = (az * Math.PI) / 180, e = (el * Math.PI) / 180;
     m.position.set(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r);
     m.lookAt(0, 0, 0); m.scale.x = flip; m.renderOrder = -9;

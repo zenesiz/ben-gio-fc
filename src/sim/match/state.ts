@@ -1,10 +1,11 @@
 import { hypot } from '../math.ts';
-import type { Cap, Cmd, MoveId, Squad } from '../../data/squads.ts';
+import type { Cap, Cmd, MoveId, Squad, TeamId } from '../../data/squads.ts';
 import { FORMS, SQUAD_BENGIO, SQUAD_GAXEP } from '../../data/squads.ts';
 import { PITCH } from '../constants.ts';
 import { makeBall } from '../ball.ts';
 import { makePlayer } from '../player.ts';
 import type { Input, Player, TrickId } from '../types.ts';
+import { makePrank, type Prank, type PrankId } from './prank.ts';
 import { makeWorld, type World } from '../world.ts';
 
 export type Side = 0 | 1;
@@ -140,6 +141,7 @@ export type MatchEvent =
   | { type: 'cry'; what: 'press' | 'keeper' | 'onetwo'; id: number }
   | { type: 'push'; side: Side; v: number }
   | { type: 'form'; side: Side; form: FormId }
+  | { type: 'prank'; id: PrankId; what: 'start' | 'end' | 'hit' | 'bump' | 'slip'; who?: number }
   | { type: 'dog'; what: 'enter' | 'grab' | 'lost' | 'leave' };
 
 export interface Stats { shots: number; duels: number; won: number; pass: number; good: number; saves: number; poss: number }
@@ -159,7 +161,7 @@ export interface Match extends World {
   half: 1 | 2 | 3; golden: boolean; /** Loạt luân lưu đang đá hoặc đã đá xong. */ pens: Pens | null; clock: number; halfLen: number;
   tally: [number, number]; stats: [Stats, Stats]; scorers: { name: string; side: Side; min: number }[];
   spirit: [number, number];
-  duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog; /** Lần gần nhất thầy giám thị dừng trận để hỏi tội, tính theo giờ của trận. */ scoldAt: number;
+  duel: Duel | null; shot: ShotPlay | null; restart: Restart | null; dog: Dog; /** Trò quậy của sân đang đá; sân nhà Bến Gió không có trò nào ngoài con Vện. */ prank: Prank | null; /** Lần gần nhất thầy giám thị dừng trận để hỏi tội, tính theo giờ của trận. */ scoldAt: number;
   lastSide: Side; lastBy: number; passTo: number; freeT: number;
   /** Giây còn lại trước khi được phép có pha đối đầu dừng hình kế tiếp. */
   cool: number; stops: number; stopAt: number;
@@ -186,7 +188,7 @@ export const solo = (m: Match): Pad | null => (m.pads[0] && !m.pads[1] ? m.pads[
 /** Bỏ hết cú đá còn canh dở của mọi người chơi. */
 export const drop = (m: Match): void => { for (const P of m.pads) if (P) { P.want = null; P.hold.key = null; P.aim = null; } };
 
-export interface MatchOpt { level?: Level; halfLen?: number; human?: Seat; stops?: StopMode; home?: Squad; away?: Squad; golden?: boolean }
+export interface MatchOpt { /** Đá ở sân trường nào. */ venue?: TeamId; level?: Level; halfLen?: number; human?: Seat; stops?: StopMode; home?: Squad; away?: Squad; golden?: boolean }
 export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
   const w = makeWorld(seed), squads: [Squad, Squad] = [opt.home ?? SQUAD_BENGIO, opt.away ?? SQUAD_GAXEP], men: Man[] = [];
   for (const side of [0, 1] as const) squads[side].men.forEach((cap, i) => {
@@ -198,7 +200,7 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
     phase: 'intro' as Phase, phaseT: 0, half: 1 as 1 | 2 | 3, pens: null, golden: opt.golden ?? false, clock: 0, halfLen: opt.halfLen ?? 180,
     tally: [0, 0] as [number, number], stats: [stats(), stats()] as [Stats, Stats], scorers: [],
     spirit: [30, 30] as [number, number], duel: null, shot: null, restart: null,
-    scoldAt: -99, dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
+    prank: null as Prank | null, scoldAt: -99, dog: { on: false, x: 0, z: 0, heading: 0, speed: 0, phase: 0, has: false, t: 0, due: -1, gone: false },
     lastSide: 0 as Side, lastBy: 0, passTo: -1, freeT: 0, cool: 3, stops: 0, stopAt: -9, wantShot: 0, gkHold: 0,
     plan: { t: 0, path: [], chase: [-1, -1] as [number, number], press: [-1, -1] as [number, number], cover: [-1, -1] as [number, number], line: [-20, -20] as [number, number] },
     ev: [], kickSide: 0 as Side, restT: 0,
@@ -207,8 +209,8 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
   });
   m.players = men; m.keeper.on = false; m.targets = []; Object.assign(m.ball, makeBall(0, 0)); m.ball.owner = -1;
   // Con Vện chỉ ra sân khoảng một phần ba số trận, vào lúc bất kỳ
-  if (m.rng() < 0.4) m.dog.due = (0.25 + m.rng() * 1.5) * m.halfLen;
-  return m;
+  if (m.rng() < (opt.venue && opt.venue !== 'bengio' ? 0.22 : 0.4)) m.dog.due = (0.25 + m.rng() * 1.5) * m.halfLen;
+  m.prank = makePrank(opt.venue ?? 'bengio', m.rng, m.halfLen); return m;
 }
 
 export const rate = (p: Man, k: 'dri' | 'pas' | 'sht' | 'def' | 'gk'): number => p.cap[k] * (0.7 + 0.3 * p.stam);
