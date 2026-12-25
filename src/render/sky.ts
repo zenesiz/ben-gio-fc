@@ -104,11 +104,11 @@ function sea(noise: THREE.Texture): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(3000, 1500, 1, 1); geo.rotateX(-Math.PI / 2); geo.translate(0, SEA.y, SEA.z - 0.6 - 750);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: { ...light, uNoise: { value: noise } },
-    vertexShader: `varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
+    vertexShader: `varying vec3 vW; varying vec2 vP; void main() { vP = position.xz; vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
     fragmentShader: /* glsl */ `
-uniform sampler2D uNoise; uniform float uTime; varying vec3 vW;
+uniform sampler2D uNoise; uniform float uTime; varying vec3 vW; varying vec2 vP;
 void main() {
-  float d = distance(vW, cameraPosition); vec2 p = vW.xz;
+  float d = distance(vW, cameraPosition); vec2 p = vP;
   vec3 c = mix(vec3(.075, .470, .490), vec3(.235, .650, .625), smoothstep(40., 170., d));
   c = mix(c, vec3(.640, .765, .690), smoothstep(150., 480., d));
   c = mix(c, vec3(.990, .790, .620), smoothstep(380., 1250., d));

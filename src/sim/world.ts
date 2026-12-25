@@ -1,7 +1,7 @@
 import { BALL_R, GOAL, PITCH, SEA } from './constants.ts';
 import { makeBall, stepFreeBall } from './ball.ts';
 import { spawnCrowd, stepCrowd } from './crowd.ts';
-import { clamp, damp, fract, lerp, makeRng, smooth, wrap } from './math.ts';
+import { atan2, clamp, cos, damp, exp, fract, hypot, lerp, makeRng, sin, smooth, wrap, type Rng } from './math.ts';
 import { makePlayer, movePlayer, separate } from './player.ts';
 import { aimKick, CHARGE, launchKick, styleShot, type ShotStyle } from './shot.ts';
 import { beginTrick, stepTrick, trickOf } from './trick.ts';
@@ -27,7 +27,7 @@ export interface World {
   score: { goals: number; shots: number; streak: number };
   resetIn: number;
   events: SimEvent[];
-  rng: () => number;
+  rng: Rng;
   prev: Input;
 }
 
@@ -63,7 +63,7 @@ export function resetTargets(w: World): void {
 /** Đặt bóng mới vào chân người chơi. */
 export function giveBall(w: World, quiet = false): void {
   const p = w.players[0]!, b = w.ball;
-  Object.assign(b, makeBall(p.x + Math.sin(p.heading) * 0.7, p.z + Math.cos(p.heading) * 0.7));
+  Object.assign(b, makeBall(p.x + sin(p.heading) * 0.7, p.z + cos(p.heading) * 0.7));
   b.owner = 0; w.ballDir = p.heading; w.resetIn = 0; w.queued = null;
   p.lockout = 0; p.trapT = 0;
   if (!quiet) { b.y = BALL_R + 0.5; w.events.push({ type: 'newball' }); }
@@ -84,7 +84,7 @@ export function stepWorld(w: World, input: Input, dt: number): void {
   }
   handleButtons(w, me, input, dt);
 
-  const mag = Math.min(1, Math.hypot(input.mx, input.mz));
+  const mag = Math.min(1, hypot(input.mx, input.mz));
   if (me.act === 'kick') stepKick(w, me, input, dt);
   else if (me.trick) stepTrick(me, dt);
   else {
@@ -115,7 +115,7 @@ function handleButtons(w: World, me: Player, input: Input, dt: number): void {
     const id = trickOf(me, input.fx!, input.fz!, false); beginTrick(me, id, input.fx!, input.fz!); w.events.push({ type: 'trick', id }); if (id === 'knock') knockOn(w, me, input.fx!, input.fz!);
   }
   // Đang canh lực mà bấm chuyền là vờ sút
-  if (w.charge.on && has && input.pass && !w.prev.pass && !me.trick) { w.charge = { on: false, t: 0, power: 0 }; beginTrick(me, 'fake', Math.sin(me.heading), Math.cos(me.heading)); w.events.push({ type: 'trick', id: 'fake' }); return; }
+  if (w.charge.on && has && input.pass && !w.prev.pass && !me.trick) { w.charge = { on: false, t: 0, power: 0 }; beginTrick(me, 'fake', sin(me.heading), cos(me.heading)); w.events.push({ type: 'trick', id: 'fake' }); return; }
   if (input.shoot && !w.prev.shoot && me.act !== 'kick') w.charge = { on: true, t: 0, power: 0, style: 'drive' };
   if (w.charge.on) {
     if (input.shoot) w.charge.style = input.mod ? 'chip' : input.curl ? 'curl' : 'drive';
@@ -146,8 +146,8 @@ function handleButtons(w: World, me: Player, input: Input, dt: number): void {
 
 /** Đẩy bóng dài về phía trước rồi đuổi theo. */
 export function knockOn(w: World, p: Player, fx: number, fz: number): void {
-  const n = Math.hypot(fx, fz) || 1, x = (fx / n) * 0.45 + Math.sin(p.heading) * 0.55, z = (fz / n) * 0.45 + Math.cos(p.heading) * 0.55, d = Math.hypot(x, z) || 1, v = clamp(p.speed + 2.9, 7.4, 11), b = w.ball;
-  b.owner = -1; b.vx = (x / d) * v; b.vz = (z / d) * v; b.vy = 0.5; b.sx = b.sy = b.sz = 0; b.live = true; p.heading = Math.atan2(x, z); p.lockout = 0.3;
+  const n = hypot(fx, fz) || 1, x = (fx / n) * 0.45 + sin(p.heading) * 0.55, z = (fz / n) * 0.45 + cos(p.heading) * 0.55, d = hypot(x, z) || 1, v = clamp(p.speed + 2.9, 7.4, 11), b = w.ball;
+  b.owner = -1; b.vx = (x / d) * v; b.vz = (z / d) * v; b.vy = 0.5; b.sx = b.sy = b.sz = 0; b.live = true; p.heading = atan2(x, z); p.lockout = 0.3;
 }
 
 function beginKick(w: World, p: Player, type: KickType, power: number, input: Input, style: ShotStyle = 'drive'): void {
@@ -165,13 +165,13 @@ export function stepKick(w: World, p: Player, input: Input, dt: number): void {
   const before = p.heading;
   if (!k.done) {
     p.heading = wrap(p.heading + clamp(wrap(k.dir - p.heading), -11 * dt, 11 * dt));
-    p.speed = Math.max(1.6, p.speed * Math.exp(-1.6 * dt));
+    p.speed = Math.max(1.6, p.speed * exp(-1.6 * dt));
   } else {
-    p.speed *= Math.exp(-(k.type === 'shot' ? 3.4 : 2) * dt);
+    p.speed *= exp(-(k.type === 'shot' ? 3.4 : 2) * dt);
   }
   p.turn = wrap(p.heading - before) / dt; p.accel = 0;
-  p.x += Math.sin(p.heading) * p.speed * dt;
-  p.z += Math.cos(p.heading) * p.speed * dt;
+  p.x += sin(p.heading) * p.speed * dt;
+  p.z += cos(p.heading) * p.speed * dt;
   p.x = clamp(p.x, -57, 57); p.z = clamp(p.z, -37, 37);
 
   if (!k.done && p.actT >= k.contact) {
@@ -182,7 +182,7 @@ export function stepKick(w: World, p: Player, input: Input, dt: number): void {
       b.owner = -1; b.live = true; b.inNet = false;
       p.lockout = k.type === 'shot' ? 0.6 : 0.4;
       if (k.type === 'shot') w.score.shots++;
-      w.events.push({ type: 'kick', kick: k, speed: Math.hypot(l.vx, l.vy, l.vz) });
+      w.events.push({ type: 'kick', kick: k, speed: hypot(l.vx, l.vy, l.vz) });
     } else w.events.push({ type: 'whiff' });
   }
   if (p.actT > k.contact + FOLLOW[k.type]) {
@@ -190,8 +190,8 @@ export function stepKick(w: World, p: Player, input: Input, dt: number): void {
     // Nhập lại nhịp chạy bằng chân vừa đá.
     p.phase = k.foot === 'L' ? 0.9 : 0.4;
   } else if (k.done && p.actT > k.contact + FOLLOW[k.type] * 0.62) {
-    const m = Math.hypot(input.mx, input.mz);
-    if (m > 0.3) p.heading = wrap(p.heading + clamp(wrap(Math.atan2(input.mx, input.mz) - p.heading), -6 * dt, 6 * dt));
+    const m = hypot(input.mx, input.mz);
+    if (m > 0.3) p.heading = wrap(p.heading + clamp(wrap(atan2(input.mx, input.mz) - p.heading), -6 * dt, 6 * dt));
   }
 }
 
@@ -222,11 +222,11 @@ export function dribble(w: World, p: Player, dt: number): void {
   }
   w.touchTau = c.tau;
   w.ballSide += (side - w.ballSide) * damp(10, dt);
-  const fx = Math.sin(w.ballDir), fz = Math.cos(w.ballDir);
+  const fx = sin(w.ballDir), fz = cos(w.ballDir);
   const tx = p.x + fx * dist + fz * w.ballSide, tz = p.z + fz * dist - fx * w.ballSide;
   const ox = b.x, oz = b.z;
   // Mang theo vận tốc của cầu thủ rồi kéo phần lệch còn lại về đích.
-  b.x += Math.sin(p.heading) * p.speed * dt; b.z += Math.cos(p.heading) * p.speed * dt;
+  b.x += sin(p.heading) * p.speed * dt; b.z += cos(p.heading) * p.speed * dt;
   const k = damp(kicking ? 30 : 20, dt);
   b.x += (tx - b.x) * k; b.z += (tz - b.z) * k;
   b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt;
@@ -241,10 +241,10 @@ export function dribble(w: World, p: Player, dt: number): void {
 export function tryControl(w: World, p: Player): void {
   const b = w.ball;
   if (p.lockout > 0 || b.inNet || (p.act === 'kick' && p.kick!.done)) return;
-  const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+  const fx = sin(p.heading), fz = cos(p.heading);
   // Tâm với bóng nằm hơi về phía trước thân người.
-  const dx = b.x - (p.x + fx * 0.3), dz = b.z - (p.z + fz * 0.3), d = Math.hypot(dx, dz);
-  const rel = Math.hypot(b.vx - fx * p.speed, b.vz - fz * p.speed);
+  const dx = b.x - (p.x + fx * 0.3), dz = b.z - (p.z + fz * 0.3), d = hypot(dx, dz);
+  const rel = hypot(b.vx - fx * p.speed, b.vz - fz * p.speed);
   if (b.y < 0.62) {
     if (d > 0.72) return;
     if (rel > 13) {
@@ -255,7 +255,7 @@ export function tryControl(w: World, p: Player): void {
       return;
     }
     b.owner = p.id; b.netPush = 0;
-    w.ballDir = Math.atan2(b.x - p.x, b.z - p.z);
+    w.ballDir = atan2(b.x - p.x, b.z - p.z);
     p.trapT = 0;
     w.events.push({ type: 'trap', hard: rel, high: false });
     if (b.live === false && w.resetIn > 0) w.resetIn = 0;
@@ -274,7 +274,7 @@ function stepKeeper(w: World, dt: number): void {
   k.hitT += dt;
   if (!k.on) return;
   const rate = 0.75 + Math.min(0.9, w.score.streak * 0.12);
-  const z = Math.sin(w.t * rate * 1.7) * 2.35;
+  const z = sin(w.t * rate * 1.7) * 2.35;
   k.vz = (z - k.z) / dt; k.z = z;
 }
 
@@ -298,7 +298,7 @@ function hitTargets(w: World, px: number): void {
   for (let i = 0; i < w.targets.length; i++) {
     const t = w.targets[i]!, gx = PITCH.hl * t.goal;
     if (t.hit) continue;
-    if ((px - gx) * t.goal < 0.02 && (b.x - gx) * t.goal > -0.14 && Math.hypot(b.y - t.y, b.z - t.z) < t.r + BALL_R * 0.5) {
+    if ((px - gx) * t.goal < 0.02 && (b.x - gx) * t.goal > -0.14 && hypot(b.y - t.y, b.z - t.z) < t.r + BALL_R * 0.5) {
       t.hit = true; t.t = 0;
       w.events.push({ type: 'target', index: i, all: w.targets.every((q) => q.hit) });
     }

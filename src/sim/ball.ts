@@ -1,5 +1,5 @@
 import { BALL_R as R, BOARD, GOAL, GRAVITY, PITCH, SEA } from './constants.ts';
-import { clamp } from './math.ts';
+import { clamp, exp, hypot } from './math.ts';
 import type { Ball, SimEvent } from './types.ts';
 
 /** Lực cản không khí và lực Magnus (xoáy làm bóng cong). */
@@ -14,7 +14,7 @@ type Flight = Pick<Ball, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'sx' | 'sy' | 's
 
 /** Một bước bay tự do: trọng lực, cản, xoáy. Dùng chung cho trận đấu và bộ tính đường sút. */
 export function flight(b: Flight, dt: number): void {
-  const v = Math.hypot(b.vx, b.vy, b.vz);
+  const v = hypot(b.vx, b.vy, b.vz);
   const d = DRAG * v;
   const ax = -d * b.vx + MAGNUS * (b.sy * b.vz - b.sz * b.vy);
   const ay = -d * b.vy + MAGNUS * (b.sz * b.vx - b.sx * b.vz) - GRAVITY;
@@ -35,7 +35,7 @@ function touchGround(b: Ball, dt: number, ev: SimEvent[]): void {
     const e = clamp(0.68 - 0.012 * impact, 0.42, 0.68);
     // Ma sát ở điểm chạm biến trượt thành lăn, bóng xoáy sẽ "ăn" cỏ.
     const slipX = b.vx + b.sz * R, slipZ = b.vz - b.sx * R;
-    const slip = Math.hypot(slipX, slipZ);
+    const slip = hypot(slipX, slipZ);
     if (slip > 1e-4) {
       const dv = Math.min(0.5 * (1 + e) * impact, 0.4 * slip) / slip;
       b.vx -= slipX * dv; b.vz -= slipZ * dv;
@@ -46,7 +46,7 @@ function touchGround(b: Ball, dt: number, ev: SimEvent[]): void {
     return;
   }
   b.vy = 0;
-  const v = Math.hypot(b.vx, b.vz);
+  const v = hypot(b.vx, b.vz);
   if (v > 1e-3) {
     const nv = Math.max(0, v - (0.55 + 0.3 * v) * dt) / v;
     b.vx *= nv; b.vz *= nv;
@@ -62,7 +62,7 @@ function hitBar(b: Ball, ax: number, ay: number, az: number, bx: number, by: num
   const ex = bx - ax, ey = by - ay, ez = bz - az;
   const t = clamp(((b.x - ax) * ex + (b.y - ay) * ey + (b.z - az) * ez) / (ex * ex + ey * ey + ez * ez), 0, 1);
   const nx = b.x - (ax + ex * t), ny = b.y - (ay + ey * t), nz = b.z - (az + ez * t);
-  const d = Math.hypot(nx, ny, nz), min = R + GOAL.post;
+  const d = hypot(nx, ny, nz), min = R + GOAL.post;
   if (d >= min || d < 1e-6) return;
   const ux = nx / d, uy = ny / d, uz = nz / d;
   b.x += ux * (min - d); b.y += uy * (min - d); b.z += uz * (min - d);
@@ -99,16 +99,16 @@ function collideGoal(b: Ball, s: 1 | -1, px: number, dt: number, ev: SimEvent[])
     b.inNet = true;
     if (b.live) {
       b.live = false;
-      ev.push({ type: 'goal', side: s, y: b.y, z: b.z, speed: Math.hypot(b.vx, b.vy, b.vz) });
+      ev.push({ type: 'goal', side: s, y: b.y, z: b.z, speed: hypot(b.vx, b.vy, b.vz) });
     }
   }
   // Mặt lưới sau là mặt nghiêng từ mép trên (nông) xuống chân lưới (sâu).
-  const run = GOAL.depth - GOAL.topDepth, len = Math.hypot(run, GOAL.h);
+  const run = GOAL.depth - GOAL.topDepth, len = hypot(run, GOAL.h);
   const nx = GOAL.h / len, ny = run / len;
   const back = (depth - GOAL.depth) * nx + b.y * ny;
   if (b.inNet) {
     if (depth < -R) { b.inNet = false; return; }
-    const was = b.netPush, v = Math.hypot(b.vx, b.vy, b.vz);
+    const was = b.netPush, v = hypot(b.vx, b.vy, b.vz);
     b.netPush = 0;
     softPlane(b, back + R, nx * s, ny, dt);
     softPlane(b, b.y - GOAL.h + R, 0, 1, dt);
@@ -117,7 +117,7 @@ function collideGoal(b: Ball, s: 1 | -1, px: number, dt: number, ev: SimEvent[])
     if (was === 0 && b.netPush > 0 && v > 2) ev.push({ type: 'net', hard: v, side: s });
   } else if (depth > R && back < R && Math.abs(b.z) < pz + R && b.y < GOAL.h + R) {
     // Bóng chạm lưới từ bên ngoài: chặn lại ở mặt gần nhất.
-    const v = Math.hypot(b.vx, b.vy, b.vz);
+    const v = hypot(b.vx, b.vy, b.vz);
     const dBack = R - back, dSide = pz + R - Math.abs(b.z), dTop = GOAL.h + R - b.y;
     if (dSide < dBack && dSide < dTop) {
       const sz = Math.sign(b.z); b.z = sz * (pz + R);
@@ -157,7 +157,7 @@ function collideBoards(b: Ball, ev: SimEvent[]): void {
 
 /** Chuyển động của bóng khi không ai giữ. Bóng nhanh được chia nhỏ bước để không xuyên cột. */
 export function stepFreeBall(b: Ball, dt: number, ev: SimEvent[]): void {
-  const v = Math.hypot(b.vx, b.vy, b.vz);
+  const v = hypot(b.vx, b.vy, b.vz);
   const n = v > 9 ? Math.min(6, Math.ceil((v * dt) / 0.11)) : 1;
   const h = dt / n;
   for (let i = 0; i < n; i++) {
@@ -174,6 +174,6 @@ export function stepFreeBall(b: Ball, dt: number, ev: SimEvent[]): void {
     collideGoal(b, -1, px, h, ev);
     collideBoards(b, ev);
   }
-  const k = Math.exp(-0.55 * dt);
+  const k = exp(-0.55 * dt);
   b.sx *= k; b.sy *= k; b.sz *= k;
 }

@@ -13,7 +13,7 @@ export function makePitch(noise: THREE.Texture): THREE.Mesh {
 uniform mat4 uShadowMat, uFixedMat; varying vec3 vShadow, vFixed; varying vec2 vP; varying vec3 vV;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.);
-  vP = w.xz; vV = cameraPosition - w.xyz;
+  vP = position.xz; vV = cameraPosition - w.xyz; // tọa độ của chính tấm sân, để sân xoay thì vạch và vệt cỏ xoay theo
   vShadow = (uShadowMat * w).xyz; vFixed = (uFixedMat * w).xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`,

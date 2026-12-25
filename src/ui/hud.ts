@@ -13,7 +13,7 @@ export class Hud {
   fit(): { w: number; h: number } {
     const vw = innerWidth, vh = innerHeight; this.turned = vh > vw * 1.05;
     const w = this.turned ? vh : vw, h = this.turned ? vw : vh, s = this.stage.style;
-    s.width = `${w}px`; s.height = `${h}px`; s.left = this.turned ? `${vw}px` : '0'; s.top = '0'; s.transform = this.turned ? 'rotate(90deg)' : '';
+    s.width = `${w}px`; s.height = `${h}px`; s.left = this.turned ? `${vw}px` : '0'; s.top = '0'; s.setProperty('--vh', `${h}px`); s.transform = this.turned ? 'rotate(90deg)' : '';
     this.stage.classList.toggle('turned', this.turned);
     return { w, h };
   }

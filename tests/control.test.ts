@@ -16,7 +16,7 @@ const dt = 1 / 60, IDLE: Input = { mx: 0, mz: 0, sprint: false, shoot: false, pa
 const step = (m: Match, i: Partial<Input> = {}): void => { m.ev.length = 0; m.events.length = 0; stepMatch(m, { ...IDLE, ...i }, dt); };
 /** Dựng tình huống: Hải (số 0) cầm bóng ở chỗ cho trước, đối thủ dạt xa, thủ môn đúng vị trí. */
 function solo(seed: number, x: number, z: number, stops: StopMode = 'full'): [Match, Man] {
-  const m = makeMatch(seed, { level: 'mid', stops }); kickoff(m, 0); m.phase = 'play'; m.cool = 9; m.since = 9; const p = m.men[0]!; p.x = x; p.z = z; p.heading = Math.PI / 2; p.speed = 5; p.immune = 0; m.ball.owner = 0; m.ball.x = x + 0.5; m.ball.z = z; m.active = 0;
+  const m = makeMatch(seed, { level: 'mid', stops }); kickoff(m, 0); m.phase = 'play'; m.cool = 9; m.since = 9; const p = m.men[0]!; p.x = x; p.z = z; p.heading = Math.PI / 2; p.speed = 5; p.immune = 0; m.ball.owner = 0; m.ball.x = x + 0.5; m.ball.z = z; m.pads[0]!.active = 0;
   for (const q of m.men) if (q.side === 1) { if (q.cap.duty === 'GK') { const dx = 52.5 - x, d = Math.hypot(dx, z), o = 0.5 + d * 0.085; q.x = 52.5 - (dx / d) * o; q.z = (z / d) * o; } else { q.x = -20 - (q.id % 5) * 3; q.z = -28 + (q.id % 7) * 8; } } return [m, p];
 }
 
@@ -47,8 +47,8 @@ test('giữa trận thật, chuyền sệt giữ được bóng trên 65%, chọ
     let n = 0, ok = 0;
     for (let k = 0; k < 90; k++) {
       const m = makeMatch(9000 + k, { level: 'mid', stops: 'off' }), bot = new Bot(0.5, makeRng(k)); kickoff(m, 0); let t = 0, go = false;
-      while (t < 120 && !go) { m.ev.length = 0; m.events.length = 0; stepMatch(m, bot.step(m, dt), dt); t += dt; if (m.phase === 'half') break; const a = m.men[m.active]!; go = t > 6 + (k % 31) && m.phase === 'play' && m.ball.owner === a.id && a.act !== 'kick' && !a.gag && a.held > 0.5 && m.ball.y < 0.3 && Math.abs(a.x) < 30; }
-      if (!go) continue; const a = m.men[m.active]!, o = kind === 'pass' ? aimPass(m, a, 1, 0, false) : aimThrough(m, a, 1, 0, false, 0.4); if (!o) continue; n++; doPass(m, a, o); let w = 0; while (w < 6) { step(m); w += dt; if (m.phase !== 'play') break; if (w > 0.3 && m.ball.owner >= 0) { if (m.men[m.ball.owner]!.side === 0) ok++; break; } }
+      while (t < 120 && !go) { m.ev.length = 0; m.events.length = 0; stepMatch(m, bot.step(m, dt), dt); t += dt; if (m.phase === 'half') break; const a = m.men[m.pads[0]!.active]!; go = t > 6 + (k % 31) && m.phase === 'play' && m.ball.owner === a.id && a.act !== 'kick' && !a.gag && a.held > 0.5 && m.ball.y < 0.3 && Math.abs(a.x) < 30; }
+      if (!go) continue; const a = m.men[m.pads[0]!.active]!, o = kind === 'pass' ? aimPass(m, a, 1, 0, false) : aimThrough(m, a, 1, 0, false, 0.4); if (!o) continue; n++; doPass(m, a, o); let w = 0; while (w < 6) { step(m); w += dt; if (m.phase !== 'play') break; if (w > 0.3 && m.ball.owner >= 0) { if (m.men[m.ball.owner]!.side === 0) ok++; break; } }
     }
     assert.ok(n > 60 && ok / n > least, `${kind}: ${ok}/${n}`);
   }
@@ -72,7 +72,7 @@ test('máy lấy đà xoạc: vuốt né thì thoát phần lớn, cứ chạy t
 test('xoạc: trúng thì bóng bật ra, trượt thì nằm sân một lúc rồi dậy, không ai kẹt', () => {
   let win = 0; const N = 160;
   for (let k = 0; k < N; k++) {
-    const m = makeMatch(700 + k, { level: 'mid', stops: 'off' }); kickoff(m, 0); m.phase = 'play'; m.cool = 9; const a = m.men[19]!, d = m.men[3]!; for (const q of m.men) if (q !== a && q !== d) q.x = -40 * Math.sign(q.side - 0.5) * (q.cap.duty === 'GK' ? 1.2 : 1); a.x = 6; a.z = 0; a.heading = -Math.PI / 2; a.speed = 5; a.immune = 0; m.ball.owner = a.id; m.ball.x = 5.5; m.ball.z = 0; d.x = 2.8; d.z = 0.2; d.heading = Math.PI / 2; m.active = 3;
+    const m = makeMatch(700 + k, { level: 'mid', stops: 'off' }); kickoff(m, 0); m.phase = 'play'; m.cool = 9; const a = m.men[19]!, d = m.men[3]!; for (const q of m.men) if (q !== a && q !== d) q.x = -40 * Math.sign(q.side - 0.5) * (q.cap.duty === 'GK' ? 1.2 : 1); a.x = 6; a.z = 0; a.heading = -Math.PI / 2; a.speed = 5; a.immune = 0; m.ball.owner = a.id; m.ball.x = 5.5; m.ball.z = 0; d.x = 2.8; d.z = 0.2; d.heading = Math.PI / 2; m.pads[0]!.active = 3;
     assert.ok(startSlide(m, d, 1, 0)); let t = 0, hit = false; while (t < 2.6) { step(m); t += dt; for (const e of m.ev) if (e.type === 'tackle' && e.id === 3 && e.win) hit = true; if (m.phase !== 'play') break; } if (hit) win++; if (m.phase === 'play') assert.ok(!d.tackle, 'vẫn còn đang xoạc');
   } assert.ok(win / N > 0.35 && win / N < 0.8, `trúng ${(win / N).toFixed(2)}`);
 });
@@ -86,8 +86,8 @@ test('bấm loạn mọi nút ở cả ba kiểu dừng hình: trận vẫn đá
   for (const stops of ['full', 'few', 'off'] as const) for (let k = 0; k < 3; k++) {
     const m = makeMatch(20 + k, { level: 'hard', stops, halfLen: 90 }), r = makeRng(k + 40), i: Input = { ...IDLE, fn: 0 }; kickoff(m, 0); let t = 0;
     while (m.phase !== 'full' && t < 900) {
-      if (r() < 0.2) for (const b of ['shoot', 'pass', 'through', 'lob', 'mod', 'curl', 'slide', 'swap', 'call', 'keeper', 'sprint'] as const) if (r() < 0.3) i[b] = !i[b]; if (r() < 0.05) { i.mx = r() * 2 - 1; i.mz = r() * 2 - 1; } if (r() < 0.04) { i.fx = r() * 2 - 1; i.fz = r() * 2 - 1; i.fn!++; } m.push[0] = Math.floor(r() * 3) - 1; m.pick = Math.floor(r() * 5) - 1; m.tapped = r() < 0.1;
-      m.ev.length = 0; m.events.length = 0; stepMatch(m, i, dt); t += dt; if (m.phase === 'half') secondHalf(m); assert.equal(m.men[m.active]!.side, 0); assert.ok(Number.isFinite(m.ball.x + m.ball.y + m.ball.z));
+      if (r() < 0.2) for (const b of ['shoot', 'pass', 'through', 'lob', 'mod', 'curl', 'slide', 'swap', 'call', 'keeper', 'sprint'] as const) if (r() < 0.3) i[b] = !i[b]; if (r() < 0.05) { i.mx = r() * 2 - 1; i.mz = r() * 2 - 1; } if (r() < 0.04) { i.fx = r() * 2 - 1; i.fz = r() * 2 - 1; i.fn!++; } m.push[0] = Math.floor(r() * 3) - 1; m.pads[0]!.pick = Math.floor(r() * 5) - 1; if (r() < 0.1) m.pads[0]!.tap = r();
+      m.ev.length = 0; m.events.length = 0; stepMatch(m, i, dt); t += dt; if (m.phase === 'half') secondHalf(m); assert.equal(m.men[m.pads[0]!.active]!.side, 0); assert.ok(Number.isFinite(m.ball.x + m.ball.y + m.ball.z));
       for (const p of m.men) assert.ok(Number.isFinite(p.x + p.z + p.heading + p.speed) && Math.abs(p.x) < 60 && Math.abs(p.z) < 40);
     } assert.equal(m.phase, 'full', `${stops} ${k}: trận không kết thúc`);
   }

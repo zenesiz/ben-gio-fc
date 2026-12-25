@@ -27,6 +27,8 @@ export class CameraRig {
   private snap = true;
   private side = 1;
   calm = false;
+  /** Người cầm đội khách nhìn trận từ phía đối diện, để đội mình luôn đá sang phải. */
+  flip = false;
   /** Xa gần của góc máy trong trận: 1 là vừa. */
   zoom = 1;
   /** Màn hình chính: đẩy Hải lệch sang phải bao nhiêu để chừa chỗ cho chữ và bảng. */
@@ -79,14 +81,14 @@ export class CameraRig {
       // Chếch cạnh cột dọc, nhìn thủ môn bay
       const gx = 52.5 * this.end; P.set(gx - this.end * lerp(5.5, 4.7, smooth(0, 1.4, this.t)), 1.2, this.side * 3.5 + this.aimZ * 0.25); L.set(gx - this.end * 0.6, 1.05, this.aimZ * 0.42); fov = 46; rate = 9;
     } else {
-      this.lead += (Math.sin(i.heading) * i.speed * 0.42 - this.lead) * damp(1.6, dt);
+      const o = this.flip ? -1 : 1, px = i.px * o, pz = i.pz * o, bx = i.bx * o, bz = i.bz * o; this.lead += (Math.sin(i.heading) * o * i.speed * 0.42 - this.lead) * damp(1.6, dt);
       // Càng gần khung thành càng xoay về phía cầu môn
-      const deep = smooth(12, 44, Math.abs(i.px)) * Math.sign(i.px), c = smooth(0, 0.35, i.charging);
+      const deep = smooth(12, 44, Math.abs(px)) * Math.sign(px), c = smooth(0, 0.35, i.charging);
       this.yaw += (deep * (0.16 + 0.2 * c) - this.yaw) * damp(c > 0 ? 3.2 : 1.5, dt);
-      const dist = lerp(lerp(10.4, 9.4, c), 16.6 * this.zoom, i.wide) * Math.sqrt(tall), h = lerp(lerp(4.1, 3.2, c), 8.3 * Math.pow(this.zoom, 1.15), i.wide), k = clamp(i.pz / 34, -1, 1);
-      const fx = lerp(i.px, i.bx, 0.35) + this.lead + deep * 1.6, fz = lerp(i.pz, i.bz, 0.25) - 0.6 - k * 0.8;
+      const dist = lerp(lerp(10.4, 9.4, c), 16.6 * this.zoom, i.wide) * Math.sqrt(tall), h = lerp(lerp(4.1, 3.2, c), 8.3 * Math.pow(this.zoom, 1.15), i.wide), k = clamp(pz / 34, -1, 1);
+      const fx = lerp(px, bx, 0.35) + this.lead + deep * 1.6, fz = lerp(pz, bz, 0.25) - 0.6 - k * 0.8;
       L.set(fx, 1.25 + Math.min(3, Math.max(0, i.by - 1)) * 0.35, fz);
-      P.set(fx - Math.sin(this.yaw) * dist, h, fz + Math.cos(this.yaw) * dist); fov = lerp(40, 37, c) * Math.sqrt(tall); rate = 5;
+      P.set(fx - Math.sin(this.yaw) * dist, h, fz + Math.cos(this.yaw) * dist); if (this.flip) { L.x = -L.x; L.z = -L.z; P.x = -P.x; P.z = -P.z; } fov = lerp(40, 37, c) * Math.sqrt(tall); rate = 5;
     }
     if (this.snap) { this.pos.copy(P); this.look.copy(L); this.fov = fov; this.snap = false; if (this.shot === 'play') { this.pos.copy(P); } }
     const k = damp(rate, dt); this.pos.lerp(P, k); this.look.lerp(L, damp(rate * 1.4, dt)); this.fov += (fov - this.fov) * damp(6, dt);

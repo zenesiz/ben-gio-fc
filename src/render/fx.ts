@@ -141,22 +141,23 @@ void main() {
 /** Vòng dưới chân người chơi, kiêm thanh lực khi giữ nút sút. */
 export class PlayerRing {
   readonly mesh: THREE.Mesh;
-  private readonly u = { uP: { value: 0 }, uOn: { value: 0 }, uT: { value: 0 }, uStam: { value: 1 } };
+  private readonly u = { uP: { value: 0 }, uOn: { value: 0 }, uT: { value: 0 }, uStam: { value: 1 }, uTint: { value: new THREE.Color(1, 0.97, 0.88) } };
 
-  constructor() {
-    const g = new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2);
+  /** `other` là vòng nhạt hơn dưới chân người mà máy kia đang cầm. */
+  constructor(other = false) {
+    if (other) this.u.uTint.value.set(1, 0.52, 0.4); const g = new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.u,
       vertexShader: `varying vec2 vP; void main() { vP = vec2(position.x, position.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: /* glsl */ `
-uniform float uP, uOn, uT, uStam; varying vec2 vP;
+uniform float uP, uOn, uT, uStam; uniform vec3 uTint; varying vec2 vP;
 float ring(float r, float a, float b) { float f = fwidth(r) + .004; return smoothstep(a - f, a + f, r) * (1. - smoothstep(b - f, b + f, r)); }
 void main() {
   float r = length(vP), t = atan(vP.x, vP.y) / 6.28318; // 0 ở phía trước mặt
   float base = ring(r, .50, .57) * (1. - uOn), notch = ring(r, .57, .74) * step(abs(t), .035 * (1. - (r - .57) / .17)) ;
   // Vòng dưới chân vơi dần theo thể lực
-  float tired = step(uStam, abs(t) * 2.); vec3 ringC = mix(uStam < .3 ? vec3(1., .42, .26) : vec3(1., .97, .88), vec3(.30, .28, .36), tired);
-  vec4 c = vec4(mix(ringC, vec3(1., .97, .88), step(base, notch)), max(base * .88, notch * .95 * (1. - uOn)));
+  float tired = step(uStam, abs(t) * 2.); vec3 ringC = mix(uStam < .3 ? vec3(1., .42, .26) : uTint, vec3(.30, .28, .36), tired);
+  vec4 c = vec4(mix(ringC, uTint, step(base, notch)), max(base * .88, notch * .95 * (1. - uOn)));
   float k = abs(t) * 2., gauge = ring(r, .78, 1.02) * uOn; // lực đầy dần từ trước ra sau
   vec3 g = uP < .72 ? mix(vec3(1., .95, .82), vec3(1., .80, .28), uP / .72) : uP <= .9 ? vec3(.20, .86, .62) : vec3(.96, .30, .20);
   float fill = step(k, uP), sweet = step(.72, k) * step(k, .9);

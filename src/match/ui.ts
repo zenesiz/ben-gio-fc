@@ -1,7 +1,7 @@
-import { BEATS, CMD_NAME, type Cmd, type Move, type RivalId } from '../data/squads.ts';
+import { BEATS, CMD_NAME, type Cmd, type Move, type Squad } from '../data/squads.ts';
 import { TEAM } from '../ui/crest.ts';
 import { SHOT } from '../sim/match/shots.ts';
-import type { KickKey, Match } from '../sim/match/state.ts';
+import type { KickKey, Match, Side } from '../sim/match/state.ts';
 import type { Device } from '../input/input.ts';
 import { SWEET } from '../sim/shot.ts';
 import { PITCH } from '../sim/constants.ts';
@@ -45,10 +45,17 @@ export class MatchUi {
     arc('.fine', SHOT.fine); arc('.sweet', SHOT.sweet);
     $('rules').innerHTML = (['dribble', 'meg', 'flick', 'slide', 'clamp', 'stand'] as Real[]).map((c) => `<li><b>${CMD_NAME[c]}</b><i>thắng</i>${CMD_NAME[BEATS[c]]}</li>`).join('');
   }
-  open(on: boolean): void { this.stage.classList.toggle('match', on); this.stage.classList.remove('duel'); this.hideCards(); this.gauge(null); this.quiet(); this.shown = { sc: '', clock: '', role: '', sp: -1, tag: '', push: 9 }; this.power(null); if (on) this.push(0); $('loa').classList.remove('on'); $('foe').classList.remove('on'); $('tag').classList.remove('on'); if (!on) this.role(true, false); }
-  private dot = TEAM.gaxep.dot;
-  /** Tên và màu đối thủ trên bảng tỉ số, bảng kết quả và bản đồ nhỏ. */
-  team(name: string, id: RivalId): void { this.dot = TEAM[id].dot; for (const e of document.querySelectorAll<HTMLElement>('.them')) { e.textContent = name; e.style.setProperty('--them', TEAM[id].color); } this.stage.style.setProperty('--foe', TEAM[id].color); }
+  open(on: boolean): void { this.stage.classList.toggle('match', on); this.stage.classList.remove('duel'); this.hideCards(); this.gauge(null); this.quiet(); this.shown = { sc: '', clock: '', role: '', sp: -1, tag: '', push: 9 }; this.power(null); if (on) this.push(0); $('loa').classList.remove('on'); $('foe').classList.remove('on'); $('tag').classList.remove('on'); $('tag2').classList.remove('on'); this.wait(null); if (!on) this.role(true, false); }
+  private dots: [string, string] = [TEAM.bengio.dot, TEAM.gaxep.dot]; private me: Side = 0;
+  /** Tên và màu hai đội trên bảng tỉ số, bảng kết quả và bản đồ nhỏ; đội của người cầm máy luôn đứng trước. */
+  team(us: Squad, them: Squad, me: Side): void {
+    this.me = me; this.dots = me === 0 ? [TEAM[us.id].dot, TEAM[them.id].dot] : [TEAM[them.id].dot, TEAM[us.id].dot];
+    for (const [c, s] of [['.us', us], ['.them', them]] as const) for (const e of document.querySelectorAll<HTMLElement>(c)) { e.textContent = s.short; e.style.setProperty('--them', TEAM[s.id].color); } this.stage.style.setProperty('--foe', TEAM[them.id].color);
+  }
+  /** Dòng nhắc nhỏ khi phải đợi máy kia; null là cất đi. */
+  wait(text: string | null): void { const e = $('wait'); if (text !== null && e.textContent !== text) e.textContent = text; e.classList.toggle('on', text !== null); }
+  /** Đổi lời trong khung đối thủ đang hiện. */
+  says(html: string): void { $('foe').querySelector('p')!.innerHTML = html; }
   score(a: number, b: number, min: number): void { const s = `${a} – ${b}`, c = `${min}'`; if (s !== this.shown.sc) { this.shown.sc = s; $('sc').textContent = s; } if (c !== this.shown.clock) { this.shown.clock = c; $('clock').textContent = c; } }
   spirit(v: number, need: number): void { const k = Math.round(v); if (k === this.shown.sp) return; this.shown.sp = k; const e = $('spirit'); (e.querySelector('i') as HTMLElement).style.transform = `scaleX(${k / 100})`; e.classList.toggle('full', k >= need); }
   /** Các nút bên phải đổi chức năng theo việc đội mình có bóng hay không; nút gọi thủ môn chỉ hiện khi khung thành nhà bị uy hiếp. */
@@ -76,6 +83,8 @@ export class MatchUi {
   push(v: number): void { if (v === this.shown.push) return; this.shown.push = v; const e = $('push'); e.className = v > 0 ? 'up' : v < 0 ? 'down' : ''; e.querySelector('span')!.textContent = v > 0 ? 'DÂNG CAO' : v < 0 ? 'LÙI SÂU' : 'CÂN BẰNG'; e.querySelector('path')!.setAttribute('d', v > 0 ? 'M5 12l7-7 7 7M5 19l7-7 7 7' : v < 0 ? 'M5 5l7 7 7-7M5 12l7 7 7-7' : 'M4 9h16M4 15h16'); }
   tag(text: string, x: number, y: number, on: boolean): void { const e = $('tag'); if (text !== this.shown.tag) { this.shown.tag = text; e.textContent = text; } e.classList.toggle('on', on); if (on) e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`; }
 
+  tag2(text: string, x: number, y: number, on: boolean): void { const e = $('tag2'); if (e.textContent !== text) e.textContent = text; e.classList.toggle('on', on); if (on) e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`; }
+
   loa(text: string, s = 4.6): void { $('loa').querySelector('span')!.textContent = text; $('loa').classList.add('on'); this.loaT = s; }
   get loaBusy(): boolean { return this.loaT > 0; }
   wipe(): void { const w = $('wipe'); w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); }
@@ -83,7 +92,8 @@ export class MatchUi {
   foe(name: string, tag: string, says: string, face: HTMLCanvasElement | null = null): void { const f = $('foe'), c = f.querySelector('canvas')!; paintFace(c, face); c.classList.toggle('hide', !face); f.querySelector('b')!.textContent = name; f.querySelector('em')!.textContent = tag; f.querySelector('p')!.innerHTML = says; f.classList.add('on'); }
 
   cards(list: CardSpec[]): void {
-    const row = $('cards').querySelector('.row')!, born = (this.dealt = performance.now()); row.textContent = '';
+    $('versus').classList.remove('on');
+    const row = $('cards').querySelector('.row')!, born = (this.dealt = performance.now()); row.textContent = ''; row.classList.remove('tease');
     list.forEach((c, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pick' + (c.cmd === 'move' ? ' move' : ''); const real = c.cmd as Real, m = c.move, off = c.cmd === 'move' ? !m || !c.ready : !!c.lock;
       const name = c.cmd === 'move' ? (m?.name ?? 'Chưa có chiêu') : CMD_NAME[real], up = c.cmd === 'move' ? (m ? m.note : 'Cầu thủ này đá hiền') : c.lock ?? `Ăn ${CMD_NAME[BEATS[real]]}`, lo = c.cmd === 'move' ? (m ? (c.ready ? `Tốn ${m.cost} khí thế` : `Cần ${m.cost} khí thế`) : '') : c.lock ? '' : `Kỵ ${CMD_NAME[(Object.keys(BEATS) as Real[]).find((k) => BEATS[k] === real)!]}`;
@@ -93,6 +103,14 @@ export class MatchUi {
          b.classList.add('hit'); this.onPick(i); }); row.append(b);
     });
     $('cards').classList.add('on'); this.time(1);
+  }
+  /** Đã chốt thẻ, đang chờ máy kia: đổi bài thành ba câu khịa. Mỗi pha chỉ được buông một câu. */
+  tease(list: { cmd: Real; name: string; text: string; pick: () => void }[]): void {
+    const row = $('cards').querySelector('.row')!; row.textContent = ''; row.classList.add('tease'); const head = document.createElement('p'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = 'ĐÃ CHỐT!'; c.textContent = 'Khịa nó một câu trong lúc chờ. Thật hay xạo tùy bạn.'; head.append(a, c); row.append(head);
+    for (const t of list) {
+      const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('small'); b.type = 'button'; b.className = 'pick jibe'; n.textContent = `Dọa ${t.name.toLowerCase()}`; s.textContent = t.text; b.append(n, s);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (b.disabled) return; for (const x of row.querySelectorAll('button')) x.disabled = x !== b; b.classList.add('hit'); if (row.classList.contains('said')) return; row.classList.add('said'); t.pick(); }); row.append(b);
+    } row.classList.remove('said');
   }
   time(k: number): void { const i = $('cards').querySelector('.time i') as HTMLElement; i.style.transform = `scaleX(${Math.max(0, k)})`; i.style.background = k < 0.3 ? 'var(--coral)' : ''; }
   hideCards(): void { $('cards').classList.remove('on'); }
@@ -123,15 +141,15 @@ export class MatchUi {
 
   /** Bản đồ nhỏ: chấm cam là đội mình, chấm xanh là đối thủ. */
   map(m: Match, real: number): void {
-    this.radarT -= real; if (this.radarT > 0) return; this.radarT = 0.1; const g = this.radar, W = 264, H = 172, X = (x: number) => W / 2 + (x / PITCH.hl) * (W / 2 - 10), Y = (z: number) => H / 2 + (z / PITCH.hw) * (H / 2 - 10);
+    this.radarT -= real; if (this.radarT > 0) return; this.radarT = 0.1; const flip = this.me === 0 ? 1 : -1, g = this.radar, W = 264, H = 172, X = (x: number) => W / 2 + ((flip * x) / PITCH.hl) * (W / 2 - 10), Y = (z: number) => H / 2 + ((flip * z) / PITCH.hw) * (H / 2 - 10), star = m.pads[this.me]?.active ?? -1, other = m.pads[this.me === 0 ? 1 : 0]?.active ?? -1;
     g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(30,62,48,.72)'; g.strokeStyle = 'rgba(255,243,223,.8)'; g.lineWidth = 3; g.beginPath(); g.roundRect(5, 5, W - 10, H - 10, 10); g.fill(); g.stroke(); g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2, 6); g.lineTo(W / 2, H - 6); g.moveTo(W / 2 + 18, H / 2); g.arc(W / 2, H / 2, 18, 0, 7); g.rect(5, H / 2 - 32, 28, 64); g.rect(W - 33, H / 2 - 32, 28, 64); g.stroke();
-    for (const p of m.men) { const me = p.id === m.active; g.fillStyle = p.side === 0 ? '#ff7a55' : this.dot; g.beginPath(); g.arc(X(p.x), Y(p.z), me ? 9 : 6, 0, 7); g.fill(); if (me) { g.strokeStyle = '#ffd23f'; g.lineWidth = 4; g.stroke(); } }
+    for (const p of m.men) { const me = p.id === star, it = p.id === other; g.fillStyle = this.dots[p.side]; g.beginPath(); g.arc(X(p.x), Y(p.z), me ? 9 : it ? 8 : 6, 0, 7); g.fill(); if (me || it) { g.strokeStyle = me ? '#ffd23f' : '#fff3df'; g.lineWidth = me ? 4 : 3; g.stroke(); } }
     g.fillStyle = '#fff'; g.strokeStyle = '#22182c'; g.lineWidth = 2.5; g.beginPath(); g.arc(X(m.ball.x), Y(m.ball.z), 5.5, 0, 7); g.fill(); g.stroke();
   }
 
-  rest(title: string, go: string, m: Match, back: string | null, notes: [string, string][]): void {
-    $('restT').textContent = title; $('restGo').textContent = go; $('restS').textContent = `${m.tally[0]} – ${m.tally[1]}`; $('restBack').classList.toggle('hide', !back); if (back) $('restBack').textContent = back; const list = $('restX'); list.textContent = ''; for (const [a, b] of notes) { const e = document.createElement('div'), x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; e.append(x, y); list.append(e); } list.classList.toggle('hide', !notes.length);
-    $('restG').textContent = m.scorers.map((s) => `${s.name} ${s.min}'`).join(' · ') || 'Chưa có bàn nào. Lưới còn mới nguyên.'; const [a, b] = m.stats, pc = Math.round((a.poss / Math.max(1, a.poss + b.poss)) * 100), box = $('restN'); box.textContent = '';
+  rest(title: string, go: string, m: Match, back: string | null, notes: [string, string][], us: Side = 0): void {
+    const it: Side = us === 0 ? 1 : 0; $('restT').textContent = title; $('restGo').textContent = go; $('restS').textContent = `${m.tally[us]} – ${m.tally[it]}`; $('restBack').classList.toggle('hide', !back); if (back) $('restBack').textContent = back; const list = $('restX'); list.textContent = ''; for (const [a, b] of notes) { const e = document.createElement('div'), x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; e.append(x, y); list.append(e); } list.classList.toggle('hide', !notes.length);
+    $('restG').textContent = m.scorers.map((s) => `${s.name} ${s.min}'`).join(' · ') || 'Chưa có bàn nào. Lưới còn mới nguyên.'; const a = m.stats[us], b = m.stats[it], pc = Math.round((a.poss / Math.max(1, a.poss + b.poss)) * 100), box = $('restN'); box.textContent = '';
     for (const [n, t] of [['Cú sút', `${a.shots} – ${b.shots}`], ['Thắng chạm trán', `${a.won} – ${b.won}`], ['Cản phá', `${a.saves} – ${b.saves}`], ['Giữ bóng', `${pc}% – ${100 - pc}%`]] as const) { const e = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = n; y.textContent = t; e.append(x, y); box.append(e); }
     $('rest').classList.remove('hide');
   }

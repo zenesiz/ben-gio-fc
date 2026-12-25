@@ -42,7 +42,7 @@ test('máy đá với máy: 30 trận trọn vẹn, trung bình 2 đến 5 bàn,
 test('người chơi giả ở ba độ khó: luôn cầm người bên mình, số pha dừng hình có giới hạn', () => {
   for (const level of ['easy', 'mid', 'hard'] as Level[]) for (let k = 0; k < 4; k++) {
     const m = makeMatch(70 + k, { level }), bot = new Bot(0.5, makeRng(k + 1)); let stops = 0;
-    whole(m, () => bot.step(m, dt), (ev) => { assert.equal(m.men[m.active]!.side, 0); for (const e of ev) if (e.type === 'duel' && e.user) stops++; });
+    whole(m, () => bot.step(m, dt), (ev) => { assert.equal(m.men[m.pads[0]!.active]!.side, 0); for (const e of ev) if (e.type === 'duel' && e.user) stops++; });
     assert.ok(stops <= maxStops(m) * 2, `${stops} pha dừng`);
   }
 });
@@ -50,7 +50,7 @@ test('người chơi giả ở ba độ khó: luôn cầm người bên mình, s
 test('bấm loạn xạ hoặc bỏ máy đó đều không làm treo trận', () => {
   for (const wild of [true, false]) {
     const m = makeMatch(9), r = makeRng(3);
-    whole(m, () => { if (!wild) return IDLE; m.pick = Math.floor(r() * 5) - 1; m.tapped = r() < 0.1; return { mx: r() * 2 - 1, mz: r() * 2 - 1, sprint: r() < 0.5, shoot: r() < 0.3, pass: r() < 0.3 }; });
+    whole(m, () => { if (!wild) return IDLE; m.pads[0]!.pick = Math.floor(r() * 5) - 1; if (r() < 0.1) m.pads[0]!.tap = r(); return { mx: r() * 2 - 1, mz: r() * 2 - 1, sprint: r() < 0.5, shoot: r() < 0.3, pass: r() < 0.3 }; });
   }
 });
 
@@ -59,7 +59,7 @@ test('đoán đúng ý thì dễ thắng hơn hẳn đoán sai', () => {
     let n = 0;
     for (let k = 0; k < 160; k++) {
       const m = makeMatch(500 + k, { level: 'mid' }); kickoff(m, 0); m.phase = 'play'; m.ball.owner = 0; m.spirit = [0, 0]; const a = m.men[0]!, d = m.men[13]!; a.x = 0; a.z = 0; d.x = 1.4; d.z = 0; startDuel(m, a, d, 0);
-      let i = 0; while (m.duel && m.duel.stage !== 'act' && i++ < 600) { if (m.duel.stage === 'choose') { const dc = m.duel.dc as Exclude<Cmd, 'move'>; m.pick = ATK.findIndex((c) => (right ? BEATS[c] === dc : BEATS[dc] === c)); } stepMatch(m, IDLE, dt); }
+      let i = 0; while (m.duel && m.duel.stage !== 'act' && i++ < 600) { if (m.duel.stage === 'choose') { const dc = m.duel.dc as Exclude<Cmd, 'move'>; m.pads[0]!.pick = ATK.findIndex((c) => (right ? BEATS[c] === dc : BEATS[dc] === c)); } stepMatch(m, IDLE, dt); }
       if (m.duel?.win === 'a') n++;
     }
     return n / 160;
@@ -71,7 +71,7 @@ test('mọi kiểu cú sút đều kết thúc và trả trận về trạng th�
   const seen = new Set<string>();
   for (let k = 0; k < 240; k++) {
     const m = makeMatch(900 + k, { human: k % 3 === 0 ? 0 : -1 }); kickoff(m, 0); m.phase = 'play'; const p = m.men[k % 2 ? 0 : 10]!; p.x = 30 + (k % 17); p.z = (k % 21) - 10; m.ball.owner = p.id; m.ball.x = p.x + 0.5; m.ball.z = p.z; m.spirit = [k % 2 ? 100 : 0, k % 5 ? 0 : 100]; startShot(m, p); let t = 0;
-    while ((m.phase as string) === 'shot' && t < 16) { if (m.shot!.stage === 'choose' && t > 0.6) m.pick = k % 4; if (m.shot!.stage === 'wind' && m.shot!.t > 0.8) m.tapped = true; m.ev.length = 0; m.events.length = 0; stepMatch(m, IDLE, dt); t += dt; for (const e of m.ev) if (e.type === 'end') seen.add(e.end); if ((m.phase as string) === 'goal') seen.add('goal'); }
+    while ((m.phase as string) === 'shot' && t < 16) { const P = m.pads[0]; if (P && m.shot!.stage === 'choose' && t > 0.6) P.pick = k % 4; if (P && m.shot!.stage === 'wind' && m.shot!.t > 0.8) P.tap = 0.8; m.ev.length = 0; m.events.length = 0; stepMatch(m, IDLE, dt); t += dt; for (const e of m.ev) if (e.type === 'end') seen.add(e.end); if ((m.phase as string) === 'goal') seen.add('goal'); }
     assert.ok(t < 12, `cú sút ${k} kéo dài ${t.toFixed(1)} giây`);
   }
   for (const e of ['goal', 'save', 'parry', 'wide']) assert.ok(seen.has(e), `chưa thấy ${e}`);

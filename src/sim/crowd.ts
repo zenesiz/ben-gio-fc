@@ -1,5 +1,5 @@
 import { PITCH, SPEED } from './constants.ts';
-import { clamp, wrap, type makeRng } from './math.ts';
+import { atan2, clamp, cos, hypot, sin, wrap, type makeRng } from './math.ts';
 import { movePlayer, makePlayer } from './player.ts';
 import type { Ball, Player } from './types.ts';
 
@@ -33,7 +33,7 @@ export function stepCrowd(players: Player[], ball: Ball, dt: number, rng: () => 
   let near1 = -1, near2 = -1, d1 = 1e9, d2 = 1e9;
   for (const p of players) {
     if (p.team !== 1 || p.id === 11) continue;
-    const d = Math.hypot(p.x - ball.x, p.z - ball.z);
+    const d = hypot(p.x - ball.x, p.z - ball.z);
     if (d < d1) { d2 = d1; near2 = near1; d1 = d; near1 = p.id; } else if (d < d2) { d2 = d; near2 = p.id; }
   }
   for (let i = 1; i < players.length; i++) {
@@ -47,21 +47,21 @@ export function stepCrowd(players: Player[], ball: Ball, dt: number, rng: () => 
       if (keeper) {
         p.aiX = s * -50.5; p.aiZ = clamp(ball.z * 0.16, -2.6, 2.6);
       } else if (p.id === near1 || p.id === near2) {
-        const a = Math.atan2(s * -PITCH.hl - ball.x, -ball.z), r = p.id === near1 ? 2.4 : 5;
-        p.aiX = ball.x + Math.sin(a) * r; p.aiZ = ball.z + Math.cos(a) * r;
+        const a = atan2(s * -PITCH.hl - ball.x, -ball.z), r = p.id === near1 ? 2.4 : 5;
+        p.aiX = ball.x + sin(a) * r; p.aiZ = ball.z + cos(a) * r;
       } else {
         p.aiX = clamp(s * bx * 0.62 + ball.x * 0.6, -47, 47) + (rng() - 0.5) * 2;
         p.aiZ = clamp(bz * 0.8 + ball.z * 0.32, -31, 31) + (rng() - 0.5) * 2;
       }
     }
-    const dx = p.aiX - p.x, dz = p.aiZ - p.z, d = Math.hypot(dx, dz);
+    const dx = p.aiX - p.x, dz = p.aiZ - p.z, d = hypot(dx, dz);
     if (p.aiIdle ? d > 2.2 : d > 0.7) {
       p.aiIdle = false;
       const sprint = d > 11;
       movePlayer(p, dx / d, dz / d, clamp(d / 5, 0.25, 0.95), sprint, false, dt);
     } else {
       p.aiIdle = true;
-      const face = wrap(Math.atan2(ball.x - p.x, ball.z - p.z) - p.heading);
+      const face = wrap(atan2(ball.x - p.x, ball.z - p.z) - p.heading);
       movePlayer(p, 0, 0, 0, false, false, dt);
       if (p.speed < SPEED.walk && Math.abs(face) > 0.12) p.heading = wrap(p.heading + clamp(face, -4 * dt, 4 * dt));
     }

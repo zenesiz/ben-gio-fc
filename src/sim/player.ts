@@ -1,5 +1,5 @@
 import { BOARD, GOAL, PITCH, SPEED, stepLength } from './constants.ts';
-import { clamp, lerp, wrap } from './math.ts';
+import { atan2, clamp, cos, lerp, sin, wrap } from './math.ts';
 import type { Foot, Player } from './types.ts';
 
 export function makePlayer(id: number, team: 0 | 1, x: number, z: number, heading: number, foot: Foot = 'R'): Player {
@@ -19,10 +19,10 @@ export function movePlayer(p: Player, dirX: number, dirZ: number, mag: number, s
   if (mag > 0.08) {
     want = sprint ? (hasBall ? SPEED.sprintBall : SPEED.sprint) : lerp(SPEED.walk, SPEED.jog, clamp((mag - 0.08) / 0.8, 0, 1));
     want *= k;
-    const diff = wrap(Math.atan2(dirX, dirZ) - p.heading);
+    const diff = wrap(atan2(dirX, dirZ) - p.heading);
     const rate = p.speed < 2.6 ? 13.5 : lerp(11, 4.8, clamp((p.speed - 2.6) / 5.4, 0, 1));
     turn = clamp(diff, -rate * dt, rate * dt);
-    const c = Math.cos(diff);
+    const c = cos(diff);
     want *= c > 0 ? lerp(0.5, 1, c) : 0.22;
     if (Math.abs(diff) > 1.9 && p.speed > 3) turn *= 0.35;
   }
@@ -40,8 +40,8 @@ export function movePlayer(p: Player, dirX: number, dirZ: number, mag: number, s
 
 /** Đẩy vị trí và pha sải chân theo tốc độ hiện tại. */
 export function advance(p: Player, dt: number): void {
-  p.x += Math.sin(p.heading) * p.speed * dt;
-  p.z += Math.cos(p.heading) * p.speed * dt;
+  p.x += sin(p.heading) * p.speed * dt;
+  p.z += cos(p.heading) * p.speed * dt;
   if (p.speed > 0.15) p.phase = (p.phase + (p.speed * dt) / (2 * stepLength(p.speed))) % 1;
   keepInside(p);
 }

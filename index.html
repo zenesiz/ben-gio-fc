@@ -24,7 +24,7 @@
     <div id="board">
       <div class="names"><b class="us">BẾN GIÓ</b><span id="sc">0 – 0</span><b class="them">GA XÉP</b><i id="clock">1'</i></div>
       <div id="spirit"><span>KHÍ THẾ</span><u><i></i></u></div>
-      <button id="push" type="button" aria-label="Thế trận"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg><span>CÂN BẰNG</span></button>
+      <button id="push" type="button" aria-label="Thế trận"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg><span>CÂN BẰNG</span></button><span id="ping" class="hide"></span>
     </div>
     <canvas id="radar" width="264" height="172" aria-hidden="true"></canvas>
     <div class="tags">
@@ -47,7 +47,8 @@
     <pre id="meter"></pre>
   </div>
 
-  <div id="tag"></div>
+  <div id="tag"></div><div id="tag2"></div>
+  <div id="wait" role="status"></div><div id="hold" role="status"></div>
   <div id="aim"></div>
   <div id="talk"></div>
   <div id="loa" role="status"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10H4z"/><path d="M17 9.5a4 4 0 0 1 0 5M19.5 7a7.5 7.5 0 0 1 0 10"/></svg><span></span></div>
@@ -62,14 +63,14 @@
 
   <section id="title">
     <div class="logo"><em>Đội bóng trường</em><h1><span>BẾN</span><span>GIÓ</span></h1></div>
-    <div class="go"><button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button><button id="quick" class="big plain hide" type="button">ĐÁ NHANH</button><button id="drill" class="big plain hide" type="button">SÂN TẬP</button></div>
-    <div class="more"><button id="toAlbum" class="line hide" type="button">Kỷ yếu cầu thủ</button><p class="keys" id="keys"></p></div>
+    <div class="go"><button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button><button id="quick" class="big plain hide" type="button">ĐÁ NHANH</button><button id="toDuo" class="big plain hide" type="button">ĐÁ 2 NGƯỜI</button></div>
+    <div class="more"><button id="drill" class="line hide" type="button">Sân tập</button><button id="toAlbum" class="line hide" type="button">Kỷ yếu cầu thủ</button><p class="keys" id="keys"></p></div>
   </section>
 
   <section id="setup" class="hide" role="dialog" aria-modal="true" aria-label="Chuẩn bị trận đấu">
     <div class="card wide">
       <header><h2 id="setupT">Đá nhanh</h2><button class="line keysheet" type="button">Bảng nút</button><button id="kick" class="big" type="button">RA SÂN</button></header>
-      <div id="foes" role="radiogroup" aria-label="Chọn đối thủ"></div>
+      <div id="foes" class="foes" role="radiogroup" aria-label="Chọn đối thủ"></div>
       <div class="cols">
         <div><h3>Độ khó</h3><div class="seg three" id="level"><button data-v="easy" type="button">Dễ</button><button data-v="mid" type="button">Vừa</button><button data-v="hard" type="button">Khó</button></div>
           <h3>Thời lượng</h3><div class="seg three" id="length"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div>
@@ -77,6 +78,29 @@
         <div class="how"><p id="foeA" class="tip"></p><h3>Luật chạm trán</h3><ul id="rules"></ul><p>Đứa thật thà nói thẳng, đứa ba xạo thì hiểu ngược.</p></div>
       </div>
     </div>
+  </section>
+
+  <section id="duo" class="hide" role="dialog" aria-modal="true" aria-label="Đá hai người">
+    <div class="card wide">
+      <header><div><h2>Đá 2 người</h2><p id="duoS" role="status"></p></div><button id="duoBack" class="line" type="button">Màn chính</button><button id="duoGo" class="big hide" type="button">SẴN SÀNG</button></header>
+      <div id="duo-pick" class="cols">
+        <div class="way"><h3>Máy thứ nhất</h3><button id="duoMake" class="big" type="button">TẠO PHÒNG</button><p>Hiện mã QR và bốn số để máy kia vào. Hai máy ngồi chung một Wi-Fi thì mượt nhất; không có Wi-Fi thì một máy bật điểm phát sóng cho máy kia.</p></div>
+        <div class="way"><h3>Máy thứ hai</h3><div class="codebox"><input id="duoIn" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" placeholder="Bốn số" aria-label="Mã phòng bốn số"><button id="duoJoin" class="line" type="button">Vào phòng</button></div><button id="duoScan" class="line" type="button">Quét mã QR</button><div id="duoCam" class="hide"><video id="duoVideo" playsinline muted></video></div></div>
+      </div>
+      <div id="duo-wait" class="cols hide"><canvas id="duoQr" width="560" height="560" aria-label="Mã QR vào phòng"></canvas>
+        <div class="way"><h3>Mã phòng</h3><output id="duoCode">····</output><ol><li>Máy kia mở <b>Camera</b>, quét mã bên cạnh.</li><li>Hoặc mở <b id="duoAt">trang này</b>, bấm Đá 2 người rồi gõ bốn số.</li><li>Giữ màn hình này mở cho tới khi máy kia vào.</li></ol></div></div>
+      <div id="duo-room" class="hide">
+        <div class="sides"><div id="duoMe" class="seat"><canvas class="face" width="144" height="144"></canvas><div><em>Bạn</em><b>Bến Gió</b></div></div><button id="duoSwap" class="line" type="button" aria-label="Đổi bên"><svg viewBox="0 0 24 24"><path d="M4 8h15M14 3l5 5-5 5M20 16H5M10 11l-5 5 5 5"/></svg>Đổi bên</button><div id="duoIt" class="seat"><canvas class="face" width="144" height="144"></canvas><div><em>Máy kia</em><b>Ga Xép</b></div></div></div>
+        <h3>Trường khách</h3><div id="duoFoes" class="foes" role="group" aria-label="Chọn trường khách"></div>
+        <div class="cols"><div><h3>Thời lượng</h3><div class="seg three" id="duoLen"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button></div></div><div><h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="duoStops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div></div>
+        <div id="duoNet"><i></i><span>Đang nối…</span><button id="duoStraight" class="line hide" type="button">Cho phép camera để nối thẳng</button></div>
+      </div>
+      <div id="duo-away" class="way hide"><p>Chế độ hai người cần hai máy nối thẳng với nhau, mà trang này không cho phép. Mở game ở trang riêng thì đá được ngay:</p><a id="duoSite" class="big" href="#" target="_blank" rel="noopener">MỞ TRANG ĐÁ 2 NGƯỜI</a></div>
+    </div>
+  </section>
+
+  <section id="lost" class="hide" role="alertdialog" aria-modal="true" aria-label="Mất kết nối">
+    <div class="card"><header><h2>Mất kết nối</h2><button id="lostQuit" class="big" type="button">RỜI TRẬN</button></header><p>Đang nối lại với máy kia. Trận được giữ nguyên, nối được là đá tiếp ngay chỗ này.</p><p>Nếu lâu quá, xem hai máy còn chung Wi-Fi không, và máy kia có đang mở game không.</p></div>
   </section>
 
   <section id="cup" class="hide" role="dialog" aria-modal="true" aria-label="Giải Mùa Hè">
@@ -113,7 +137,7 @@
 
   <section id="rest" class="hide" role="dialog" aria-modal="true" aria-label="Kết quả">
     <div class="card"><header><h2 id="restT">Hết hiệp một</h2><button id="restGo" class="big" type="button">HIỆP HAI</button></header>
-      <div class="final"><b>BẾN GIÓ</b><strong id="restS">0 – 0</strong><b class="them">GA XÉP</b></div><p id="restG"></p><div id="restX" class="hide"></div><div id="restN"></div><button id="restBack" class="line" type="button">Về màn hình chính</button></div>
+      <div class="final"><b class="us">BẾN GIÓ</b><strong id="restS">0 – 0</strong><b class="them">GA XÉP</b></div><p id="restG"></p><div id="restX" class="hide"></div><div id="restN"></div><button id="restBack" class="line" type="button">Về màn hình chính</button></div>
   </section>
 
   <section id="sheet" class="hide" role="dialog" aria-modal="true" aria-label="Tạm dừng">
