@@ -2,6 +2,8 @@
 
 Game bóng đá học đường 3D trên trình duyệt, ưu tiên điện thoại cầm ngang. Dự án cá nhân, trường, nhân vật, lời thoại, hình và tiếng đều sáng tác riêng.
 
+Chơi tại https://ben-gio-fc.vercel.app
+
 ## Chạy
 
 ```
@@ -17,10 +19,28 @@ npm run build    # đóng gói vào dist/
 - Lõi trận (không hình): `src/sim/match`. Đạo diễn góc máy, đạo cụ, phản ứng: `src/match/show.ts`. Động tác té ngã: `src/character/gags.ts`.
 - Cân bằng: `node tools/league.ts 100` cho máy đá với máy; `node tools/league.ts 60 150 mid 0.4` có người chơi giả (độ khó, tay nghề).
 
+### Phạm lỗi
+
+- Luật: `src/sim/match/foul.ts`. Xoạc trúng người thì có xác suất bị thổi (`risk`): từ sau lưng dễ dính nhất, chạm bóng trước thì hay được bỏ qua. Lỗi giữa sân đá lại ngay; gần khung thành là sút phạt có hàng rào ba người; trong vòng cấm là phạt đền.
+- Xoạc sau lưng hoặc phá pha ngon ăn thì bị ghi sổ. Có tên hai lần thì ra góc sân đứng khoanh tay 20 giây (`FOUL.stand`), đội đá thiếu người. Màn hỏi tội đầy đủ cách nhau ít nhất 40 giây (`FOUL.rest`), chạm màn hình để bỏ qua.
+- Thầy giám thị Nghiêm chỉ có hình, không nằm trong lõi trận: `src/match/referee.ts`. Lời của thầy và của thủ phạm: `REF_SAY` trong `src/match/lines.ts`.
+
+### Luân lưu
+
+- `src/sim/match/pens.ts`: năm lượt rồi đá từng cặp. Dùng khi hiệp phụ vẫn hòa, và là kiểu chơi riêng ở màn chuẩn bị.
+- Người sút chọn góc, thủ môn chọn hướng bay, rồi hai bên cùng canh nhịp. Trật hướng thì gần như chắc vào (`penChance` trong `shots.ts`). Trái và phải luôn tính theo mắt người đang bấm (`MIRROR`, `CATCH` trong `squads.ts`).
+- Máy khịa một câu trước khi sút hoặc bay, thật hay xạo tùy tính cách. Nó nhớ thói quen của người chơi (`habits` trong `duel.ts`).
+- Phạt đền và sút phạt trong trận dùng chung phần này (`startPen`).
+
+### Xem lại bàn thắng
+
+- `src/match/replay.ts`: `Tape` luôn nhớ hơn năm giây vừa đá, mỗi nhịp ghi dáng 22 người và đường bóng; `Reel` chiếu lại hai góc quay chậm. Góc máy nằm trong nhánh `replay` của `src/render/cameraRig.ts`.
+- Thời gian ăn mừng và chiếu lại là `CHEER` trong `state.ts`, thuộc lõi trận để hai máy cùng giao bóng một lúc.
+
 ## Giải Mùa Hè
 
 - Luật giải, bảy bài tập, giá điểm, chiêu mở theo vòng, học lỏm, mã lưu 20 ký tự: `src/cup/cup.ts` (không dính giao diện, có bài thử). Màn hình: `src/cup/screen.ts`. Tiểu phẩm lúc tập: `src/cup/skits.ts`.
-- Trận trong giải bắt buộc phân thắng bại: hòa thì đá hiệp phụ bàn thắng vàng (`golden` trong `makeMatch`).
+- Trận trong giải bắt buộc phân thắng bại: hòa thì đá hiệp phụ bàn thắng vàng (`golden` trong `makeMatch`), vẫn hòa thì luân lưu.
 - Lối đá của đối thủ là các hệ số `Style` trong `squads.ts`; chúng chỉ đổi cách máy quyết định, không cộng chỉ số ngầm. Đỉnh Tháp đổi sơ đồ giữa trận (`FORMS`, hàm `reform`).
 - Màn diễn của chiêu đội bạn: `src/match/stunts.ts`. Đạo cụ và phụ kiện đội đầu: `src/render/gagProps.ts`. Áo đấu và bảng màu từng trường: `src/character/look.ts`.
 - Cân bằng: `node tools/season.ts 14 150 mid 0.4` cho người chơi giả đá trọn giải, có thưởng điểm và tập luyện thật; `node tools/league.ts 60 150 mid 0.4 0 full mothan 3` đá với một trường, cộng sẵn 3 điểm chỉ số.
@@ -47,12 +67,14 @@ Mỗi máy tự chạy trọn một trận giống hệt nhau, hai máy chỉ g�
 - Vì hai máy phải tính ra cùng một số, mọi thứ trong `src/sim` chỉ được dùng `sin`, `cos`, `atan2`, `hypot`, `exp` của `src/sim/math.ts` và số ngẫu nhiên của `m.rng`. Không gọi `Math.sin`, `Math.random` hay đồng hồ ở đó: hai trình duyệt có thể ra số khác nhau ở chữ số cuối.
 - Người chơi làm gì mà đổi được trận đấu thì phải đi qua `Order` trong `src/net/frame.ts`. Màn diễn, âm thanh, lời thoại thì mỗi máy tự diễn.
 - Mỗi người cầm một bàn điều khiển `m.pads[0]` và `m.pads[1]`. Máy cầm đội khách xoay cả sân nửa vòng để đội mình luôn đá sang phải.
-- Luật riêng: cả hai cùng chọn thẻ kín, chọn xong được khịa một câu; cú sút thì cả người sút lẫn thủ môn đều phải canh nhịp; hòa thì đá hiệp phụ bàn thắng vàng. Chỉ số hai đội được kéo lại ngang nhau trong `src/data/even.ts`.
+- Luật riêng: cả hai cùng chọn thẻ kín, chọn xong được khịa một câu; cú sút thì cả người sút lẫn thủ môn đều phải canh nhịp; hòa thì đá hiệp phụ bàn thắng vàng rồi luân lưu. Chỉ số hai đội được kéo lại ngang nhau trong `src/data/even.ts`.
 - Thử tại máy: `npm run build` rồi `node tools/serve.mjs 5300`, mở hai cửa sổ. Cân sức: `node tools/duo.ts 100`. Bài thử mạng xấu nằm trong `tests/duo.test.ts`.
 
 ## Đưa lên Vercel
 
-`vercel.json` đã khai báo đủ: dựng bằng Vite, máy chủ phòng đặt ở Singapore. Nối kho mã với Vercel là mỗi lần đẩy mã sẽ tự lên bản mới. Đổi tên miền thì sửa `SITE` trong `src/duo/screen.ts`.
+`vercel.json` đã khai báo đủ: dựng bằng Vite, máy chủ phòng đặt ở Singapore. Kho `zenesiz/ben-gio-fc` đã nối với Vercel: đẩy mã lên nhánh `main` là trang tự lên bản mới sau khoảng nửa phút. Đổi tên miền thì sửa `SITE` trong `src/duo/screen.ts`.
+
+Khó vào phòng thì mở `/mang.html`: trang này tự tạo phòng rồi tự vào phòng mười lượt, báo từng lượt mất bao lâu và có nối thẳng được không.
 
 ## Tạo hình nhân vật
 
