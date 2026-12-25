@@ -40,7 +40,7 @@ export class Tape {
   clip(m: Match): Reel | null {
     const G = this.goal, end = this.n - 1; if (G < 0 || end - G < 6) return null; let lo = Math.max(0, this.n - LEN + 2); for (let k = G; k > lo; k--) if (this.at(k).cut) { lo = k; break; }
     let kick = G; while (kick > lo && !this.at(kick).kick) kick--; if (G - lo < 14) return null;
-    const total = m.tally[0] + m.tally[1], s = dirOf(this.at(G).ball.x > 0 ? 0 : 1), a = Math.max(lo, kick - 44), b = Math.max(lo, kick - 4, G - 48), c = this.at(kick), B = c.ball; let top = 0; for (let k = kick; k <= G; k++) { const q = this.at(k).ball; top = Math.max(top, Math.hypot(q.vx, q.vy, q.vz)); }
+    const total = m.tally[0] + m.tally[1], s = dirOf(this.at(G).ball.x > 0 ? 0 : 1), a = Math.max(lo, kick - 44), b = Math.max(lo, kick - 4, G - 48), B = this.at(Math.max(lo, kick - 1)).ball; let top = 0; for (let k = kick; k <= G; k++) { const q = this.at(k).ball; top = Math.max(top, Math.hypot(q.vx, q.vy, q.vz)); }
     const legs: Leg[] = [{ from: a, to: Math.min(end, G + 14), dur: 2.3, take: total % 2 ? 'side' : 'crane' }, { from: b, to: end, dur: CHEER.end - CHEER.joy - 2.3, take: (['net', 'post', 'top'] as const)[total % 3]! }];
     return new Reel(this, legs, s, this.at(G).ball.z, { x: B.x, z: B.z }, Math.round(top * 3.6), Math.round(Math.hypot(PITCH.hl * s - B.x, B.z)));
   }

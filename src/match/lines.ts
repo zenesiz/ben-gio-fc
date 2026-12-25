@@ -157,8 +157,9 @@ export const LOA = {
     'Trọng tài hôm nay để quên luật việt vị ở nhà. Hai đội thông cảm.', 'Gió cấp ba, sóng nhẹ, nước mía Ô Dù giảm hai nghìn.', 'Tìm trẻ lạc: bé tự tìm được mẹ rồi. Loa đọc hơi chậm.', 'Chú Tư bánh mì hết pa-tê. Xin nhắc lại: hết pa-tê. Bà con bình tĩnh.',
     'Mời em Tùng lớp 10A nói nhỏ lại. Loa phường nghe không kịp.', 'Con hải âu trên nóc khung thành không thuộc biên chế hai đội.', 'Ai cho cá mượn cần câu… à nhầm, ai mượn cần câu cá thì trả bác Ba.',
   ],
-  again: ['Chiếu chậm lại cho cô bác coi! Loa không có hình nên xin tả: đẹp lắm!', 'Coi lại lần nữa! Lần này loa hứa không khóc.', 'Chậm thôi, chậm thôi, cho bà Bảy tìm cái kính!'],
-  never: ['Chiếu lại bàn thua… Thôi, cô bác nhắm mắt lại dùm.', 'Coi lại để rút kinh nghiệm, chớ loa không có muốn coi đâu!'],
+  /** Hiện trong khung chiếu lại, viết vừa một dòng trên máy nhỏ. */
+  again: ['Chiếu chậm cho cô bác coi! Loa tả thêm: đẹp!', 'Coi lại lần nữa! Lần này loa hứa không khóc.', 'Chậm thôi, cho bà Bảy tìm cái kính!', 'Ai lỡ chớp mắt thì coi lại nè, miễn phí!'],
+  never: ['Bàn thua đây… Cô bác nhắm mắt lại dùm.', 'Coi để rút kinh nghiệm, chớ loa hổng ham!', 'Ai bấm chiếu lại vậy? Loa đang cố quên mà!'],
   goal: ['VÀO!!! Bà con ơi vào rồi! Ai cầm giùm cái loa, tôi ra ôm các cháu cái!', 'Bàn thắng đẹp như cơm tấm thêm trứng!', 'Lưới rung! Loa cũng rung! Vợ tôi cũng rung!'],
   lost: ['Thủng lưới rồi. Loa xin phép im lặng một phút… Hết một phút.', 'Đội khách ghi bàn. Loa phường tạm mất sóng vì buồn.'],
   save: ['Kiên bắt gọn! Tay dính như kẹo kéo!', 'Cản phá! Thủ môn hôm nay ăn sáng đầy đủ.'],

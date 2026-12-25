@@ -166,7 +166,7 @@ export class MatchShow {
     if (m.phaseT > CHEER.joy - 0.46 && m.phaseT < CHEER.joy && !this.curtain) { this.curtain = true; this.ui.wipe(); }
     if (m.phaseT < CHEER.joy || this.aired) return; this.aired = true; if (m.phaseT > CHEER.end - 0.6) return;
     const R = (this.reel = this.tape.clip(m)); if (!R) return; for (const a of this.acts) if (a.t >= 0) a.end?.(); this.acts = []; this.ui.quiet(); this.st.emotes.clear(); this.st.props.clear(); hud.hush();
-    rig.end = R.end; rig.aimZ = clamp(R.aimZ, -3.2, 3.2); rig.spot.x = R.spot.x; rig.spot.z = R.spot.z; const w = m.scorers.at(-1)!, ours = w.side === this.me; this.ui.reel(w.name.toUpperCase(), [this.feat, `${R.speed} km/giờ`, R.dist < 6 ? `cách có ${Math.max(1, R.dist)} m, hụt mới tài` : `cách ${R.dist} m`].filter(Boolean).join(' · ')); if (this.dice() < 0.6) this.loa(w.side === 0 ? LOA.again : LOA.never); s.slideUp(ours, 0.2);
+    rig.end = R.end; rig.aimZ = clamp(R.aimZ, -3.2, 3.2); rig.spot.x = R.spot.x; rig.spot.z = R.spot.z; const w = m.scorers.at(-1)!, ours = w.side === this.me; this.ui.reel(w.name.toUpperCase(), [this.feat, `${R.speed} km/giờ`, R.dist < 6 ? `cách có ${Math.max(1, R.dist)} m, hụt mới tài` : `cách ${R.dist} m`].filter(Boolean).join(' · '), `Loa phường: ${this.one(w.side === 0 ? LOA.again : LOA.never)}`); s.loa(); s.slideUp(ours, 0.2);
   }
 
   private panels(): void {

@@ -130,7 +130,7 @@ export class MatchUi {
   }
   private drop(b: Bubble): void { const i = this.bubbles.indexOf(b); if (i >= 0) this.bubbles.splice(i, 1); b.el.classList.add('out'); setTimeout(() => b.el.remove(), 200); }
   /** Khung chiếu lại bàn thắng: tên người ghi bàn và thông số cú sút; null là tắt. */
-  reel(name: string | null, info = ''): void { const e = $('reel'); e.classList.toggle('on', name !== null); if (name === null) return; e.querySelector('b')!.textContent = name; e.querySelector('span')!.textContent = info; }
+  reel(name: string | null, info = '', say = ''): void { const e = $('reel'); e.classList.toggle('on', name !== null); if (name === null) return; e.querySelector('b')!.textContent = name; e.querySelector('span')!.textContent = info; const i = e.querySelector('i')!; i.textContent = say; i.classList.toggle('hide', !say); }
   quiet(): void { for (const b of [...this.bubbles]) this.drop(b); }
 
   update(real: number, w: number, h: number): void {

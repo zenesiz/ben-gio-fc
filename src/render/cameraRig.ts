@@ -84,7 +84,7 @@ export class CameraRig {
       if (this.take === 'side') { const w = this.spot.z > 0 ? -1 : 1, x = clamp(i.bx, -50, 50); P.set(x - s * 2.2, 1.7, clamp(i.bz + w * 7.6, -33, 33)); L.set(x + s * 1.4, 0.95 + Math.max(0, i.by - 1) * 0.5, i.bz); fov = 40; rate = 9; }
       else if (this.take === 'crane') { const dx = gx - this.spot.x, dz = -this.spot.z, d = Math.hypot(dx, dz) || 1, b = lerp(8.5, 6.5, k); P.set(this.spot.x - (dx / d) * b, lerp(5.6, 4.4, k), this.spot.z - (dz / d) * b); L.set(lerp(this.spot.x, gx, 0.62), 0.7, lerp(this.spot.z, z0, 0.55)); fov = 40; rate = 6; }
       else if (this.take === 'net') { P.set(gx + s * lerp(4.3, 3.7, k), 1.35, z0 * 0.45 - Math.sign(z0 || 1) * 0.9); L.set(lerp(gx, i.bx, 0.55), Math.min(1.5, 0.7 + i.by * 0.4), lerp(z0 * 0.3, i.bz, 0.5)); fov = 52; rate = 9; }
-      else if (this.take === 'post') { const w = -Math.sign(z0 || 1); P.set(gx - s * lerp(1.6, 2.6, k), 0.42, w * lerp(5.6, 4.9, k)); L.set(gx - s * 0.7, 1.15, z0 * 0.4); fov = 50; rate = 9; }
+      else if (this.take === 'post') { const w = -Math.sign(z0 || 1); P.set(gx - s * lerp(1.5, 2.4, k), 1.75, w * lerp(5.8, 5.1, k)); L.set(gx - s * 0.5, 0.85, z0 * 0.42); fov = 50; rate = 9; }
       else { P.set(gx - s * lerp(6.6, 5.6, k), lerp(8.2, 7, k), z0 * 0.2); L.set(gx - s * 0.1, 0.4, z0 * 0.35); fov = 44; rate = 9; }
     } else if (this.shot === 'aim') {
       // Sau vai người sút, thấy trọn khung thành và thủ môn
