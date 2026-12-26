@@ -56,6 +56,15 @@ export class MatchUi {
   }
   /** Dòng nhắc nhỏ khi phải đợi máy kia; null là cất đi. */
   wait(text: string | null): void { const e = $('wait'); if (text !== null && e.textContent !== text) e.textContent = text; e.classList.toggle('on', text !== null); }
+  /** Bật lớp chữ của bài nhập môn, cất bảng tỉ số và bản đồ nhỏ. */
+  school(on: boolean): void { this.stage.classList.toggle('lesson', on); this.stage.classList.remove('taught'); this.cue([]); if (!on) $('coach').classList.remove('on'); }
+  /** Nút nào đang được chỉ tới thì sáng lên. */
+  cue(list: readonly string[]): void { this.stage.dataset.cue = list.join(' '); }
+  /** Bảng của người dạy: lời hướng dẫn, nét mặt, và đang ở chiêu thứ mấy. */
+  coach(text: string, mood: 'do' | 'good' | 'bad', at: number, of: number, face: HTMLCanvasElement | null): void {
+    const e = $('coach'); e.className = text ? `on ${mood}` : ''; this.stage.classList.toggle('taught', !text); if (!text) return; e.querySelector('p')!.textContent = text; const c = e.querySelector('canvas')!; paintFace(c, face); c.classList.toggle('hide', !face);
+    const row = $('pips'); while (row.children.length < of) row.append(document.createElement('i')); while (row.children.length > of) row.lastChild!.remove(); [...row.children].forEach((p, i) => { p.className = i < at || (i === at && mood === 'good') ? 'done' : i === at ? 'now' : ''; }); this.loaBox = { x: e.offsetLeft, w: e.offsetWidth, foot: e.offsetTop + e.offsetHeight };
+  }
   /** Đổi lời trong khung đối thủ đang hiện. */
   says(html: string): void { $('foe').querySelector('p')!.innerHTML = html; }
   score(a: number, b: number, min: number): void { const s = `${a} – ${b}`, c = `${min}'`; if (s !== this.shown.sc) { this.shown.sc = s; $('sc').textContent = s; } if (c !== this.shown.clock) { this.shown.clock = c; $('clock').textContent = c; } }
@@ -88,7 +97,7 @@ export class MatchUi {
   tag2(text: string, x: number, y: number, on: boolean): void { const e = $('tag2'); if (e.textContent !== text) e.textContent = text; e.classList.toggle('on', on); if (on) e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`; }
 
   loa(text: string, s = 4.6): void { $('loa').querySelector('span')!.textContent = text; $('loa').classList.add('on'); this.loaT = s; const e = $('loa'), a = e.getBoundingClientRect(), k = this.stage.getBoundingClientRect(), up = this.stage.offsetWidth > this.stage.offsetHeight !== k.width > k.height; /* cầm dọc máy thì cả sân khấu xoay ngang */ this.loaBox = { x: (up ? a.top - k.top : a.left - k.left) * (e.offsetWidth / Math.max(1, up ? a.height : a.width)), w: e.offsetWidth, foot: e.offsetTop + e.offsetHeight }; }
-  /** Khung loa phường đang chiếm chỗ nào ở mép trên, để bong bóng thoại né ra. */ private loaBox = { x: 0, w: 0, foot: 0 };
+  /** Khung loa phường (hoặc bảng người dạy) đang chiếm chỗ nào ở mép trên, để bong bóng thoại né ra. */ private loaBox = { x: 0, w: 0, foot: 0 };
   get loaBusy(): boolean { return this.loaT > 0; }
   wipe(): void { const w = $('wipe'); w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); }
   duel(on: boolean, goal = false): void { this.stage.classList.toggle('duel', on); this.stage.classList.toggle('scored', goal); if (!on) { $('foe').classList.remove('on'); } }
@@ -119,6 +128,7 @@ export class MatchUi {
   }
   time(k: number): void { const i = $('cards').querySelector('.time i') as HTMLElement; i.style.transform = `scaleX(${Math.max(0, k)})`; i.style.background = k < 0.3 ? 'var(--coral)' : ''; }
   hideCards(): void { $('cards').classList.remove('on'); }
+  hideVersus(): void { $('versus').classList.remove('on'); }
   versus(l: string, r: string, win: -1 | 0 | 1, fl: HTMLCanvasElement | null = null, fr: HTMLCanvasElement | null = null): void { const v = $('versus'), [cl, cr] = v.querySelectorAll('canvas'); for (const [c, f, w] of [[cl!, fl, win], [cr!, fr, -win]] as const) { paintFace(c, f); c.className = `face ${w > 0 ? 'won' : w < 0 ? 'lost' : ''}${f ? '' : ' hide'}`; } const a = v.querySelector('.l')!, b = v.querySelector('.r')!; a.textContent = l; b.textContent = r; a.className = 'l' + (win > 0 ? ' won' : win < 0 ? ' lost' : ''); b.className = 'r' + (win < 0 ? ' won' : win > 0 ? ' lost' : ''); v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); }
   /** Vòng canh nhịp khi sút hoặc bắt bóng; null là ẩn. */
   gauge(k: number | null, label = 'CHẠM!', note = ''): void { const g = $('gauge'); g.classList.toggle('on', k !== null); if (k === null) { g.classList.remove('hit'); return; } $('hand').style.transform = `rotate(${(k * 360).toFixed(1)}deg)`; const b = g.querySelector('b')!, s = g.querySelector('span')!; if (b.textContent !== label) b.textContent = label; if (s.textContent !== note) s.textContent = note; }
@@ -137,12 +147,12 @@ export class MatchUi {
   update(real: number, w: number, h: number): void {
     if (this.loaT > 0 && !this.stage.classList.contains('duel')) { this.loaT -= real; if (this.loaT <= 0) $('loa').classList.remove('on'); }
     // Đang luân lưu thì chừa dải trên cùng cho bảng chấm và khung đối thủ
-    const board = $('pens'), open = !$('foe').classList.contains('on'), roof = this.pensKey ? board.offsetTop + board.offsetHeight + 7 : -6, placed: { x: number; y: number; w: number; h: number }[] = [];
+    const board = $('pens'), taught = $('coach').classList.contains('on'), open = !$('foe').classList.contains('on'), roof = this.pensKey ? board.offsetTop + board.offsetHeight + 7 : -6, placed: { x: number; y: number; w: number; h: number }[] = [];
     for (const b of [...this.bubbles]) {
       b.left -= real; if (b.left <= 0) { this.drop(b); continue; } const p = b.at(); b.el.style.visibility = p.on ? '' : 'hidden'; if (!p.on) continue;
-      const L = this.loaBox, under = this.loaT > 0 && !this.pensKey && p.x + b.w / 2 > L.x && p.x - b.w / 2 < L.x + L.w ? L.foot + 5 : roof, side = p.y - b.h - 12 < under; const west = side && open && p.x < w * 0.45 && p.x - h * 0.08 - b.w > 4; b.el.classList.toggle('side', side); b.el.classList.toggle('west', west); // sát mép trên thì nép sang bên, không che mặt; người đứng bên trái thì nép về bên trái
+      const L = this.loaBox, under = (this.loaT > 0 || taught) && !this.pensKey && p.x + b.w / 2 > L.x && p.x - b.w / 2 < L.x + L.w ? L.foot + 5 : roof, side = p.y - b.h - 12 < under; const west = side && open && p.x < w * 0.45 && p.x - h * 0.08 - b.w > 4; b.el.classList.toggle('side', side); b.el.classList.toggle('west', west); // sát mép trên thì nép sang bên, không che mặt; người đứng bên trái thì nép về bên trái
       let x = west ? p.x - h * 0.08 - b.w : side ? Math.min(w - b.w - 10, p.x + h * 0.13) : Math.min(w - b.w - 10, Math.max(10, p.x - b.w / 2)), y = side ? Math.max(8, under, p.y + 4) : Math.min(h - b.h - 120, Math.max(8, p.y - b.h - 12)); // Hai bong bóng đè nhau: nhường lên trên, hết chỗ thì dạt sang bên của người nói
-      for (const q of placed) if (x < q.x + q.w + 6 && x + b.w + 6 > q.x && y < q.y + q.h + 4 && y + b.h + 4 > q.y) { const up = q.y - b.h - 6; if (up >= 4) y = up; else x = Math.min(w - b.w - 10, Math.max(10, p.x < q.x + q.w / 2 ? q.x - b.w - 8 : q.x + q.w + 8)); }
+      for (const q of placed) if (x < q.x + q.w + 6 && x + b.w + 6 > q.x && y < q.y + q.h + 4 && y + b.h + 4 > q.y) { const up = q.y - b.h - 6; if (up >= Math.max(4, under)) y = up; else x = Math.min(w - b.w - 10, Math.max(10, p.x < q.x + q.w / 2 ? q.x - b.w - 8 : q.x + q.w + 8)); }
       placed.push({ x, y, w: b.w, h: b.h }); b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.el.style.setProperty('--tail', `${Math.max(-b.w / 2 + 22, Math.min(b.w / 2 - 22, p.x - x - b.w / 2)).toFixed(0)}px`);
     }
   }

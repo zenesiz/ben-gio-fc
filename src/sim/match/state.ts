@@ -170,6 +170,7 @@ export interface Match extends World {
   ev: MatchEvent[];
   kickSide: Side; restT: number;
   stopMode: StopMode;
+  /** Đang ở bài nhập môn: ai không cầm máy thì chỉ đứng hoặc chạy tới chỗ được chỉ, và làm đúng động tác là chắc chắn ăn. */ tutor: boolean;
   /** Thế trận từng bên: -1 lùi sâu, 0 cân bằng, 1 dâng cao. */
   push: [number, number];
   /** Giây kể từ khi bóng đổi bên, để không tính nhầm cú bấm còn dở của nút cũ. */
@@ -204,7 +205,7 @@ export function makeMatch(seed: number, opt: MatchOpt = {}): Match {
     lastSide: 0 as Side, lastBy: 0, passTo: -1, freeT: 0, cool: 3, stops: 0, stopAt: -9, wantShot: 0, gkHold: 0,
     plan: { t: 0, path: [], chase: [-1, -1] as [number, number], press: [-1, -1] as [number, number], cover: [-1, -1] as [number, number], line: [-20, -20] as [number, number] },
     ev: [], kickSide: 0 as Side, restT: 0,
-    stopMode: opt.stops ?? ('full' as StopMode), push: [0, 0] as [number, number], since: 9, ownSide: 0 as Side, slideCool: 4, noAir: false,
+    stopMode: opt.stops ?? ('full' as StopMode), tutor: false, push: [0, 0] as [number, number], since: 9, ownSide: 0 as Side, slideCool: 4, noAir: false,
     form: ['433', '433'] as [FormId, FormId], formAt: 0, flair: 5,
   });
   m.players = men; m.keeper.on = false; m.targets = []; Object.assign(m.ball, makeBall(0, 0)); m.ball.owner = -1;

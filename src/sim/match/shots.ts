@@ -96,8 +96,10 @@ function fire(m: Match): void {
 /** Bốc kết quả theo xác suất S.p, rồi tung cú sút bay đúng tới kết quả đó. `own` là mức dễ sút trật. */
 function decide(m: Match, own: number): void {
   const S = m.shot!, p = m.men[S.by]!, g = m.men[S.gk]!, s = dirOf(p.side), gx = PITCH.hl * s, r = m.rng;
-  const goal = r() < S.p; let end: ShotEnd = 'goal';
-  if (!goal) {
+  // Bài nhập môn: thả đúng tầm là vào, nhẹ quá hay lố quá thì trật ra ngoài
+  const taught = m.tutor && S.live !== null, goal = taught ? S.pw >= 0.45 && S.pw <= 1 : r() < S.p; let end: ShotEnd = 'goal';
+  if (taught) end = goal ? 'goal' : 'wide';
+  else if (!goal) {
     const near = !S.pen || S.bz === S.gz, fence = S.pen && S.blockers.length > 0 && S.bz === S.wz ? 1 : 0, w: [ShotEnd, number][] = !near ? [['post', 0.3], ['wide', 0.7], ['block', fence]] : [['save', S.km ? 3 : 0.85], ['parry', 0.7], ['block', S.pen ? fence : S.blockers.length * 0.9], ['post', 0.28], ['wide', 0.45 * own * (S.dist > 20 ? 1.5 : 1)]]; let q = r() * w.reduce((a, b) => a + b[1], 0);
     for (const [e, k] of w) { q -= k; if (q <= 0) { end = e; break; } } if (S.sc === 'fake') end = 'save';
   }

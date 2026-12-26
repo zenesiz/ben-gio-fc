@@ -44,14 +44,16 @@ async function boot(): Promise<void> {
   const relabel = () => { game.show.ui.use(input.device, glyphs()); if (!game.match) game.show.ui.role(true, false); };
   input.onDevice = relabel; input.device = touchy ? 'touch' : 'keys'; relabel();
   $('keys').textContent = touchy ? 'Cầm ngang máy, chơi bằng hai ngón cái' : 'Chơi bằng bàn phím hoặc tay cầm, xem Bảng nút trong phần tạm dừng';
-  start.textContent = 'GIẢI MÙA HÈ'; start.disabled = false; void game.gather(); for (const id of ['quick', 'toDuo', 'drill', 'toAlbum']) $(id).classList.remove('hide');
+  start.textContent = 'GIẢI MÙA HÈ'; start.disabled = false; void game.gather(); for (const id of ['quick', 'toDuo', 'drill', 'toAlbum', 'learn']) $(id).classList.remove('hide');
+  // Người mới mở lần đầu thì bài nhập môn đứng đầu hàng; học xong hoặc bỏ qua thì lui xuống hàng dưới
+  const greet = () => { const b = $('learn'), hot = store.get('learned') === null && store.get('cup') === null; b.classList.toggle('big', hot); b.classList.toggle('hot', hot); b.classList.toggle('line', !hot); $('title').classList.toggle('fresh', hot); document.querySelector(hot ? '#title .go' : '#title .more')!.prepend(b); }; greet();
 
   const leaveTitle = () => {
     $('title').classList.add('gone'); setTimeout(() => $('title').classList.add('hide'), 400); $('hud').classList.remove('hide');
     const el = document.documentElement; // Android: toàn màn hình và khóa ngang; iPhone không hỗ trợ thì bỏ qua
     if (touchy && el.requestFullscreen) void el.requestFullscreen({ navigationUI: 'hide' }).then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => undefined);
   };
-  const toTitle = () => { game.leaveMatch(); $('rest').classList.add('hide'); $('hud').classList.add('hide'); $('title').classList.remove('hide'); requestAnimationFrame(() => $('title').classList.remove('gone')); };
+  const toTitle = () => { greet(); $('grad').classList.add('hide'); game.leaveMatch(); $('rest').classList.add('hide'); $('hud').classList.add('hide'); $('title').classList.remove('hide'); requestAnimationFrame(() => $('title').classList.remove('gone')); };
   // Trước trận: chọn độ khó và thời lượng, nhớ cho lần sau
   let level = (store.get('level') as Level | null) ?? 'easy', half = Number(store.get('half') ?? 150), stops = (store.get('stops') as StopMode | null) ?? 'full';
   const seg = (id: string, now: string, fn: (v: string) => void) => { const all = document.querySelectorAll<HTMLElement>(`#${id} button`), on = (v: string) => { for (const b of all) b.classList.toggle('on', b.dataset.v === v); }; for (const b of all) b.addEventListener('click', () => { on(b.dataset.v!); fn(b.dataset.v!); }); on(now); };
@@ -71,6 +73,13 @@ async function boot(): Promise<void> {
     await game.startMatch(inCup ? { level: cup.cup.level, half: half || 150, stops, rival: cup.rival, venue: ground(), ...cup.squads, golden: true } : { level, half: half || 150, pens: half === 0, stops, rival: foe, venue: ground() }, (k) => { go.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; });
     busy = false; go.disabled = kick.disabled = false; go.textContent = was; $('setup').classList.add('hide'); $('rest').classList.add('hide'); cup.close(); leaveTitle();
   };
+  // Bài nhập môn: một buổi tập ngắn ngay trên sân nhà, bỏ qua lúc nào cũng được
+  const learn = async () => {
+    if (busy) return; busy = true; const b = $<HTMLButtonElement>('learn'), again = $<HTMLButtonElement>('gradAgain'); b.disabled = again.disabled = true; game.sound.unlock();
+    await game.startMatch({ level: 'easy', half: 150, stops: 'full', rival: 'gaxep', lesson: true }, (k) => { b.textContent = `Gọi đủ người ${Math.round(k * 100)}%`; }); busy = false; inCup = false; b.disabled = again.disabled = false; b.textContent = 'Học đá 90 giây'; $('grad').classList.add('hide'); leaveTitle();
+  };
+  $('learn').addEventListener('click', () => void learn()); $('gradAgain').addEventListener('click', () => void learn()); $('gradBack').addEventListener('click', () => toTitle()); $('gradGo').addEventListener('click', () => { toTitle(); cup.open(); });
+  $('skipLesson').addEventListener('click', () => { store.set('learned', '1'); game.sound.pop(0); toTitle(); }); game.onGraduate = () => { store.set('learned', '1'); $('grad').classList.remove('hide'); };
   const cup = new CupScreen({ read: () => store.get('cup'), write: (s) => store.set('cup', s), snap: (t, i) => game.snap(t, i), act: (id, say) => { game.sound.unlock(); game.act(id, say); }, sound: (w) => { game.sound.unlock(); if (w === 'ok') game.sound.sting(true); else if (w === 'no') game.sound.pop(0); else game.sound.card(); }, play: () => { inCup = true; void enter(); }, home: () => undefined, stage: (on) => { game.rig.lean = on ? 2.05 : 1.35; } }, level);
   const duo = new DuoScreen({ game, build: __BUILD__, read: store.get, write: store.set, tap: () => { game.sound.unlock(); game.sound.card(); }, enter: () => { inCup = false; $('setup').classList.add('hide'); $('rest').classList.add('hide'); $('sheet').classList.add('hide'); $('title').classList.remove('under'); leaveTitle(); }, leave: () => { $('sheet').classList.add('hide'); toTitle(); } });
   $('toDuo').addEventListener('click', () => { game.sound.unlock(); duo.open(); });
@@ -98,7 +107,7 @@ async function boot(): Promise<void> {
   input.onKey = (c) => { if (game.match && game.mode === 'play') { const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(c); if (n >= 0) { const b = document.querySelectorAll<HTMLButtonElement>('#cards.on .pick')[n]; if (b && !b.disabled) game.show.ui.onPick(n); } if (['KeyJ', 'KeyK', 'KeyL', 'KeyI'].includes(c) || (input.layout === 'arrows' && ['KeyS', 'KeyD'].includes(c))) game.show.tap(); if (c === 'KeyZ') game.show.push(-1); if (c === 'KeyX') game.show.push(1); } if (c === 'KeyR') game.freshBall(); if (c === 'KeyF') $('fps').click(); if (c === 'Escape' || c === 'KeyP') { if (!$('album').classList.contains('hide')) album.close(); else if (!$('guide').classList.contains('hide')) $('guide').classList.add('hide'); else if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) open(false); } };
 
   // Tay cầm: bốn nút mặt chọn thẻ, phím lên xuống chỉnh thế trận, Start tạm dừng, nút dưới cùng bấm nút lớn của bảng đang mở
-  const panels = ['guide', 'album', 'report', 'lost', 'rest', 'code', 'train', 'cup', 'duo', 'setup', 'sheet', 'title'];
+  const panels = ['guide', 'album', 'report', 'lost', 'grad', 'rest', 'code', 'train', 'cup', 'duo', 'setup', 'sheet', 'title'];
   input.onPad = (b) => {
     if (b === 9) { if (game.mode === 'play') open(true); else if (game.mode === 'pause' && report.classList.contains('hide')) { $('guide').classList.add('hide'); open(false); } return; }
     const top = panels.find((id) => !$(id).classList.contains('hide') && !$(id).classList.contains('gone'));

@@ -124,6 +124,7 @@ function crowd(m: Match, dt: number, skip: number[]): void {
     if (p.gag || skip.includes(p.id)) continue;
     if (p.trick) { stepTrick(p, dt, pace(p)); continue; } if (p.wind > 0) { stepWind(m, p, dt); if (p.gag) continue; movePlayer(p, 0, 0, 0, false, false, dt); continue; }
     if (p.act === 'kick') { const done = p.kick!.done; stepKick(m, p, IDLE, dt); if (!done && p.kick?.done) launched(m, p); continue; }
+    if (m.tutor) { run(m, p, dt, 0.3); continue; }
     p.aiLag -= dt; const has = b.owner === p.id, P = m.pads[p.side], hot = m.plan.chase[p.side] === p.id || m.plan.press[p.side] === p.id || (P !== null && ((P.rush && isGk(p)) || (P.call && m.plan.cover[p.side] === p.id)));
     if (has && isGk(p)) { m.gkHold -= dt; p.aiX = p.x; p.aiZ = p.z; p.heading = wrap(p.heading + clamp(wrap((p.side === 0 ? Math.PI / 2 : -Math.PI / 2) - p.heading), -5 * dt, 5 * dt)); movePlayer(p, 0, 0, 0, false, true, dt); if (m.gkHold <= 0 && m.phase === 'play') distribute(m, p); continue; }
     if (p.aiLag <= 0 || hot) { if (p.aiLag <= 0) p.aiLag = (0.16 + m.rng() * 0.1) * (1 + 1.5 * felt(m, 'blackout')); else if (has) { run(m, p, dt); continue; } if (has) carry(m, p); else think(m, p); if (p.act !== 'move') continue; }
@@ -155,7 +156,7 @@ function gained(m: Match, p: Man): void {
 }
 
 function contact(m: Match): void {
-  const o = m.ball.owner; if (o < 0) return; const a = m.men[o]!; if (isGk(a) || a.immune > 0 || a.act === 'kick' || a.gag || (a.trick && a.trick.win) || m.ball.y > 0.7) return;
+  const o = m.ball.owner; if (o < 0 || m.tutor) return; const a = m.men[o]!; if (isGk(a) || a.immune > 0 || a.act === 'kick' || a.gag || (a.trick && a.trick.win) || m.ball.y > 0.7) return;
   const D = foe(a.side), PD = m.pads[D], mineD = PD !== null; let best: Man | null = null, bd = 9;
   for (let k = D * 11; k < D * 11 + 11; k++) {
     const d = m.men[k]!; if (d.gag || d.lockout > 0 || d.act === 'kick' || d.wind > 0) continue; const dx = d.x - a.x, dz = d.z - a.z, n = hypot(dx, dz); if (n > 1.7 || n >= bd) continue;

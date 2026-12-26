@@ -60,7 +60,7 @@ export function strikeNow(m: Match, p: Man, w: Want, i: Input): void {
     if (!canShoot(p)) { clear(m, p, i); return; }
     // Chạm nút là dừng lại chọn thẻ như thường; giữ nút là sút luôn trong nhịp chạy
     if (w.tap && !w.mod && !w.curl && m.stopMode !== 'off') { m.wantShot = p.id + 1; return; }
-    const out = Math.abs(PITCH.hl * dirOf(p.side) - gkOf(m, foe(p.side)).x); startLive(m, p, { kind: w.mod ? 'chip' : w.curl ? 'curl' : w.tap && out > 5 ? 'chip' : 'drive', power: w.tap ? 0.6 : w.power, mz: i.mz }); return;
+    const out = Math.abs(PITCH.hl * dirOf(p.side) - gkOf(m, foe(p.side)).x); startLive(m, p, { kind: w.mod ? 'chip' : w.curl ? 'curl' : w.tap && out > 5 ? 'chip' : 'drive', power: w.tap ? (m.tutor ? 0.2 : 0.6) : w.power, mz: i.mz }); return; // bài nhập môn dạy giữ nút nên chạm vội là nhẹ hều
   }
   const o = target(m, p, w, i); if (!o) return; doPass(m, p, o);
   // Chuyền rồi băng lên: tự động khi đang bứt tốc, hoặc khi người chơi chủ ý bật tường

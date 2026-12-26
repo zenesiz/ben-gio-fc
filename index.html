@@ -58,6 +58,7 @@
   <div id="gauge"><svg viewBox="0 0 200 200"><circle class="base" cx="100" cy="100" r="78"/><circle class="fine" cx="100" cy="100" r="78"/><circle class="sweet" cx="100" cy="100" r="78"/><g id="hand"><path d="M100 100V14"/></g></svg><b>CHẠM!</b><span></span></div>
   <div id="call" aria-live="polite"></div>
   <div id="pens" role="status" aria-label="Bảng luân lưu"></div>
+  <div id="coach" role="status"><canvas class="face" width="144" height="144"></canvas><div><p></p><div id="pips" aria-hidden="true"></div></div></div><div id="swipe" aria-hidden="true"><i></i></div><button id="skipLesson" class="line" type="button">Bỏ qua</button>
   <div id="wipe"></div>
   <div id="bars"><i></i><i></i></div>
   <div id="reel" role="status"><em>XEM LẠI</em><i></i><p><b></b><span></span></p></div>
@@ -66,7 +67,7 @@
   <section id="title">
     <div class="logo"><em>Đội bóng trường</em><h1><span>BẾN</span><span>GIÓ</span></h1></div>
     <div class="go"><button id="start" class="big" type="button" disabled>ĐANG DỰNG SÂN…</button><button id="quick" class="big plain hide" type="button">ĐÁ NHANH</button><button id="toDuo" class="big plain hide" type="button">ĐÁ 2 NGƯỜI</button></div>
-    <div class="more"><button id="drill" class="line hide" type="button">Sân tập</button><button id="toAlbum" class="line hide" type="button">Kỷ yếu cầu thủ</button><p class="keys" id="keys"></p></div>
+    <div class="more"><button id="learn" class="line hide" type="button">Học đá 90 giây</button><button id="drill" class="line hide" type="button">Sân tập</button><button id="toAlbum" class="line hide" type="button">Kỷ yếu cầu thủ</button><p class="keys" id="keys"></p></div>
   </section>
 
   <section id="setup" class="hide" role="dialog" aria-modal="true" aria-label="Chuẩn bị trận đấu">
@@ -140,6 +141,13 @@
   <section id="rest" class="hide" role="dialog" aria-modal="true" aria-label="Kết quả">
     <div class="card"><header><h2 id="restT">Hết hiệp một</h2><button id="restGo" class="big" type="button">HIỆP HAI</button></header>
       <div class="final"><b class="us">BẾN GIÓ</b><strong id="restS">0 – 0</strong><b class="them">GA XÉP</b></div><p id="restG"></p><div id="restX" class="hide"></div><div id="restN"></div><button id="restBack" class="line" type="button">Về màn hình chính</button></div>
+  </section>
+
+  <section id="grad" class="hide" role="dialog" aria-modal="true" aria-label="Xong bài nhập môn">
+    <div class="card"><header><h2>Xong bài nhập môn!</h2><button id="gradGo" class="big" type="button">GIẢI MÙA HÈ</button></header>
+      <p>Thầy Nghiêm chấm chín điểm. Trừ một điểm vì áo chưa bỏ vô quần.</p>
+      <h3>Mang theo ra sân</h3><ul class="memo"><li><b>Dạng chân</b> thì xỏ háng, <b>khép chân</b> thì rê qua, <b>xoạc tới</b> thì hất qua đầu.</li><li>Đứa thật thà nói sao làm vậy. Đứa ba xạo nói gì thì hiểu ngược lại.</li><li>Chạm nút là gần và nhẹ, giữ nút là xa và mạnh.</li></ul>
+      <div class="pair"><button id="gradAgain" class="line" type="button">Học lại</button><button id="gradBack" class="line" type="button">Màn chính</button></div></div>
   </section>
 
   <section id="sheet" class="hide" role="dialog" aria-modal="true" aria-label="Tạm dừng">

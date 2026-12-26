@@ -9,6 +9,7 @@ import { BENCH, PHOTO } from './character/photo.ts';
 import { Studio, type Faces } from './character/portrait.ts';
 import { BENGIO, REF, rivalLook } from './character/look.ts';
 import type { InputHub } from './input/input.ts';
+import { Beacon } from './render/beacon.ts';
 import { BallView } from './render/ballView.ts';
 import { CameraRig } from './render/cameraRig.ts';
 import { AimMark, Fx, PlayerRing } from './render/fx.ts';
@@ -102,6 +103,7 @@ export class Game {
   private lesson = 0;
   private lessonT = 0;
   stats = { calls: 0, tris: 0 };
+  /** Mốc của bài nhập môn: một chỗ trên cỏ, hoặc số thứ tự của người đang được chỉ. */ private guidepost: { x: number; z: number } | number | null = null; private readonly beacon = new Beacon(); /** Học xong bài nhập môn. */ onGraduate: (() => void) | null = null;
   /** Chỗ để màn giải đấu ghi sổ khi trận kết thúc. */ onResult: ((m: Match) => Wrap | null) | null = null;
   private rival: RivalId = 'gaxep';
   private gear: { id: GearId; view: Gear } | null = null; private ref: Referee | null = null;
@@ -123,6 +125,7 @@ export class Game {
       rig: this.rig, sound: this.sound, fx: this.fx, emotes: this.emotes, props: this.props, hud, get size() { return game.size; }, ball: this.ball.pos, cineOn: () => this.cineOn, touch: () => input.touch, device: () => input.device, rumble: (k, ms) => input.rumble(k, ms),
       ref: () => this.ref, body: (id) => (id === REF_ID && this.ref ? this.ref.ch.root.position : men[id]!.ch.root.position), project: (x, y, z) => { V.set(x, y, z).project(this.rig.cam); return { x: (V.x * 0.5 + 0.5) * this.size.w, y: (0.5 - V.y * 0.5) * this.size.h, on: V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.15 }; },
       flash: (id, v) => { men[id]!.ch.u.uFlash.value = v; }, freeze: (t) => { this.stopFor = Math.max(this.stopFor, t); }, streaks: (t) => { this.lineFor = t; }, heat: (v) => { this.crowdHeat = v; }, done: (m) => this.onResult?.(m) ?? null, soot: (id, s) => { men[id]!.soot = s; }, face: (id) => this.faces[id] ?? null,
+      mark: (at) => { this.guidepost = at; }, layout: () => ({ arrows: input.layout === 'arrows', two: input.two }), graduate: () => this.onGraduate?.(),
     });
     try { this.lesson = Number(localStorage.getItem('bengio.lesson') ?? 0); } catch { /* chế độ riêng tư */ }
   }
@@ -135,7 +138,7 @@ export class Game {
     this.goals = [new GoalView(1), new GoalView(-1)]; this.scene.add(...this.goals.map((g) => g.group));
     this.training = new Training(); this.scene.add(this.training.group); step('Gọi Hải ra sân'); await rest();
     try { await this.cast.load('hai', ['hai']); this.modern = true; } catch (e) { console.warn('Chưa có mô hình mới, dùng bản cũ', e); }
-    this.addMan(0); this.ring2.mesh.visible = false; this.scene.add(this.ball.group, this.ring.mesh, this.ring2.mesh, this.mark.mesh, this.fx.mesh, this.fx.lines, this.emotes.mesh, this.props.group);
+    this.addMan(0); this.ring2.mesh.visible = false; this.scene.add(this.ball.group, this.ring.mesh, this.ring2.mesh, this.mark.mesh, this.beacon.group, this.fx.mesh, this.fx.lines, this.emotes.mesh, this.props.group);
     light.uFixedMap.value = null; this.scene.updateMatrixWorld(true);
     this.shadows.bake(this.renderer, this.scene, STATIC_LAYER, 2048);
     this.capture(); this.capture();
@@ -308,7 +311,7 @@ export class Game {
         if (N && this.match && !N.ready) { this.acc = Math.min(this.acc, DT); break; }
         this.acc -= DT; const M = this.match;
         // Lấy sự kiện ra khỏi hàng đợi trước khi diễn: lỡ một màn diễn hỏng thì chỉ mất màn đó, trận vẫn chạy tiếp
-        if (M) { if (N) { this.show.beat(); N.step(M); } else stepMatch(M, inp, DT); this.capture(); const hits = M.events.splice(0), ev = M.ev.splice(0); this.show.record(hits); for (const e of hits) this.show.physics(e); this.show.react(ev); } else { stepWorld(w, inp, DT); this.capture(); this.react(w.events); w.events.length = 0; }
+        if (M) { const L = this.show.lesson; if (N) { this.show.beat(); N.step(M); } else stepMatch(M, L ? L.before(inp) : inp, DT); this.capture(); const hits = M.events.splice(0), ev = M.ev.splice(0); this.show.record(hits); for (const e of hits) this.show.physics(e); this.show.react(ev); L?.after(ev); } else { stepWorld(w, inp, DT); this.capture(); this.react(w.events); w.events.length = 0; }
       }
     }
     N?.flush(); this.present(clamp(this.acc / DT, 0, 1), dt, real);
@@ -379,7 +382,7 @@ export class Game {
     this.training.update(w, this.time); this.venue.update({ t: this.time, dt: real, m: M, face: this.mug, s: this.turned ? -1 : 1 });
     this.crowdHeat = Math.max(0, this.crowdHeat - real * 0.42); this.venue.cheer.value += (Math.min(1, this.crowdHeat) - this.venue.cheer.value) * damp(7, real);
     this.lineFor = Math.max(0, this.lineFor - real);
-    this.fx.update(dt, real); this.mark.update(real); this.sound.update(real);
+    this.fx.update(dt, real); this.mark.update(real); this.sound.update(real); const G = M ? this.guidepost : null; if (typeof G === 'number') { const q = this.men[G]!.ch.root.position; this.beacon.set({ x: q.x, z: q.z, ring: false }, this.time); } else this.beacon.set(G ? { ...G, ring: true } : null, this.time);
     if (this.refill > 0) { this.refill -= dt; if (this.refill <= 0) { resetTargets(w); this.hud.score(w.score.goals, 0); } }
   }
 

@@ -95,7 +95,7 @@ export function odds(a: Man, d: Man, ac: Cmd, dc: Cmd, am: MoveId | null, dm: Mo
 
 function settle(m: Match, a: Man, d: Man): void {
   const D = m.duel!, r = m.rng(); D.p = odds(a, d, D.ac!, D.dc!, D.am, D.dm);
-  D.win = r < D.p ? 'a' : D.ac !== 'move' && D.dc !== 'move' && r > 1 - (1 - D.p) * 0.24 ? 'loose' : 'd';
+  D.win = m.tutor ? (BEATS[D.ac as RingCmd] === D.dc ? 'a' : 'd') : r < D.p ? 'a' : D.ac !== 'move' && D.dc !== 'move' && r > 1 - (1 - D.p) * 0.24 ? 'loose' : 'd';
   if (D.am) cheer(m, a.side, -MOVES[D.am].cost); if (D.dm) cheer(m, d.side, -MOVES[D.dm].cost);
   // Chiêu chuyền: tìm sẵn người nhận ở phía trên
   if (D.am && MOVES[D.am].kind === 'pass' && D.win === 'a') { let best = -1, bs = -1e9; const s = dirOf(a.side); for (const q of m.men) { if (q.side !== a.side || q === a || isGk(q)) continue; const o = passLine(m, a, q, false), k = ((q.x - a.x) * s) / 18 + clamp(o.open, -2, 2) * 0.12 - Math.abs(o.d - 18) * 0.03; if (o.d > 5 && o.d < 36 && k > bs) { bs = k; best = q.id; } } D.mate = best; }
