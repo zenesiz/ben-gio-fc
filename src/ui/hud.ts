@@ -19,8 +19,8 @@ export class Hud {
   }
 
   toStage = (e: { clientX: number; clientY: number }): { x: number; y: number; w: number; h: number } => {
-    const vw = innerWidth, vh = innerHeight;
-    return this.turned ? { x: e.clientY, y: vw - e.clientX, w: vh, h: vw } : { x: e.clientX, y: e.clientY, w: vw, h: vh };
+    const r = this.stage.getBoundingClientRect();
+    return this.turned ? { x: e.clientY - r.top, y: r.right - e.clientX, w: r.height, h: r.width } : { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
   };
 
   score(goals: number, marks: number): void {

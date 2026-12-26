@@ -30,6 +30,7 @@ function pupil(R: Run, off: Partial<Record<number, boolean>> = {}): (i: Input) =
   };
 }
 const two = (R: Run): boolean => R.L.count === 8;
+const kept = new Map<Run, (i: Input) => void>(), pupilOf = (R: Run): ((i: Input) => void) => { if (!kept.has(R)) kept.set(R, pupil(R)); return kept.get(R)!; };
 
 test('làm đúng lời thì học xong cả chín chiêu, chưa tới 90 giây', () => {
   const R = school(); R.go(90, pupil(R)); assert.ok(R.done(), R.log.join('\n')); assert.equal(R.L.count, 9); assert.ok(R.secs() < 60, `${R.secs()}`); assert.ok(!R.log.some((l) => /^\d+bad/.test(l)), R.log.join('\n'));
@@ -46,4 +47,8 @@ test('hạt giống nào cũng qua được: chiêu đúng là chắc ăn', () =
 test('nút chưa học tới thì bấm cũng như không', () => {
   const R = school(); R.go(20, (i) => { i.shoot = i.pass = i.slide = i.through = true; i.lob = i.keeper = i.swap = true; }); assert.equal(R.L.step, 0); assert.equal(R.m.ball.owner, 0); assert.equal(R.m.shot, null);
 });
+test('bấm nút chưa học tới thì được trả lời, rồi lời dặn cũ quay lại', () => {
+  const R = school(); R.go(1.2); const said = R.log.length; R.go(0.3, (i) => { i.shoot = i.swap = true; }); assert.match(R.log.at(-1)!, /^0bad Nút đó học sau/); assert.equal(R.log.length, said + 1, 'giữ nút thì chỉ nhắc một lần'); R.go(2.4); assert.match(R.log.at(-1)!, /^0do /); assert.equal(R.L.step, 0);
+});
+test('nút có hai việc thì việc nào đang học cũng không bị nhắc', () => { const R = school(); R.go(60, (i) => { pupilOf(R)(i); if (i.slide) i.lob = true; }); assert.ok(!R.log.some((l) => l.includes('học sau')), R.log.join('\n')); });
 test('trận thường không dính luật của bài nhập môn', () => { assert.equal(makeMatch(3).tutor, false); });

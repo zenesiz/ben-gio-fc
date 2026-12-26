@@ -88,6 +88,8 @@ Mỗi máy tự chạy trọn một trận giống hệt nhau, hai máy chỉ g�
 
 `vercel.json` đã khai báo đủ: dựng bằng Vite, máy chủ phòng đặt ở Singapore. Kho `zenesiz/ben-gio-fc` đã nối với Vercel: đẩy mã lên nhánh `main` là trang tự lên bản mới sau khoảng nửa phút. Đổi tên miền thì sửa `SITE` trong `src/duo/screen.ts`.
 
+Cảm ứng trục trặc trên máy nào thì mở `/cham.html` trên máy đó: trang này dùng đúng bộ theo dõi ngón tay của game (`src/input/fingers.ts`), vẽ ra những gì máy thật sự báo về và nói hỏng ở luồng nào.
+
 Khó vào phòng thì mở `/mang.html`: trang này tự tạo phòng rồi tự vào phòng mười lượt, báo từng lượt mất bao lâu và có nối thẳng được không.
 
 ## Tạo hình nhân vật

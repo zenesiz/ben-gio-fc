@@ -15,6 +15,8 @@ export interface LessonKit {
   say: (id: number, text: string, wait?: number) => void; wipe: () => void; /** Vừa dựng lại cảnh: ai đang diễn sẵn thì đừng kêu lên lần nữa. */ hush: () => void; ding: (good: boolean) => void; end: () => void;
 }
 type Key = keyof Input;
+/** Mỗi nút trên màn hình, kèm việc nó làm khi mất bóng. */
+const BUTTONS: readonly (readonly Key[])[] = [['shoot', 'swap'], ['pass'], ['through', 'call'], ['lob', 'slide']];
 interface Step {
   text: (n: Names) => string; cue: readonly Cue[]; allow: readonly Key[]; /** Chỉ dạy ở bố cục đủ bốn nút, hoặc chỉ ở bố cục gọn hai nút. */ only?: 'four' | 'two'; /** Kéo màn trước khi dựng cảnh. */ cut?: boolean;
   set: () => void; each?: () => void; ok: (ev: readonly MatchEvent[]) => boolean; /** Hỏng thì nói vì sao rồi dựng lại cảnh. */ miss?: (ev: readonly MatchEvent[]) => string | null;
@@ -32,7 +34,7 @@ const far = (a: { x: number; z: number }, b: { x: number; z: number }): number =
  */
 export class Lesson {
   private readonly m: Match; private readonly k: LessonKit; private readonly steps: Step[]; private i = -1; private t = 0; private at: 'wait' | 'cut' | 'do' | 'good' | 'bad' | 'over' = 'wait';
-  private spot = { x: 0, z: 0 }; private top = 0; private lap = 0; private near = false; private won: 'a' | 'd' | 'loose' | null = null; private power = 0; private slid = -1; private tries = 0; private raw = 0; private fn = 0; private said = '';
+  private spot = { x: 0, z: 0 }; private top = 0; private lap = 0; private near = false; private won: 'a' | 'd' | 'loose' | null = null; private power = 0; private slid = -1; private tries = 0; private raw = 0; private fn = 0; private nagT = 0; private pushed = false; /** Lời dặn đang hiện. */ private order = ''; private said = '';
   constructor(m: Match, k: LessonKit) { this.m = m; this.k = k; m.tutor = true; m.dog.due = -1; m.prank = null; this.cast([]); this.steps = this.plan().filter((s) => !s.only || (s.only === 'two') === k.two()); k.hush(); }
 
   get done(): boolean { return this.at === 'over'; }
@@ -40,16 +42,21 @@ export class Lesson {
   /** Đang học tới chiêu thứ mấy, tính từ 0. */ get step(): number { return this.i; }
   start(): void { this.next(); }
   private next(): void { this.i++; this.tries = 0; const s = this.steps[this.i]; if (!s) { this.at = 'over'; this.k.cue([]); this.k.mark(null); this.k.end(); return; } if (s.cut) { this.at = 'cut'; this.t = 0; this.k.cue([]); this.k.mark(null); this.k.wipe(); } else this.begin(); }
-  private begin(): void { const s = this.steps[this.i]!; this.near = false; this.won = null; this.slid = -1; this.power = 0; this.at = 'do'; this.t = 0; s.set(); this.k.hush(); this.k.cue(s.cue); this.tell(s.text(this.k.names())); }
+  private begin(): void { const s = this.steps[this.i]!; this.near = false; this.nagT = 0; this.won = null; this.slid = -1; this.power = 0; this.at = 'do'; this.t = 0; s.set(); this.k.hush(); this.k.cue(s.cue); this.tell(s.text(this.k.names())); }
   /** Đổi lời hướng dẫn giữa chừng; nói trùng câu cũ thì thôi. */
-  private tell(text: string, mood: 'do' | 'good' | 'bad' = 'do'): void { const key = `${this.i}${mood}${text}`; if (key === this.said) return; this.said = key; this.k.coach(text, mood, this.i, this.steps.length); }
+  private tell(text: string, mood: 'do' | 'good' | 'bad' = 'do'): void { const key = `${this.i}${mood}${text}`; if (key === this.said) return; this.said = key; this.order = text; this.nagT = 0; this.k.coach(text, mood, this.i, this.steps.length); }
 
   /** Gọi trước mỗi bước mô phỏng: giữ đồng hồ đứng yên, dắt người phụ diễn, và chỉ cho qua những nút của chiêu đang học. */
   before(i: Input): Input {
     const m = this.m, s = this.steps[this.i]; m.clock = 0; m.cool = 9; m.stops = 0; m.spirit[0] = m.spirit[1] = 0; for (const id of [HAI, NHAT, VU]) m.men[id]!.stam = 1; this.t += DT; if (this.at === 'over' || m.phase === 'goal') m.phaseT = Math.min(m.phaseT, 2.7);
     if (this.at === 'cut' && this.t >= 0.46) this.begin(); else if (this.at === 'bad' && this.t >= 1.7) { this.at = 'cut'; this.t = 0; this.k.wipe(); } else if (this.at === 'good' && this.t >= s!.rest) this.next(); else if (this.at === 'do') s!.each?.();
-    const open: readonly Key[] = this.at === 'do' ? this.steps[this.i]!.allow : this.at === 'good' ? RUN : [], has = (k: Key): boolean => open.includes(k); if (i.fn !== undefined && i.fn !== this.raw) { this.raw = i.fn; if (has('fn')) this.fn++; }
+    const open: readonly Key[] = this.at === 'do' ? this.steps[this.i]!.allow : this.at === 'good' ? RUN : [], has = (k: Key): boolean => open.includes(k); if (i.fn !== undefined && i.fn !== this.raw) { this.raw = i.fn; if (has('fn')) this.fn++; } this.nag(i, has);
     return { mx: has('mx') ? i.mx : 0, mz: has('mz') ? i.mz : 0, sprint: has('sprint') && i.sprint, shoot: has('shoot') && i.shoot, pass: has('pass') && i.pass, through: has('through') && !!i.through, lob: false, mod: false, curl: false, slide: has('slide') && !!i.slide, swap: false, call: false, keeper: false, fx: i.fx ?? 0, fz: i.fz ?? 0, fn: this.fn, two: i.two ?? false };
+  }
+  /** Bấm trúng nút chưa học tới thì phải nói một câu, im re là người ta tưởng máy hỏng. */
+  private nag(i: Input, has: (k: Key) => boolean): void {
+    const wrong = this.at === 'do' && BUTTONS.some(([k, ...also]) => !!i[k] && !has(k) && !also.some(has)); if (this.nagT > 0 && (this.nagT -= DT) <= 0 && this.at === 'do') this.k.coach(this.order, 'do', this.i, this.steps.length);
+    if (wrong && !this.pushed) { this.nagT = 2.2; this.k.coach(`Nút đó học sau. ${this.order}`, 'bad', this.i, this.steps.length); } this.pushed = wrong;
   }
   /** Gọi sau mỗi bước, kèm những gì vừa xảy ra. */
   after(ev: readonly MatchEvent[]): void {

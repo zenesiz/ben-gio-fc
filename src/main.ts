@@ -37,7 +37,8 @@ async function boot(): Promise<void> {
   await game.build((s) => { start.textContent = `${s.toUpperCase()}…`; });
 
   let showFps = store.get('fps') === '1';
-  const touchy = matchMedia('(pointer: coarse)').matches; input.touch = touchy;
+  // Safari để chế độ "trang web cho máy tính" thì iPhone tự nhận là máy Mac có chuột: vẫn phải coi là máy cảm ứng
+  const touchy = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && /Mac|iPhone|iPad/.test(`${navigator.platform} ${navigator.userAgent}`)); input.touch = touchy;
   // Nhãn nút theo thiết bị đang cầm; phím theo sơ đồ đã chọn
   input.layout = (store.get('keys') as KeyLayout | null) ?? 'wasd';
   const glyphs = () => (input.device === 'touch' || input.device === 'keys' ? (input.layout === 'wasd' ? GLYPH.keys : { ...GLYPH.keys, pass: 'S', shoot: 'D', through: 'W', lob: 'A', r2: 'C' }) : GLYPH[input.device]);
@@ -136,7 +137,9 @@ async function boot(): Promise<void> {
     navigator.clipboard?.writeText(t.value).then(ok).catch(() => { t.focus(); t.select(); if (document.execCommand('copy')) ok(); else b.textContent = 'Giữ vào ô chữ để chép'; });
   });
 
-  const fit = () => game.resize(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
+  // Safari báo kích thước trễ sau khi xoay máy, và hay để trang lệch lên một khúc sau khi bàn phím đóng: đo lại vài nhịp và kéo về đúng chỗ
+  const fit = () => { if (scrollX || scrollY || (visualViewport?.offsetTop ?? 0) > 1) scrollTo(0, 0); game.resize(); }, again = () => { for (const t of [60, 250, 600]) setTimeout(fit, t); };
+  addEventListener('resize', fit); addEventListener('orientationchange', again); visualViewport?.addEventListener('resize', fit); document.addEventListener('focusout', again); addEventListener('pageshow', again);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (game.mode === 'play') open(true); game.sound.pause(true); } else if (duo.on) void duo.awake(true); });
   document.addEventListener('pointerup', () => { if (game.mode === 'play') game.sound.unlock(); });
   for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('.card, input, a, button:not(#shoot):not(#pass)')) e.preventDefault(); }, { passive: false });
