@@ -20,7 +20,7 @@ export class Buffalo {
     // Con cò trắng đậu trên lưng, trâu chạy là nó bay lên
     this.bird.add(solid([bit(ball(0.1, 12, 8), '#fffdf6', [0, 0.26, 0], [-0.3, 0, 0], [0.8, 0.9, 1.5]), bit(rod(0.022, 0.03, 0.2, 6), '#fffdf6', [0, 0.41, 0.13], [0.2, 0, 0]), bit(ball(0.045, 10, 6), '#fffdf6', [0, 0.52, 0.16]), bit(rod(0.004, 0.016, 0.15, 6), '#f2a03a', [0, 0.505, 0.26], [1.62, 0, 0]), bit(rod(0.009, 0.009, 0.2, 5), '#3a3540', [0.03, 0.09, 0]), bit(rod(0.009, 0.009, 0.2, 5), '#3a3540', [-0.03, 0.09, 0])]));
     for (const s of [1, -1]) { const w = new THREE.Group(); w.add(solid([bit(ball(0.1, 10, 6), '#f3f0e6', [s * 0.13, 0, -0.02], [0, 0, 0], [1.7, 0.16, 0.95])])); w.position.set(s * 0.06, 0.3, 0); this.wings.push(w); this.bird.add(w); }
-    this.root.add(this.body, this.head, this.tail, this.bird); this.root.traverse((o) => { o.frustumCulled = false; }); this.root.visible = false; this.root.scale.setScalar(1.12);
+    this.root.add(this.body, this.head, this.tail, this.bird); this.root.traverse((o) => { o.frustumCulled = false; }); this.root.visible = false; this.root.name = 'trau'; this.root.scale.setScalar(1.12);
   }
   update(n: Now): void {
     const q = n.m?.prank; this.root.visible = !!q && q.id === 'buffalo' && q.on; if (!q || !this.root.visible) { this.up = 0; return; }
