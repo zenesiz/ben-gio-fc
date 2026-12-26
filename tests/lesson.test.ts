@@ -34,7 +34,7 @@ const two = (R: Run): boolean => R.L.count === 8;
 test('làm đúng lời thì học xong cả chín chiêu, chưa tới 90 giây', () => {
   const R = school(); R.go(90, pupil(R)); assert.ok(R.done(), R.log.join('\n')); assert.equal(R.L.count, 9); assert.ok(R.secs() < 60, `${R.secs()}`); assert.ok(!R.log.some((l) => /^\d+bad/.test(l)), R.log.join('\n'));
 });
-test('kiểu hai nút thì bỏ bài chọc khe', () => { const R = school(true); R.go(90, pupil(R)); assert.equal(R.L.count, 8); assert.ok(R.done(), R.log.join('\n')); assert.ok(!R.log.some((l) => l.includes('CHỌC KHE'))); });
+test('bố cục gọn hai nút không có chọc khe và xoạc thì không dạy hai món đó', () => { const R = school(true); R.go(90, pupil(R)); assert.equal(R.L.count, 8); assert.ok(R.done(), R.log.join('\n')); assert.ok(!R.log.some((l) => /CHỌC KHE|XOẠC/i.test(l)), R.log.join('\n')); });
 test('làm sai thì được nói vì sao rồi cho làm lại', () => {
   const R = school(); R.go(160, pupil(R, { 4: true, 6: true, 7: true, 8: true })); assert.ok(R.done(), R.log.join('\n')); const bad = R.log.filter((l) => /^\d+bad/.test(l));
   for (const s of ['Sớm quá', 'Chưa đúng thẻ', 'Chưa đúng. Tìm', 'Nhẹ quá']) assert.ok(bad.some((l) => l.includes(s)), `${s}\n${bad.join('\n')}`);

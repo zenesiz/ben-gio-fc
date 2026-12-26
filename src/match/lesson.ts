@@ -16,7 +16,7 @@ export interface LessonKit {
 }
 type Key = keyof Input;
 interface Step {
-  text: (n: Names) => string; cue: readonly Cue[]; allow: readonly Key[]; /** Kéo màn trước khi dựng cảnh. */ cut?: boolean;
+  text: (n: Names) => string; cue: readonly Cue[]; allow: readonly Key[]; /** Chỉ dạy ở bố cục đủ bốn nút, hoặc chỉ ở bố cục gọn hai nút. */ only?: 'four' | 'two'; /** Kéo màn trước khi dựng cảnh. */ cut?: boolean;
   set: () => void; each?: () => void; ok: (ev: readonly MatchEvent[]) => boolean; /** Hỏng thì nói vì sao rồi dựng lại cảnh. */ miss?: (ev: readonly MatchEvent[]) => string | null;
   /** Lời khen, và mấy câu bật ra từ người trong sân. */ yay: string; shout: readonly (readonly [number, string])[]; /** Đợi chữ to giữa màn hình tan bớt rồi mới lên tiếng. */ late?: number; rest: number;
 }
@@ -33,7 +33,7 @@ const far = (a: { x: number; z: number }, b: { x: number; z: number }): number =
 export class Lesson {
   private readonly m: Match; private readonly k: LessonKit; private readonly steps: Step[]; private i = -1; private t = 0; private at: 'wait' | 'cut' | 'do' | 'good' | 'bad' | 'over' = 'wait';
   private spot = { x: 0, z: 0 }; private top = 0; private lap = 0; private near = false; private won: 'a' | 'd' | 'loose' | null = null; private power = 0; private slid = -1; private tries = 0; private raw = 0; private fn = 0; private said = '';
-  constructor(m: Match, k: LessonKit) { this.m = m; this.k = k; m.tutor = true; m.dog.due = -1; m.prank = null; this.cast([]); this.steps = this.plan().filter((s) => !(k.two() && s.allow.includes('through'))); k.hush(); }
+  constructor(m: Match, k: LessonKit) { this.m = m; this.k = k; m.tutor = true; m.dog.due = -1; m.prank = null; this.cast([]); this.steps = this.plan().filter((s) => !s.only || (s.only === 'two') === k.two()); k.hush(); }
 
   get done(): boolean { return this.at === 'over'; }
   get count(): number { return this.steps.length; }
@@ -83,19 +83,22 @@ export class Lesson {
         each: () => { this.top = Math.max(this.top, A.speed); if (far(A, this.spot) < 1.8 && this.top < 6.4) { this.top = 0; this.k.mark((this.spot = A.x > 22 ? { x: 12, z: -3 } : { x: 33, z: 5 })); this.tell(`Đi dạo hả? ${this.k.names().sprint}, chạy thiệt nhanh vô!`); } }, ok: () => far(A, this.spot) < 1.8 && this.top >= 6.4 },
       { text: (n) => `Hướng về phía Nhật rồi ${n.pass}`, cue: ['pass', 'stick'], allow: [...RUN, 'pass'], rest: 1.3, yay: 'Ngọt! Chuyền xong là bạn cầm luôn người nhận.', shout: [[NHAT, 'Bóng tới! Mà tao chưa té luôn nè!']], cut: true,
         set: () => { this.cast([HAI, NHAT]); this.put(HAI, 20, 5, 1.9); this.put(NHAT, 32, -2, -1); this.give(HAI); this.k.mark(NHAT); }, ok: () => this.m.ball.owner === NHAT, miss: () => (this.lost() ? 'Bóng đi lạc rồi. Hướng về phía mũi tên rồi hẵng chuyền.' : null) },
-      { text: (n) => `${n.through}: bóng vào chỗ trống trước mặt Vũ`, cue: ['through', 'stick'], allow: [...RUN, 'through'], rest: 1.3, yay: 'Chọc khe đẹp! Đồng đội tự băng lên đón.', shout: [[VU, '…Nhanh.'], [TUNG, 'Vũ nói một chữ kìa! Ghi lại mau!']], cut: true,
+      { text: (n) => `${n.through}: bóng vào chỗ trống trước mặt Vũ`, cue: ['through', 'stick'], allow: [...RUN, 'through'], only: 'four', rest: 1.3, yay: 'Chọc khe đẹp! Đồng đội tự băng lên đón.', shout: [[VU, '…Nhanh.'], [TUNG, 'Vũ nói một chữ kìa! Ghi lại mau!']], cut: true,
         set: () => { this.cast([NHAT, VU]); this.put(NHAT, 20, 4, 1.8); this.put(VU, 31, -3); this.give(NHAT, NHAT); this.k.mark(VU); }, ok: () => this.m.ball.owner === VU, miss: () => (this.lost() ? 'Lệch rồi. Hướng về phía Vũ rồi hẵng chọc.' : null) },
       { text: () => 'Dẫn bóng tới sát Toàn', cue: ['stick'], allow: [...RUN, 'fn'], rest: 2.1, late: 0.8, yay: 'Qua đẹp! Canh lúc nó áp sát mới ăn.', shout: [[TOAN, 'Ơ… bạn đi đâu rồi?']], cut: true,
         set: () => { this.cast([HAI, TOAN]); this.put(HAI, 17, 0); this.put(TOAN, 28, 0, -Math.PI / 2); this.give(HAI); this.k.mark(TOAN); },
         each: () => { const d = far(A, T); T.aiX = T.x; T.aiZ = d < 3 ? T.z : Math.max(-9, Math.min(9, A.z)); const near = d < 3.4; if (near !== this.near) { this.near = near; this.k.cue(near ? ['swipe'] : ['stick']); this.tell(near ? `Ngay bây giờ! ${this.k.names().trick}!` : 'Dẫn bóng tới sát Toàn'); } },
         ok: (ev) => ev.some((e) => e.type === 'trick' && e.foe === TOAN && e.win), miss: (ev) => (ev.some((e) => e.type === 'trick' && e.foe < 0) ? 'Sớm quá! Chờ tới sát Toàn rồi hẵng làm.' : A.x > T.x + 1.4 || this.lost() ? 'Lỡ mất rồi. Làm lúc Toàn đứng ngay trước mặt nha.' : null) },
-      { text: (n) => `Toàn đang giữ bóng. ${n.press} để đuổi theo`, cue: ['pass'], allow: [...RUN, 'pass', 'slide'], rest: 2.1, late: 0.8, yay: 'Cướp gọn! Xoạc hụt là nằm sân, nên nhớ tới gần.', shout: [[TOAN, 'Bạn ơi, bóng mình mới mượn mà!']], cut: true,
+      { text: (n) => `Toàn đang giữ bóng. ${n.press} để đuổi theo`, cue: ['pass'], allow: [...RUN, 'pass', 'slide'], only: 'four', rest: 2.1, late: 0.8, yay: 'Cướp gọn! Xoạc hụt là nằm sân, nên nhớ tới gần.', shout: [[TOAN, 'Bạn ơi, bóng mình mới mượn mà!']], cut: true,
         set: () => { this.cast([HAI, TOAN]); this.put(TOAN, 34, -4, -Math.PI / 2); this.put(HAI, 23, 4, 1.8); this.give(TOAN); this.lap = 0; this.k.mark(TOAN); },
         each: () => {
           const w = W[this.lap]!; T.aiX = w[0]; T.aiZ = w[1]; if (far(T, { x: w[0], z: w[1] }) < 1.6) this.lap = (this.lap + 1) % W.length; const near = far(A, T) < 2.9; if (this.slid >= 0 && (this.slid += DT) > 1.1) { this.slid = -1; this.tell('Hụt! Đuổi sát hơn rồi hẵng xoạc.'); }
           if (near !== this.near && this.slid < 0) { this.near = near; this.k.cue(near ? ['lob'] : ['pass']); this.tell(near ? `Tới gần rồi: ${this.k.names().slide}!` : this.steps[this.i]!.text(this.k.names())); }
         },
         ok: (ev) => { if (ev.some((e) => e.type === 'slide' && e.id === HAI)) this.slid = 0; return ev.some((e) => e.type === 'tackle' && e.id === HAI && e.win); }, miss: () => (this.m.phase === 'dead' ? 'Bóng ra ngoài mất rồi, làm lại nha.' : null) },
+      { text: (n) => `Toàn đang giữ bóng. ${n.press} để đuổi theo`, cue: ['pass'], allow: [...RUN, 'pass'], only: 'two', rest: 1.6, yay: 'Bám dính luôn! Tới sát là chạm trán.', shout: [[TOAN, 'Bạn đứng gần quá, mình ngại!']], cut: true,
+        set: () => { this.cast([HAI, TOAN]); this.put(TOAN, 34, -4, -Math.PI / 2); this.put(HAI, 23, 4, 1.8); this.give(TOAN); this.lap = 0; this.k.mark(TOAN); },
+        each: () => { const w = W[this.lap]!; T.aiX = w[0]; T.aiZ = w[1]; if (far(T, { x: w[0], z: w[1] }) < 1.6) this.lap = (this.lap + 1) % W.length; }, ok: () => far(A, T) < 1.35 },
       { text: () => 'Chạm trán là chọn thẻ. Nó DẠNG CHÂN: xỏ háng!', cue: ['card1'], allow: [], rest: 0.9, yay: 'Đúng thẻ là ăn đứt!', shout: [[TOAN, 'Mình có thấy gì đâu ta…']], cut: true,
         set: () => { this.face('stand'); }, each: this.hold, ok: (ev) => this.judge(ev, true), miss: (ev) => (this.judge(ev, false) ? 'Chưa đúng thẻ. Nó dạng chân thì cho bóng chui qua giữa.' : null) },
       { text: () => (this.tries ? 'Khép chân thì hết chui, vậy RÊ QUA!' : 'Giờ nó KHÉP CHÂN. Thẻ nào ăn Kẹp chân?'), cue: [], allow: [], rest: 0.9, yay: 'Chuẩn! Mỗi thẻ ăn một thẻ, nhìn chữ nhỏ là biết.', shout: [[TOAN, 'Khép cũng dính, dạng cũng dính!']], cut: true,
