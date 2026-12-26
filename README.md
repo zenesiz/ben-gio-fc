@@ -37,6 +37,19 @@ npm run build    # đóng gói vào dist/
 - `src/match/replay.ts`: `Tape` luôn nhớ hơn năm giây vừa đá, mỗi nhịp ghi dáng 22 người và đường bóng; `Reel` chiếu lại hai góc quay chậm. Góc máy nằm trong nhánh `replay` của `src/render/cameraRig.ts`.
 - Thời gian ăn mừng và chiếu lại là `CHEER` trong `state.ts`, thuộc lõi trận để hai máy cùng giao bóng một lúc.
 
+### Sân khách và trò quậy
+
+- Sáu sân: Bến Gió và sân của năm trường. Mỗi sân khách là một tệp trong `src/render/venues/`, chỉ tải khi cần; đồ dùng chung (ghế, núi, nước, đèn, chim, sương) nằm trong `venues/kit.ts`. Trời, nắng, màu cỏ: `src/render/mood.ts`.
+- Mỗi sân khách có một trò quậy ảnh hưởng tới trận: tàu chạy qua làm đất rung và bóng nảy lung tung, trâu đi ngang sân, cúp điện, vòi tưới bật làm cỏ trơn, gió giật thổi lệch bóng bổng. Luật nằm trong lõi trận (`src/sim/match/prank.ts`), hai đội cùng chịu như nhau và hai máy thấy cùng một lúc.
+- Loa phường, lời đối đáp và tiếng kêu của từng sân: `src/match/grounds.ts`.
+- Giải đấu luôn đá ở sân đối thủ. Đá nhanh và phòng hai người thì tự chọn. Thêm `?venue=mothan` vào địa chỉ để xem thử một sân.
+
+### Bài nhập môn
+
+- `src/match/lesson.ts`: chín bước, chạy trên lõi trận thật nên học sao đá vậy. Mỗi bước là một mục trong `plan()`: dựng cảnh (`set`), nút nào được bấm (`allow`), làm được gì thì qua (`ok`), hỏng thì nói vì sao (`miss`).
+- Cờ `tutor` của trận bật lên thì làm đúng động tác là chắc chắn ăn, không ai cướp bóng, không thổi lỗi. Bố cục hai nút bỏ bài chọc khe và học áp sát thay cho xoạc.
+- Vòng sáng và mũi tên chỉ chỗ: `src/render/beacon.ts`.
+
 ## Giải Mùa Hè
 
 - Luật giải, bảy bài tập, giá điểm, chiêu mở theo vòng, học lỏm, mã lưu 20 ký tự: `src/cup/cup.ts` (không dính giao diện, có bài thử). Màn hình: `src/cup/screen.ts`. Tiểu phẩm lúc tập: `src/cup/skits.ts`.
@@ -49,7 +62,8 @@ npm run build    # đóng gói vào dist/
 
 1. Thêm đội hình (đúng thứ tự vị trí như `SQUAD_GAXEP`) và lối đá trong `squads.ts`, rồi thêm vào `RIVALS`, `LADDER`.
 2. Thêm giọng trong `voices.ts`, áo trong `look.ts`, mười một khuôn mặt trong `rivals.ts`, lời kỷ yếu trong `yearbook.ts`, phù hiệu trên áo trong `kit.ts`, huy hiệu trong `src/ui/crest.ts`, phụ kiện (nếu có) trong `GEAR_OF` của `src/game.ts`.
-3. Chiêu mới: khai báo trong `MOVES`, câu hô trong `MOVE_SAY`, màn diễn trong `stunts.ts`, kiểu té của nạn nhân trong `loserGag` của `duel.ts`. Chạy `npm test`: thiếu gì bài thử sẽ báo.
+3. Sân khách: một tệp trong `src/render/venues/`, trời và nắng trong `mood.ts`, trò quậy trong `PRANK_OF` của `prank.ts`, lời của sân trong `grounds.ts`.
+4. Chiêu mới: khai báo trong `MOVES`, câu hô trong `MOVE_SAY`, màn diễn trong `stunts.ts`, kiểu té của nạn nhân trong `loserGag` của `duel.ts`. Chạy `npm test`: thiếu gì bài thử sẽ báo.
 
 ## Điều khiển
 
@@ -94,5 +108,5 @@ Chỉ Hải có tóc làm trong VRoid. 65 người còn lại dùng chung khuôn
 
 - `src/sim`: lõi mô phỏng 60 nhịp mỗi giây, không dính đồ họa; `src/sim/match` là trận 11 đấu 11.
 - `src/character`: xương, động tác, mặt mũi, áo đấu.
-- `src/render`: sân, trời, bến cảng, camera, vật liệu hoạt hình.
+- `src/render`: sáu sân bóng, trời, camera, vật liệu hoạt hình.
 - `tools`: bộ đổi VRM và các kịch bản chụp ảnh kiểm tra.
