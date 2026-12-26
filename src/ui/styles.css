@@ -288,3 +288,6 @@ button:focus-visible, label:focus-within { outline: 3px solid var(--teal); outli
 @container stage (max-height: 345px) { #pens b { min-width: 76px; font-size: 11px; } #pens i { width: 17px; height: 17px; } }
 @container stage (min-height: 600px) { #pens b { min-width: 130px; font-size: 18px; } #pens i { width: 28px; height: 28px; font-size: 17px; } #pens strong { font-size: 26px; width: 30px; } #pens { padding: 10px 14px; gap: 7px 8px; } }
 .seg.three.len { grid-template-columns: 1fr 1fr 1fr 1.45fr; } .seg.three.len button { padding: 4px 1px; font-size: 14px; white-space: nowrap; } #setup.pens #stops, .seg.idle { opacity: .42; }
+
+/* Chọn sân: gọn trong đầu bảng đá nhanh, và nằm cùng hàng với tình trạng kết nối ở phòng hai người */
+.seg.slim { width: 188px; margin: 0; flex: none; } .seg.slim button { min-height: 38px; font-size: 13.5px; padding: 3px 4px; white-space: nowrap; } #setup header .seg.slim { margin-left: auto; } #setup header .seg.slim + .line { margin-left: 0; } #duoNet .seg.slim { width: 224px; margin-left: auto; } #duoNet .seg.slim button { min-height: 34px; }

@@ -71,7 +71,7 @@
 
   <section id="setup" class="hide" role="dialog" aria-modal="true" aria-label="Chuẩn bị trận đấu">
     <div class="card wide">
-      <header><h2 id="setupT">Đá nhanh</h2><button class="line keysheet" type="button">Bảng nút</button><button id="kick" class="big" type="button">RA SÂN</button></header>
+      <header><h2 id="setupT">Đá nhanh</h2><div class="seg two slim" id="where" role="group" aria-label="Đá ở sân nào"><button data-v="away" type="button">Sân khách</button><button data-v="home" type="button">Sân nhà</button></div><button class="line keysheet" type="button">Bảng nút</button><button id="kick" class="big" type="button">RA SÂN</button></header>
       <div id="foes" class="foes" role="radiogroup" aria-label="Chọn đối thủ"></div>
       <div class="cols">
         <div><h3>Độ khó</h3><div class="seg three" id="level"><button data-v="easy" type="button">Dễ</button><button data-v="mid" type="button">Vừa</button><button data-v="hard" type="button">Khó</button></div>
@@ -93,9 +93,9 @@
         <div class="way"><h3>Mã phòng</h3><output id="duoCode">····</output><ol><li>Máy kia mở <b>Camera</b>, quét mã bên cạnh.</li><li>Hoặc mở <b id="duoAt">trang này</b>, bấm Đá 2 người rồi gõ bốn số.</li><li>Giữ màn hình này mở cho tới khi máy kia vào.</li></ol></div></div>
       <div id="duo-room" class="hide">
         <div class="sides"><div id="duoMe" class="seat"><canvas class="face" width="144" height="144"></canvas><div><em>Bạn</em><b>Bến Gió</b></div></div><button id="duoSwap" class="line" type="button" aria-label="Đổi bên"><svg viewBox="0 0 24 24"><path d="M4 8h15M14 3l5 5-5 5M20 16H5M10 11l-5 5 5 5"/></svg>Đổi bên</button><div id="duoIt" class="seat"><canvas class="face" width="144" height="144"></canvas><div><em>Máy kia</em><b>Ga Xép</b></div></div></div>
-        <h3>Trường khách</h3><div id="duoFoes" class="foes" role="group" aria-label="Chọn trường khách"></div>
+        <h3>Bến Gió gặp trường nào</h3><div id="duoFoes" class="foes" role="group" aria-label="Chọn trường gặp Bến Gió"></div>
         <div class="cols"><div><h3>Kiểu chơi</h3><div class="seg three len" id="duoLen"><button data-v="90" type="button">3 phút</button><button data-v="150" type="button">5 phút</button><button data-v="180" type="button">6 phút</button><button data-v="0" type="button">Luân lưu</button></div></div><div><h3>Dừng chọn thẻ khi chạm trán</h3><div class="seg three" id="duoStops"><button data-v="full" type="button">Đủ</button><button data-v="few" type="button">Ít</button><button data-v="off" type="button">Tắt</button></div></div></div>
-        <div id="duoNet"><i></i><span>Đang nối…</span><button id="duoStraight" class="line hide" type="button">Cho phép camera để nối thẳng</button></div>
+        <div id="duoNet"><i></i><span>Đang nối…</span><button id="duoStraight" class="line hide" type="button">Cho phép camera để nối thẳng</button><div class="seg two slim" id="duoWhere" role="group" aria-label="Đá ở sân nào"><button data-v="1" type="button">Sân Ga Xép</button><button data-v="0" type="button">Sân Bến Gió</button></div></div>
       </div>
       <div id="duo-away" class="way hide"><p>Chế độ hai người cần hai máy nối thẳng với nhau, mà trang này không cho phép. Mở game ở trang riêng thì đá được ngay:</p><a id="duoSite" class="big" href="#" target="_blank" rel="noopener">MỞ TRANG ĐÁ 2 NGƯỜI</a></div>
     </div>

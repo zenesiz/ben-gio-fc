@@ -12,7 +12,7 @@ import { drawCode, readCode } from './qr.ts';
 /** Trang nhúng không cho hai máy nối nhau nên chế độ này chạy ở trang riêng. */
 export const SITE = 'https://ben-gio-fc.vercel.app/';
 const AWAY = /claude/i.test(location.hostname) || typeof RTCPeerConnection === 'undefined';
-interface Deal { /** Đội mà chủ phòng cầm: 0 là Bến Gió, 1 là trường khách. */ host: Side; foe: RivalId; half: number; stops: StopMode; /** Lần sửa thứ mấy, để lời "sẵn sàng" cho bản cũ không bị tính cho bản mới. */ n: number }
+interface Deal { /** Đội mà chủ phòng cầm: 0 là Bến Gió, 1 là trường khách. */ host: Side; foe: RivalId; half: number; stops: StopMode; /** Đá ở sân của trường khách, hay ở Bến Gió. */ out: boolean; /** Lần sửa thứ mấy, để lời "sẵn sàng" cho bản cũ không bị tính cho bản mới. */ n: number }
 interface Start { t: 'start'; id: number; seed: number; delay: number; deal: Deal }
 export interface DuoHost { game: Game; build: string; read: (k: string) => string | null; write: (k: string, v: string) => void; tap: () => void; /** Trận bắt đầu: cất các bảng, rời màn chính. */ enter: () => void; /** Rời trận về màn chính. */ leave: () => void }
 type View = 'pick' | 'wait' | 'room' | 'away';
@@ -23,7 +23,7 @@ export class DuoScreen {
   private net: Lockstep | null = null; private round = 0; private loaded = -1; private live = false; private held = false; private lock: { release: () => Promise<void> } | null = null; private stopScan: (() => void) | null = null; private run = 0;
 
   constructor(h: DuoHost) {
-    this.h = h; this.deal = { n: 0, host: 0, foe: (h.read('duoFoe') as RivalId | null) ?? 'gaxep', half: Number(h.read('duoHalf') ?? 90), stops: (h.read('duoStops') as StopMode | null) ?? 'full' }; if (!LADDER.includes(this.deal.foe)) this.deal.foe = 'gaxep'; if (![0, 90, 150, 180].includes(this.deal.half)) this.deal.half = 90; if (!['full', 'few', 'off'].includes(this.deal.stops)) this.deal.stops = 'full';
+    this.h = h; this.deal = { n: 0, host: 0, foe: (h.read('duoFoe') as RivalId | null) ?? 'gaxep', half: Number(h.read('duoHalf') ?? 90), stops: (h.read('duoStops') as StopMode | null) ?? 'full', out: h.read('duoOut') !== '0' }; if (!LADDER.includes(this.deal.foe)) this.deal.foe = 'gaxep'; if (![0, 90, 150, 180].includes(this.deal.half)) this.deal.half = 90; if (!['full', 'few', 'off'].includes(this.deal.stops)) this.deal.stops = 'full';
     const click = (id: string, f: () => void) => $(id).addEventListener('click', () => { h.tap(); f(); });
     click('duoMake', () => this.make()); click('duoScan', () => void this.scan()); click('duoBack', () => this.back()); click('duoGo', () => this.setReady(!this.mine)); click('duoSwap', () => this.wish({ host: this.deal.host === 0 ? 1 : 0 })); click('duoStraight', () => void this.straight()); click('lostQuit', () => { this.leaveMatch(false); this.back(); });
     // Bàn số riêng của game: bàn phím của điện thoại cầm ngang sẽ che gần hết màn hình
@@ -31,6 +31,7 @@ export class DuoScreen {
     addEventListener('keydown', (e) => { if (this.view !== 'pick' || this.stopScan || $('duo').classList.contains('hide')) return; if (/^\d$/.test(e.key)) this.press(e.key); else if (e.key === 'Backspace') this.press('x'); }); $<HTMLAnchorElement>('duoSite').href = SITE; $('duoAt').textContent = location.host || 'trang này';
     for (const id of LADDER) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = id; b.innerHTML = `${crest(id, 26)}<b>${RIVALS[id].name}</b>`; b.addEventListener('click', () => { h.tap(); this.wish({ foe: id }); }); $('duoFoes').append(b); }
     for (const [id, key] of [['duoLen', 'half'], ['duoStops', 'stops']] as const) for (const b of document.querySelectorAll<HTMLElement>(`#${id} button`)) b.addEventListener('click', () => { h.tap(); this.wish(key === 'half' ? { half: Number(b.dataset.v) } : { stops: b.dataset.v as StopMode }); });
+    for (const b of document.querySelectorAll<HTMLElement>('#duoWhere button')) b.addEventListener('click', () => { h.tap(); this.wish({ out: b.dataset.v === '1' }); });
     addEventListener('pagehide', () => this.link?.tell({ t: 'bye' }));
   }
   /** Đang có trận hai người hay không. */
@@ -64,7 +65,7 @@ export class DuoScreen {
 
   // ---------- phòng chờ ----------
   /** Chủ phòng giữ bản chính của các lựa chọn; máy kia chỉ xin đổi. */
-  private wish(d: Partial<Deal>): void { if (!this.link || this.live) return; if (!this.link.host) { this.link.tell({ t: 'wish', d }); return; } Object.assign(this.deal, d); this.deal.n++; this.h.write('duoFoe', this.deal.foe); this.h.write('duoHalf', String(this.deal.half)); this.h.write('duoStops', this.deal.stops); this.mine = this.theirs = false; this.send(); this.draw(); }
+  private wish(d: Partial<Deal>): void { if (!this.link || this.live) return; if (!this.link.host) { this.link.tell({ t: 'wish', d }); return; } Object.assign(this.deal, d); this.deal.n++; this.h.write('duoFoe', this.deal.foe); this.h.write('duoHalf', String(this.deal.half)); this.h.write('duoStops', this.deal.stops); this.h.write('duoOut', this.deal.out ? '1' : '0'); this.mine = this.theirs = false; this.send(); this.draw(); }
   private send(): void { this.link?.tell({ t: 'deal', d: this.deal }); }
   private setReady(on: boolean): void { this.mine = on; this.link?.tell({ t: 'ready', on, n: this.deal.n }); this.draw(); this.maybe(); }
   /** Hai bên cùng sẵn sàng thì chủ phòng phát lệnh vào trận. */
@@ -102,6 +103,7 @@ export class DuoScreen {
     this.wire(); if (this.view !== 'room') return; const me = this.side, team = (s: Side): TeamId => (s === 0 ? 'bengio' : this.deal.foe);
     for (const [id, s, ok] of [['duoMe', me, this.mine], ['duoIt', me === 0 ? 1 : 0, this.theirs]] as const) { const t = team(s as Side), e = $(id); e.style.setProperty('--tone', TEAM[t].color); e.classList.toggle('ok', ok); e.querySelector('b')!.textContent = t === 'bengio' ? 'Bến Gió' : RIVALS[t].name; e.querySelector('em')!.textContent = `${id === 'duoMe' ? 'Bạn' : 'Máy kia'}${ok ? ': sẵn sàng!' : ''}`; if (e.dataset.team !== t) { e.dataset.team = t; void this.mug(e, t); } }
     for (const b of document.querySelectorAll<HTMLElement>('#duoFoes button')) b.classList.toggle('on', b.dataset.v === this.deal.foe); for (const b of document.querySelectorAll<HTMLElement>('#duoLen button')) b.classList.toggle('on', Number(b.dataset.v) === this.deal.half); $('duoStops').classList.toggle('idle', this.deal.half === 0); for (const b of document.querySelectorAll<HTMLElement>('#duoStops button')) b.classList.toggle('on', b.dataset.v === this.deal.stops);
+    for (const b of document.querySelectorAll<HTMLElement>('#duoWhere button')) { const out = b.dataset.v === '1'; b.classList.toggle('on', out === this.deal.out); if (out) b.textContent = `Sân ${RIVALS[this.deal.foe].name}`; }
     $('duoGo').textContent = this.mine ? 'ĐỢI MÁY KIA…' : 'SẴN SÀNG'; $('duoGo').classList.toggle('plain', this.mine); this.say(this.mine && !this.theirs ? 'Bạn đã sẵn sàng. Đợi máy kia bấm nữa là vào trận.' : this.theirs && !this.mine ? 'Máy kia sẵn sàng rồi, tới lượt bạn.' : `Phòng ${this.link?.code ?? ''}. Chọn đội, rồi cả hai cùng bấm SẴN SÀNG.`);
   }
   private async mug(e: HTMLElement, t: TeamId): Promise<void> { const c = e.querySelector('canvas')!; paintFace(c, null); const f = await this.h.game.snap(t, t === 'bengio' ? 0 : 8); if (e.dataset.team === t && f) paintFace(c, f.win); }
@@ -111,7 +113,7 @@ export class DuoScreen {
     const l = this.link!, { game } = this.h, me = this.side, run = ++this.run; this.live = true; this.held = false; this.mine = this.theirs = false; const go = $<HTMLButtonElement>('duoGo'), rest = $<HTMLButtonElement>('restGo'); go.disabled = rest.disabled = true;
     const net = (this.net = new Lockstep(me, s.id, s.delay, (b) => this.link?.send(b))); net.onGate = () => game.show.open(); net.onMark = (n, d) => this.link?.tell({ t: 'mark', id: s.id, n, d }); net.onDrift = () => { if (!l.host) l.tell({ t: 'need' }); };
     const [home, away] = even(SQUAD_BENGIO, RIVALS[s.deal.foe]), step = (k: number) => { go.textContent = rest.textContent = `GỌI ĐỦ NGƯỜI ${Math.round(k * 100)}%`; };
-    await game.startMatch({ level: 'mid', half: s.deal.half || 90, pens: s.deal.half === 0, stops: s.deal.stops, rival: s.deal.foe, home, away, golden: true, seed: s.seed, duo: { side: me, give: (o) => net.give(o), tease: (c, n) => this.link?.tell({ t: 'tease', c, n }) } }, step, net, async () => {
+    await game.startMatch({ level: 'mid', half: s.deal.half || 90, pens: s.deal.half === 0, stops: s.deal.stops, rival: s.deal.foe, venue: s.deal.out ? s.deal.foe : 'bengio', home, away, golden: true, seed: s.seed, duo: { side: me, give: (o) => net.give(o), tease: (c, n) => this.link?.tell({ t: 'tease', c, n }) } }, step, net, async () => {
       l.tell({ t: 'loaded', id: s.id }); go.textContent = rest.textContent = 'ĐỢI MÁY KIA…'; while (this.loaded !== s.id && this.live && run === this.run) await new Promise((r) => setTimeout(r, 30));
     });
     go.disabled = rest.disabled = false; if (!this.live || run !== this.run) { game.leaveMatch(); return; } $('duo').classList.add('hide'); this.h.enter(); void this.awake(true);

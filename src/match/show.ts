@@ -169,7 +169,7 @@ export class MatchShow {
     const q = this.m.prank, m = this.m, { hud, sound: s, rig } = this.st, G = GROUND[PRANK_AT[q!.id]]; if (this.reel) return;
     if (what === 'start') {
       // Hướng gió nói theo mắt người cầm máy này: đội khách nhìn sân từ phía ngược lại
-      hud.call(G.call, 'gold', true); hud.hint(G.hint.replace('{}', q!.dir * dirOf(this.me) > 0 ? 'phải' : 'trái'), 5200); this.loa(G.on); ({ train: () => { s.bell(); this.later(1.1, () => s.horn()); }, buffalo: () => s.moo(), blackout: () => { s.power(false); rig.kick(0.3); s.groan(); }, spray: () => { this.st.sound.roar(0.4, 0.8); }, gust: () => { s.bong(); this.later(0.9, () => s.gust()); } })[q!.id]();
+      hud.call(G.call, 'gold', true); hud.hint(G.hint.replace('{}', q!.dir * dirOf(this.me) > 0 ? 'phải' : 'trái'), 5200); this.tipT = Math.max(this.tipT, 5.6); this.loa(G.on); ({ train: () => { s.bell(); this.later(1.1, () => s.horn()); }, buffalo: () => s.moo(), blackout: () => { s.power(false); rig.kick(0.3); s.groan(); }, spray: () => { this.st.sound.roar(0.4, 0.8); }, gust: () => { s.bong(); this.later(0.9, () => s.gust()); } })[q!.id]();
       const near = (side: 0 | 1): Man | undefined => m.men.filter((p) => p.side === side && !p.gag && !isGk(p)).sort((a, b) => Math.hypot(a.x - m.ball.x, a.z - m.ball.z) - Math.hypot(b.x - m.ball.x, b.z - m.ball.z))[1], cry = this.one([G.cry.filter((c) => c[0] === 0)])[Math.random() < 0.5 ? 0 : 1]!, back = G.cry.filter((c) => c[0] === 1)[Math.random() < 0.5 ? 0 : 1]!;
       this.later(0.7, () => { const a = near(0); if (a) this.say(a.id, cry[1], 1.9); }); this.later(1.9, () => { const b = near(1); if (b) this.say(b.id, back[1], 2); }); return;
     }
